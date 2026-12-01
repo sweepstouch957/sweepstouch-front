@@ -24,6 +24,7 @@ import {
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
+import PromotedProductsCharts from './promoted-products-charts';
 import PromotedProductsTable from './promoted-products-table';
 
 const num = (n: number) => Number(n || 0).toLocaleString('es');
@@ -229,38 +230,20 @@ export default function PromotedProducts() {
       {report.isFetching && <LinearProgress sx={{ mb: 1 }} />}
 
       {report.data && (
-        <Paper
-          variant="outlined"
-          sx={{
-            p: 1.5,
-            mb: 2,
-            borderRadius: 3,
-            display: 'flex',
-            gap: 3,
-            flexWrap: 'wrap',
-            fontSize: 13,
-          }}
-        >
-          <span>
-            <b>{num(report.data.campaigns)}</b> campañas con arte
-          </span>
-          <span>
-            <b>{num(report.data.campaignsWithProducts)}</b> con productos
-          </span>
-          <span>
-            <b>{num(products.length)}</b> productos distintos
-          </span>
+        <>
+          <PromotedProductsCharts report={report.data} />
           <Typography
-            component="span"
-            sx={{ fontSize: 12, color: 'text.secondary', ml: 'auto' }}
+            component="p"
+            sx={{ fontSize: 12, color: 'text.secondary', mb: 1 }}
           >
-            No incluye campañas de solo texto.
+            Leído del arte (o la lista de productos) de las campañas completadas. No incluye
+            campañas de solo texto.
             {report.data.coveredUntil &&
               ` Incluye campañas hasta el ${new Date(report.data.coveredUntil).toLocaleDateString(
                 'es'
-              )}.`}
+              )}; las nuevas se leen solas cada 6 horas.`}
           </Typography>
-        </Paper>
+        </>
       )}
 
       <PromotedProductsTable

@@ -25,6 +25,11 @@ export interface PromotedProductsReport {
   /** Fecha de la campaña más nueva cuyo arte ya se leyó: lo posterior no entra. */
   coveredUntil: string | null;
   products: PromotedProduct[];
+  /** Meses con campañas ("2026-01"…) y, por mes, las campañas con productos. */
+  months: string[];
+  campaignsByMonth: number[];
+  /** Los 3 productos más promocionados: en cuántas campañas salieron cada mes. */
+  trend: { key: string; name: string; counts: number[] }[];
 }
 
 export interface PromotedProductsParams {
