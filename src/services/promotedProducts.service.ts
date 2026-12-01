@@ -22,6 +22,8 @@ export interface PromotedProduct {
 export interface PromotedProductsReport {
   campaigns: number;
   campaignsWithProducts: number;
+  /** Total de productos distintos del período (`products` puede venir recortado al top). */
+  distinctProducts: number;
   /** Fecha de la campaña más nueva cuyo arte ya se leyó: lo posterior no entra. */
   coveredUntil: string | null;
   products: PromotedProduct[];
@@ -83,8 +85,14 @@ export interface PromotedProductsParams {
 const BASE = '/campaigns/promoted-products';
 
 export const promotedProductsService = {
-  get: async (params: PromotedProductsParams): Promise<PromotedProductsReport> => {
-    const { data } = await api.get(BASE, { params });
+  /** Liviano: gráficas, calendario, tiendas y sólo los primeros productos (los del top). */
+  getSummary: async (params: PromotedProductsParams): Promise<PromotedProductsReport> => {
+    const { data } = await api.get(BASE, { params: { ...params, view: 'summary' } });
     return data;
+  },
+  /** El ranking completo (miles de filas): sólo para la pestaña Productos y la descarga. */
+  getProducts: async (params: PromotedProductsParams): Promise<PromotedProduct[]> => {
+    const { data } = await api.get(BASE, { params: { ...params, view: 'products' } });
+    return data.products;
   },
 };

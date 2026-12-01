@@ -2,18 +2,35 @@
 
 /**
  * Pestaña Resumen: indicadores, top 15, tendencia mensual del top 3, campañas por mes,
- * día de la semana y marcas. Presentacional: recibe el reporte ya cargado.
+ * día de la semana y marcas. Presentacional: recibe el resumen ya cargado.
+ * Las series y ejes se memorizan: las gráficas sólo se vuelven a dibujar si cambian los datos.
  */
 import type { PromotedProductsReport } from '@/services/promotedProducts.service';
 import { Box, Card, CardContent, Grid, Stack, Typography, useTheme } from '@mui/material';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { LineChart } from '@mui/x-charts/LineChart';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { dayShort, monthLabel, num, SERIES, WEEKDAYS } from './constants';
 
 const TOP_BARS = 15;
+const formatAxis = (v: number) => num(v);
+const formatValue = (v: number | null) => num(v ?? 0);
+const VALUE_AXIS = [{ valueFormatter: formatAxis }];
+const WEEKDAY_AXIS = [{ scaleType: 'band' as const, data: WEEKDAYS }];
+const GRID_VERTICAL = { vertical: true };
+const GRID_HORIZONTAL = { horizontal: true };
+const BAR_MARGIN = { left: 8, right: 24 };
+const LINE_SX = { '& .MuiLineElement-root': { strokeWidth: 2 } };
 
-function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+const Kpi = memo(function Kpi({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
     <Card
       variant="outlined"
@@ -45,16 +62,16 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
       </CardContent>
     </Card>
   );
-}
+});
 
-export function ChartCard({
+function ChartCard({
   title,
   subtitle,
   children,
 }: {
   title: string;
   subtitle: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <Card
@@ -81,23 +98,104 @@ export function ChartCard({
 }
 
 function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) {
+  const {
+    products,
+    distinctProducts,
+    campaigns,
+    campaignsWithProducts,
+    months,
+    campaignsByMonth,
+    trend,
+    days,
+    weekdays,
+    brands,
+    stores,
+  } = report;
   const theme = useTheme();
-  const colors = SERIES[theme.palette.mode === 'dark' ? 'dark' : 'light'];
   const primary = theme.palette.primary.main;
-  const top = useMemo(() => report.products.slice(0, TOP_BARS), [report.products]);
-  const months = useMemo(() => report.months.map(monthLabel), [report.months]);
-  const peak = useMemo(
-    () =>
-      report.days.reduce(
-        (best, d) => (d.campaigns > (best?.campaigns ?? 0) ? d : best),
-        report.days[0]
-      ),
-    [report.days]
-  );
-  const leader = report.products[0];
-  const busiestWeekday = WEEKDAYS[report.weekdays.indexOf(Math.max(...report.weekdays))];
+  const colors = SERIES[theme.palette.mode === 'dark' ? 'dark' : 'light'];
+  const [leader] = products;
 
-  if (!leader) return null;
+  const top = useMemo(() => products.slice(0, TOP_BARS), [products]);
+  const topAxis = useMemo(
+    () => [{ scaleType: 'band' as const, data: top.map((p) => p.name), width: 190 }],
+    [top]
+  );
+  const topSeries = useMemo(
+    () => [
+      {
+        data: top.map((p) => p.campaigns),
+        label: 'Campañas',
+        color: primary,
+        valueFormatter: formatValue,
+      },
+    ],
+    [top, primary]
+  );
+
+  const monthAxisPoint = useMemo(
+    () => [{ scaleType: 'point' as const, data: months.map(monthLabel) }],
+    [months]
+  );
+  const monthAxisBand = useMemo(
+    () => [{ scaleType: 'band' as const, data: months.map(monthLabel) }],
+    [months]
+  );
+  const trendSeries = useMemo(
+    () =>
+      trend.map(({ counts, name }, i) => ({
+        data: counts,
+        label: name,
+        color: colors[i],
+        showMark: true,
+        valueFormatter: formatValue,
+      })),
+    [trend, colors]
+  );
+  const monthSeries = useMemo(
+    () => [
+      { data: campaignsByMonth, label: 'Campañas', color: colors[0], valueFormatter: formatValue },
+    ],
+    [campaignsByMonth, colors]
+  );
+
+  const weekdaySeries = useMemo(
+    () => [{ data: weekdays, label: 'Campañas', color: colors[0], valueFormatter: formatValue }],
+    [weekdays, colors]
+  );
+  const busiestWeekday = useMemo(
+    () => WEEKDAYS[weekdays.indexOf(Math.max(...weekdays))],
+    [weekdays]
+  );
+
+  const brandAxis = useMemo(
+    () => [{ scaleType: 'band' as const, data: brands.map((b) => b.name), width: 130 }],
+    [brands]
+  );
+  const brandSeries = useMemo(
+    () => [
+      {
+        data: brands.map((b) => b.campaigns),
+        label: 'Campañas',
+        color: primary,
+        valueFormatter: formatValue,
+      },
+    ],
+    [brands, primary]
+  );
+
+  const peak = useMemo(
+    () => days.reduce((best, d) => (d.campaigns > best.campaigns ? d : best), days[0]),
+    [days]
+  );
+
+  if (!leader) {
+    return (
+      <Typography sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}>
+        No hay campañas con productos en este período.
+      </Typography>
+    );
+  }
 
   return (
     <Stack gap={2}>
@@ -116,7 +214,7 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
               borderRadius: 3,
               height: '100%',
               borderColor: 'primary.main',
-              bgcolor: (t) => `${t.palette.primary.main}0d`,
+              bgcolor: `${primary}0d`,
             }}
           >
             <CardContent>
@@ -151,8 +249,8 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
         >
           <Kpi
             label="Campañas"
-            value={num(report.campaignsWithProducts)}
-            hint={`con productos, de ${num(report.campaigns)}`}
+            value={num(campaignsWithProducts)}
+            hint={`con productos, de ${num(campaigns)}`}
           />
         </Grid>
         <Grid
@@ -162,7 +260,7 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
         >
           <Kpi
             label="Productos"
-            value={num(report.products.length)}
+            value={num(distinctProducts)}
             hint="distintos"
           />
         </Grid>
@@ -173,7 +271,7 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
         >
           <Kpi
             label="Tiendas"
-            value={num(report.stores.length)}
+            value={num(stores.length)}
             hint="promocionaron productos"
           />
         </Grid>
@@ -206,21 +304,15 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
             <BarChart
               layout="horizontal"
               height={top.length * 30 + 40}
-              yAxis={[{ scaleType: 'band', data: top.map((p) => p.name), width: 190 }]}
-              xAxis={[{ valueFormatter: (v: number) => num(v) }]}
-              series={[
-                {
-                  data: top.map((p) => p.campaigns),
-                  label: 'Campañas',
-                  color: primary,
-                  valueFormatter: (v) => num(v ?? 0),
-                },
-              ]}
+              yAxis={topAxis}
+              xAxis={VALUE_AXIS}
+              series={topSeries}
               borderRadius={4}
               barLabel="value"
               hideLegend
-              grid={{ vertical: true }}
-              margin={{ left: 8, right: 24 }}
+              skipAnimation
+              grid={GRID_VERTICAL}
+              margin={BAR_MARGIN}
             />
           </ChartCard>
         </Grid>
@@ -239,17 +331,12 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
             >
               <LineChart
                 height={240}
-                xAxis={[{ scaleType: 'point', data: months }]}
-                yAxis={[{ valueFormatter: (v: number) => num(v) }]}
-                series={report.trend.map((t, i) => ({
-                  data: t.counts,
-                  label: t.name,
-                  color: colors[i],
-                  showMark: true,
-                  valueFormatter: (v) => num(v ?? 0),
-                }))}
-                grid={{ horizontal: true }}
-                sx={{ '& .MuiLineElement-root': { strokeWidth: 2 } }}
+                xAxis={monthAxisPoint}
+                yAxis={VALUE_AXIS}
+                series={trendSeries}
+                grid={GRID_HORIZONTAL}
+                skipAnimation
+                sx={LINE_SX}
               />
             </ChartCard>
             <ChartCard
@@ -258,19 +345,13 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
             >
               <BarChart
                 height={180}
-                xAxis={[{ scaleType: 'band', data: months }]}
-                yAxis={[{ valueFormatter: (v: number) => num(v) }]}
-                series={[
-                  {
-                    data: report.campaignsByMonth,
-                    label: 'Campañas',
-                    color: colors[0],
-                    valueFormatter: (v) => num(v ?? 0),
-                  },
-                ]}
+                xAxis={monthAxisBand}
+                yAxis={VALUE_AXIS}
+                series={monthSeries}
                 borderRadius={4}
                 hideLegend
-                grid={{ horizontal: true }}
+                skipAnimation
+                grid={GRID_HORIZONTAL}
               />
             </ChartCard>
           </Stack>
@@ -292,20 +373,14 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
           >
             <BarChart
               height={260}
-              xAxis={[{ scaleType: 'band', data: WEEKDAYS }]}
-              yAxis={[{ valueFormatter: (v: number) => num(v) }]}
-              series={[
-                {
-                  data: report.weekdays,
-                  label: 'Campañas',
-                  color: colors[0],
-                  valueFormatter: (v) => num(v ?? 0),
-                },
-              ]}
+              xAxis={WEEKDAY_AXIS}
+              yAxis={VALUE_AXIS}
+              series={weekdaySeries}
               borderRadius={4}
               barLabel="value"
               hideLegend
-              grid={{ horizontal: true }}
+              skipAnimation
+              grid={GRID_HORIZONTAL}
             />
           </ChartCard>
         </Grid>
@@ -315,27 +390,21 @@ function PromotedProductsCharts({ report }: { report: PromotedProductsReport }) 
           md={7}
         >
           <ChartCard
-            title={`Top ${report.brands.length} marcas`}
+            title={`Top ${brands.length} marcas`}
             subtitle="Campañas en que apareció la marca"
           >
             <BarChart
               layout="horizontal"
-              height={report.brands.length * 22 + 40}
-              yAxis={[{ scaleType: 'band', data: report.brands.map((b) => b.name), width: 130 }]}
-              xAxis={[{ valueFormatter: (v: number) => num(v) }]}
-              series={[
-                {
-                  data: report.brands.map((b) => b.campaigns),
-                  label: 'Campañas',
-                  color: primary,
-                  valueFormatter: (v) => num(v ?? 0),
-                },
-              ]}
+              height={brands.length * 22 + 40}
+              yAxis={brandAxis}
+              xAxis={VALUE_AXIS}
+              series={brandSeries}
               borderRadius={4}
               barLabel="value"
               hideLegend
-              grid={{ vertical: true }}
-              margin={{ left: 8, right: 24 }}
+              skipAnimation
+              grid={GRID_VERTICAL}
+              margin={BAR_MARGIN}
             />
           </ChartCard>
         </Grid>

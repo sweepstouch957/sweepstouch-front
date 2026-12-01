@@ -4,6 +4,10 @@
  * Pestaña Calendario: cada día del período pintado según cuántas campañas con productos salieron
  * (más oscuro = más), con las fechas especiales del calendario de la empresa marcadas, y al lado
  * qué se promocionó la semana de cada fecha. Presentacional.
+ *
+ * Rendimiento: son ~365 celdas. En vez de un Tooltip por celda hay UN solo globo compartido; las
+ * celdas sólo llevan `data-date` y el contenedor escucha el mouse. Los meses están memorizados,
+ * así que mover el mouse no vuelve a pintar el calendario.
  */
 import type { PromotedDay, PromotedOccasion } from '@/services/promotedProducts.service';
 import {
@@ -13,16 +17,21 @@ import {
   CardContent,
   Chip,
   Grid,
+  Paper,
+  Popper,
   Stack,
   Tooltip,
   Typography,
   useTheme,
 } from '@mui/material';
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo, useState, type MouseEvent } from 'react';
 import { dayLong, dayShort, HEAT, num, OCCASION_LABEL, WEEKDAYS } from './constants';
 
 const CELL = 30;
 const MAX_MONTHS = 24;
+
+type HeatStep = { bg: string; ink: string };
+type Hover = { date: string; anchor: HTMLElement } | null;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -59,7 +68,73 @@ const monthTitle = (month: string) =>
     timeZone: 'UTC',
   });
 
-function DayTooltip({
+/** Un mes. Memorizado: sólo se vuelve a pintar si cambian los datos, no al mover el mouse. */
+const MonthGrid = memo(function MonthGrid({
+  month,
+  from,
+  to,
+  byDate,
+  specialDates,
+  stepOf,
+}: {
+  month: string;
+  from: string;
+  to: string;
+  byDate: Map<string, PromotedDay>;
+  specialDates: Set<string>;
+  stepOf: (campaigns: number) => HeatStep;
+}) {
+  const cells = useMemo(() => monthCells(month), [month]);
+  return (
+    <Box>
+      <Typography sx={{ fontSize: 13, fontWeight: 700, textTransform: 'capitalize', mb: 0.5 }}>
+        {monthTitle(month)}
+      </Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(7, ${CELL}px)`, gap: '2px' }}>
+        {WEEKDAYS.map((w) => (
+          <Typography
+            key={w}
+            sx={{ fontSize: 10, color: 'text.secondary', textAlign: 'center' }}
+          >
+            {w[0]}
+          </Typography>
+        ))}
+        {cells.map((date, i) => {
+          if (!date) return <span key={`gap-${i}`} />;
+          const day = byDate.get(date);
+          const step = day ? stepOf(day.campaigns) : null;
+          const special = specialDates.has(date);
+          return (
+            <Box
+              key={date}
+              data-date={date}
+              sx={{
+                width: CELL,
+                height: CELL,
+                borderRadius: 0.75,
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: 11,
+                fontWeight: special ? 800 : 500,
+                bgcolor: step?.bg ?? 'action.hover',
+                color: step?.ink ?? 'text.secondary',
+                opacity: date >= from && date <= to ? 1 : 0.35,
+                outline: special ? '2px solid' : 'none',
+                outlineColor: 'text.primary',
+                outlineOffset: '-2px',
+                cursor: 'default',
+              }}
+            >
+              {Number(date.slice(8))}
+            </Box>
+          );
+        })}
+      </Box>
+    </Box>
+  );
+});
+
+function DayDetail({
   date,
   day,
   occasions,
@@ -69,16 +144,19 @@ function DayTooltip({
   occasions?: PromotedOccasion[];
 }) {
   return (
-    <Box sx={{ p: 0.25 }}>
+    <Paper
+      elevation={6}
+      sx={{ px: 1.25, py: 1, maxWidth: 260, pointerEvents: 'none' }}
+    >
       <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: 'capitalize' }}>
         {dayLong(date)}
       </Typography>
-      {occasions?.map((o) => (
+      {occasions?.map(({ title }) => (
         <Typography
-          key={o.title}
+          key={title}
           sx={{ fontSize: 12 }}
         >
-          ★ {o.title}
+          ★ {title}
         </Typography>
       ))}
       <Typography sx={{ fontSize: 12, mt: 0.25 }}>
@@ -87,23 +165,23 @@ function DayTooltip({
       {day?.top.map((name, i) => (
         <Typography
           key={name}
-          sx={{ fontSize: 11, opacity: 0.85 }}
+          sx={{ fontSize: 11, color: 'text.secondary' }}
         >
           {i + 1}. {name}
         </Typography>
       ))}
-    </Box>
+    </Paper>
   );
 }
 
-function OccasionCard({
+const OccasionCard = memo(function OccasionCard({
   occasion,
   onPickRange,
 }: {
   occasion: PromotedOccasion;
   onPickRange: (from: string, to: string) => void;
 }) {
-  const o = occasion;
+  const { title, date, type, from, campaigns, featured, top } = occasion;
   return (
     <Box
       sx={{
@@ -119,21 +197,21 @@ function OccasionCard({
         gap={1}
         flexWrap="wrap"
       >
-        <Typography sx={{ fontSize: 14, fontWeight: 800 }}>{o.title}</Typography>
+        <Typography sx={{ fontSize: 14, fontWeight: 800 }}>{title}</Typography>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-          {dayShort(o.date)} · {OCCASION_LABEL[o.type] || o.type}
+          {dayShort(date)} · {OCCASION_LABEL[type] || type}
         </Typography>
       </Stack>
-      {o.campaigns === 0 ? (
+      {campaigns === 0 ? (
         <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
           Aún sin campañas en esa semana.
         </Typography>
       ) : (
         <>
           <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>
-            {num(o.campaigns)} campañas del {dayShort(o.from)} al {dayShort(o.date)}
+            {num(campaigns)} campañas del {dayShort(from)} al {dayShort(date)}
           </Typography>
-          {o.featured.length > 0 && (
+          {featured.length > 0 && (
             <Box sx={{ mt: 0.75 }}>
               <Typography
                 sx={{
@@ -152,18 +230,18 @@ function OccasionCard({
                 gap={0.5}
                 sx={{ mt: 0.5 }}
               >
-                {o.featured.map((f) => (
+                {featured.map(({ name, campaigns: times, lift }) => (
                   <Tooltip
-                    key={f.name}
-                    title={`Salió en ${num(f.campaigns)} campañas esa semana: ${
-                      f.lift
-                    } veces más de lo normal`}
+                    key={name}
+                    title={`Salió en ${num(
+                      times
+                    )} campañas esa semana: ${lift} veces más de lo normal`}
                   >
                     <Chip
                       size="small"
                       color="primary"
                       variant="outlined"
-                      label={`${f.name} ×${f.lift}`}
+                      label={`${name} ×${lift}`}
                       sx={{ fontSize: 11 }}
                     />
                   </Tooltip>
@@ -173,12 +251,12 @@ function OccasionCard({
           )}
           <Typography sx={{ fontSize: 12, mt: 0.75 }}>
             <b>Lo más promocionado:</b>{' '}
-            {o.top.map((t) => `${t.name} (${num(t.campaigns)})`).join(', ')}
+            {top.map((t) => `${t.name} (${num(t.campaigns)})`).join(', ')}
           </Typography>
           <Button
             size="small"
             sx={{ mt: 0.5, ml: -0.5 }}
-            onClick={() => onPickRange(o.from, o.date)}
+            onClick={() => onPickRange(from, date)}
           >
             Ver esa semana
           </Button>
@@ -186,7 +264,7 @@ function OccasionCard({
       )}
     </Box>
   );
-}
+});
 
 function PromotedProductsCalendar({
   days,
@@ -203,16 +281,32 @@ function PromotedProductsCalendar({
 }) {
   const theme = useTheme();
   const ramp = HEAT[theme.palette.mode === 'dark' ? 'dark' : 'light'];
+  const [hover, setHover] = useState<Hover>(null);
+
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const occasionsByDate = useMemo(() => {
     const m = new Map<string, PromotedOccasion[]>();
     for (const o of occasions) m.set(o.date, [...(m.get(o.date) || []), o]);
     return m;
   }, [occasions]);
+  const specialDates = useMemo(() => new Set(occasionsByDate.keys()), [occasionsByDate]);
   const max = useMemo(() => Math.max(1, ...days.map((d) => d.campaigns)), [days]);
   const months = useMemo(() => monthsBetween(from, to), [from, to]);
-  const step = (campaigns: number) =>
-    ramp[Math.min(ramp.length - 1, Math.ceil((campaigns / max) * ramp.length) - 1)];
+  const stepOf = useCallback(
+    (campaigns: number): HeatStep =>
+      ramp[Math.min(ramp.length - 1, Math.ceil((campaigns / max) * ramp.length) - 1)],
+    [ramp, max]
+  );
+
+  // Un solo listener para todo el calendario: la celda bajo el mouse se reconoce por data-date.
+  const onMouseOver = useCallback((e: MouseEvent<HTMLElement>) => {
+    const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-date]');
+    const date = cell?.dataset.date;
+    setHover((prev) =>
+      !cell || !date ? null : prev?.date === date ? prev : { date, anchor: cell }
+    );
+  }, []);
+  const onMouseLeave = useCallback(() => setHover(null), []);
 
   return (
     <Grid
@@ -257,10 +351,10 @@ function PromotedProductsCalendar({
                 gap={0.5}
               >
                 <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Menos</Typography>
-                {ramp.map((r) => (
+                {ramp.map(({ bg }) => (
                   <Box
-                    key={r.bg}
-                    sx={{ width: 14, height: 14, borderRadius: 0.5, bgcolor: r.bg }}
+                    key={bg}
+                    sx={{ width: 14, height: 14, borderRadius: 0.5, bgcolor: bg }}
                   />
                 ))}
                 <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
@@ -283,6 +377,8 @@ function PromotedProductsCalendar({
             </Stack>
 
             <Box
+              onMouseOver={onMouseOver}
+              onMouseLeave={onMouseLeave}
               sx={{
                 display: 'grid',
                 gridTemplateColumns: `repeat(auto-fill, minmax(${CELL * 7 + 12}px, 1fr))`,
@@ -290,72 +386,31 @@ function PromotedProductsCalendar({
               }}
             >
               {months.map((month) => (
-                <Box key={month}>
-                  <Typography
-                    sx={{ fontSize: 13, fontWeight: 700, textTransform: 'capitalize', mb: 0.5 }}
-                  >
-                    {monthTitle(month)}
-                  </Typography>
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: `repeat(7, ${CELL}px)`,
-                      gap: '2px',
-                    }}
-                  >
-                    {WEEKDAYS.map((w) => (
-                      <Typography
-                        key={w}
-                        sx={{ fontSize: 10, color: 'text.secondary', textAlign: 'center' }}
-                      >
-                        {w[0]}
-                      </Typography>
-                    ))}
-                    {monthCells(month).map((date, i) => {
-                      if (!date) return <Box key={`gap-${i}`} />;
-                      const day = byDate.get(date);
-                      const special = occasionsByDate.get(date);
-                      const inRange = date >= from && date <= to;
-                      const color = day ? step(day.campaigns) : null;
-                      return (
-                        <Tooltip
-                          key={date}
-                          arrow
-                          title={
-                            <DayTooltip
-                              date={date}
-                              day={day}
-                              occasions={special}
-                            />
-                          }
-                        >
-                          <Box
-                            sx={{
-                              width: CELL,
-                              height: CELL,
-                              borderRadius: 0.75,
-                              display: 'grid',
-                              placeItems: 'center',
-                              fontSize: 11,
-                              fontWeight: special ? 800 : 500,
-                              bgcolor: color?.bg ?? 'action.hover',
-                              color: color?.ink ?? 'text.secondary',
-                              opacity: inRange ? 1 : 0.35,
-                              outline: special ? '2px solid' : 'none',
-                              outlineColor: 'text.primary',
-                              outlineOffset: '-2px',
-                              cursor: 'default',
-                            }}
-                          >
-                            {Number(date.slice(8))}
-                          </Box>
-                        </Tooltip>
-                      );
-                    })}
-                  </Box>
-                </Box>
+                <MonthGrid
+                  key={month}
+                  month={month}
+                  from={from}
+                  to={to}
+                  byDate={byDate}
+                  specialDates={specialDates}
+                  stepOf={stepOf}
+                />
               ))}
             </Box>
+            <Popper
+              open={!!hover}
+              anchorEl={hover?.anchor}
+              placement="top"
+              sx={{ zIndex: 1500, pointerEvents: 'none' }}
+            >
+              {hover && (
+                <DayDetail
+                  date={hover.date}
+                  day={byDate.get(hover.date)}
+                  occasions={occasionsByDate.get(hover.date)}
+                />
+              )}
+            </Popper>
           </CardContent>
         </Card>
       </Grid>
