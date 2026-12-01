@@ -30,6 +30,48 @@ export interface PromotedProductsReport {
   campaignsByMonth: number[];
   /** Los 3 productos más promocionados: en cuántas campañas salieron cada mes. */
   trend: { key: string; name: string; counts: number[] }[];
+  /** Calendario: por día (hora de Nueva York), campañas con productos y lo que más salió. */
+  days: PromotedDay[];
+  /** Campañas con productos por día de la semana, de lunes a domingo. */
+  weekdays: number[];
+  brands: PromotedBrand[];
+  stores: PromotedStore[];
+  occasions: PromotedOccasion[];
+}
+
+export interface PromotedDay {
+  date: string; // YYYY-MM-DD
+  campaigns: number;
+  top: string[];
+}
+
+export interface PromotedBrand {
+  name: string;
+  campaigns: number;
+  products: number;
+}
+
+export interface PromotedStore {
+  id: string;
+  name: string;
+  campaigns: number;
+  /** Productos distintos que promocionó. */
+  products: number;
+  sent: number;
+  top: { name: string; campaigns: number }[];
+}
+
+/** Fecha especial del calendario de la empresa y qué se promocionó la semana que termina en ella. */
+export interface PromotedOccasion {
+  date: string;
+  title: string;
+  type: 'feriado' | 'festividad' | 'cultural' | 'comercial';
+  /** Primer día de la semana analizada. */
+  from: string;
+  campaigns: number;
+  top: { name: string; campaigns: number }[];
+  /** Lo distintivo de la fecha: `lift` = veces que sale respecto de lo normal del período. */
+  featured: { name: string; campaigns: number; lift: number }[];
 }
 
 export interface PromotedProductsParams {
