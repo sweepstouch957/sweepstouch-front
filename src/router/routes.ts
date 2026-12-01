@@ -117,6 +117,7 @@ export const routes = {
       sweepstakes: '/admin/dashboards/sweepstakes',
       'campaign-analytics': '/admin/dashboards/campaign-analytics',
       'lists-analytics': '/admin/dashboards/lists-analytics',
+      'promoted-products': '/admin/dashboards/promoted-products',
       billing: '/admin/dashboards/billing',
       audience: '/admin/dashboards/audience',
 

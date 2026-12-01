@@ -93,6 +93,7 @@ const dashboardsMenu = (t: (token: string) => string): MenuItem =>
     { title: t('Mensajes enviados'), route: routes.admin.dashboards['messages-sent'] },
     { title: t('Audiencia'), route: routes.admin.dashboards.audience },
     { title: t('Listas Pre-RCS'), route: routes.admin.dashboards['lists-analytics'] },
+    { title: t('Productos promocionados'), route: routes.admin.dashboards['promoted-products'] },
     { title: t('Promotoras'), route: routes.admin.management.promotors.metrics },
   ], undefined, STAFF_ROLES);
 
