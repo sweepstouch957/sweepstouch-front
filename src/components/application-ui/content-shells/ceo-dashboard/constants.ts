@@ -83,6 +83,7 @@ export const PLAN_LABEL: Record<string, string> = {
 export const CHANNEL_ORDER: CeoChannel[] = [
   'MMS',
   'SMS',
+  'RCS',
   'RCS_TEXT',
   'RCS_MEDIA',
   'FIXED',
@@ -92,18 +93,20 @@ export const CHANNEL_COLOR: Record<'light' | 'dark', Record<CeoChannel, string>>
   light: {
     MMS: '#257de0',
     SMS: '#f47230',
+    RCS: '#6a4ce2',
     RCS_TEXT: '#00b894',
     RCS_MEDIA: '#f2a600',
     FIXED: '#ee7fac',
-    OTHER: '#6a4ce2',
+    OTHER: '#9c9c9c',
   },
   dark: {
     MMS: '#338ced',
     SMS: '#e76624',
+    RCS: '#9887ef',
     RCS_TEXT: '#00a888',
     RCS_MEDIA: '#d28e05',
     FIXED: '#e24d8b',
-    OTHER: '#9887ef',
+    OTHER: '#777777',
   },
 };
 /** Gris neutro: factura cargada sólo con el total (sin detalle por canal). */

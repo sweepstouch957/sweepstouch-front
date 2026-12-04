@@ -52,8 +52,26 @@ const USD_AXIS = [{ valueFormatter: formatAxisUsd }];
 const GRID = { vertical: true };
 const MARGIN = { left: 8, right: 24 };
 
-const StoreRow = memo(function StoreRow({ row }: { row: CeoStoreRow }) {
-  const { name, plan, revenue, messages, contacts, change, atRisk, active, isNew } = row;
+const StoreRow = memo(function StoreRow({
+  row,
+  withCost,
+}: {
+  row: CeoStoreRow;
+  withCost: boolean;
+}) {
+  const {
+    name,
+    plan,
+    revenue,
+    messages,
+    contacts,
+    change,
+    atRisk,
+    active,
+    isNew,
+    infobipCost,
+    messagingMargin,
+  } = row;
   return (
     <TableRow hover>
       <TableCell>
@@ -110,6 +128,15 @@ const StoreRow = memo(function StoreRow({ row }: { row: CeoStoreRow }) {
       <TableCell align="right">{num(messages)}</TableCell>
       <TableCell align="right">{num(contacts)}</TableCell>
       <TableCell align="right">{delta(change) ?? '—'}</TableCell>
+      {withCost && <TableCell align="right">{usd(infobipCost)}</TableCell>}
+      {withCost && (
+        <TableCell
+          align="right"
+          sx={{ fontWeight: 700, color: (messagingMargin ?? 0) < 0 ? 'error.main' : undefined }}
+        >
+          {usd(messagingMargin)}
+        </TableCell>
+      )}
     </TableRow>
   );
 });
@@ -117,6 +144,8 @@ const StoreRow = memo(function StoreRow({ row }: { row: CeoStoreRow }) {
 function StoresScreen({ envelope }: { envelope: CeoEnvelope<CeoStores> }) {
   const { data, asOf, source } = envelope;
   const { rows, totals, month } = data;
+  // El costo por tienda sale del uso real de Infobip por número remitente: sólo si ya llegó.
+  const withCost = !!totals.infobip;
   const theme = useTheme();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<SortKey>('total');
@@ -181,6 +210,8 @@ function StoresScreen({ envelope }: { envelope: CeoEnvelope<CeoStores> }) {
         'Campañas enviadas',
         'Contactos',
         'Envíos vs promedio 3 meses',
+        'Costo Infobip',
+        'Margen mensajería',
       ],
       sorted.map((r) => [
         r.name,
@@ -197,6 +228,8 @@ function StoresScreen({ envelope }: { envelope: CeoEnvelope<CeoStores> }) {
         r.campaigns,
         r.contacts,
         r.change,
+        r.infobipCost,
+        r.messagingMargin,
       ])
     );
 
@@ -330,6 +363,8 @@ function StoresScreen({ envelope }: { envelope: CeoEnvelope<CeoStores> }) {
                 <TableCell align="right">{header('messages')}</TableCell>
                 <TableCell align="right">{header('contacts')}</TableCell>
                 <TableCell align="right">{header('change')}</TableCell>
+                {withCost && <TableCell align="right">Costo Infobip</TableCell>}
+                {withCost && <TableCell align="right">Margen mensajería</TableCell>}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -337,12 +372,13 @@ function StoresScreen({ envelope }: { envelope: CeoEnvelope<CeoStores> }) {
                 <StoreRow
                   key={r.id}
                   row={r}
+                  withCost={withCost}
                 />
               ))}
               {!visible.length && (
                 <TableRow>
                   <TableCell
-                    colSpan={9}
+                    colSpan={withCost ? 11 : 9}
                     align="center"
                     sx={{ py: 5, color: 'text.secondary' }}
                   >

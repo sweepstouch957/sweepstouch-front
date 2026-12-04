@@ -17,7 +17,8 @@ export interface CeoAccess {
   defaultMonth: string;
 }
 
-export type CeoChannel = 'SMS' | 'MMS' | 'RCS_TEXT' | 'RCS_MEDIA' | 'OTHER' | 'FIXED';
+/** RCS = uso real de Infobip (no separa texto de imagen); RCS_TEXT / RCS_MEDIA = factura o estimado. */
+export type CeoChannel = 'SMS' | 'MMS' | 'RCS' | 'RCS_TEXT' | 'RCS_MEDIA' | 'OTHER' | 'FIXED';
 export interface CeoChannelCost {
   channel: CeoChannel;
   messages: number;
@@ -28,6 +29,8 @@ export interface CeoChannelCost {
 export interface CeoMonthCost {
   /** true = no hay factura: volumen del mes × tarifas oficiales. */
   estimated: boolean;
+  /** Uso real de Infobip de un mes que Infobip todavía no cerró (cierra el día 5 del siguiente). */
+  provisional?: boolean;
   source: string;
   total: number;
   messages: number;
@@ -57,6 +60,8 @@ export interface CeoCostMonth {
   perMessage: { price: number; cost: number; margin: number } | null;
   /** En meses con factura: cuánto se habría desviado el estimado (diff −0.027 = 2.7% abajo). */
   accuracy: { estimated: number; invoice: number; diff: number } | null;
+  /** Con factura y uso de Infobip: cuánto difiere el uso de la factura. */
+  usageCheck: { usage: number; invoice: number; diff: number } | null;
   optin: CeoOptin;
   campaignsSent: number;
 }
@@ -100,6 +105,10 @@ export interface CeoStoreRow {
   contacts: number;
   charged: number;
   revenue: CeoRevenue;
+  /** Costo real de Infobip de la tienda (uso por su número); null = todavía no hay uso del mes. */
+  infobipCost: number | null;
+  /** Facturado por campañas y opt-ins − costo de Infobip. */
+  messagingMargin: number | null;
   previousAvg: number;
   change: number | null;
   atRisk: boolean;
@@ -116,6 +125,7 @@ export interface CeoStores {
     atRisk: number;
     newStores: number;
     concentrationTop10: number;
+    infobip: { provisional: boolean; unassignedCost: number; total: number } | null;
   };
 }
 

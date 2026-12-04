@@ -13,6 +13,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Grid,
   LinearProgress,
   Stack,
@@ -54,7 +55,7 @@ const MonthRow = memo(function MonthRow({
   row: CeoCostMonth;
   selected: boolean;
 }) {
-  const { month, cost, revenue, margin, perMessage, inProgress, accuracy } = row;
+  const { month, cost, revenue, margin, perMessage, inProgress, accuracy, usageCheck } = row;
   return (
     <TableRow
       hover
@@ -69,7 +70,23 @@ const MonthRow = memo(function MonthRow({
           cost.estimated ? (
             <EstimatedChip title={cost.source} />
           ) : (
-            <Typography sx={{ fontSize: 12 }}>{cost.source}</Typography>
+            <Stack
+              direction="row"
+              alignItems="center"
+              gap={0.75}
+              flexWrap="wrap"
+            >
+              <Typography sx={{ fontSize: 12 }}>{cost.source}</Typography>
+              {cost.provisional && (
+                <Chip
+                  size="small"
+                  color="info"
+                  variant="outlined"
+                  label="Provisional"
+                  sx={{ height: 20, fontSize: 11 }}
+                />
+              )}
+            </Stack>
           )
         ) : (
           '—'
@@ -96,6 +113,12 @@ const MonthRow = memo(function MonthRow({
         sx={{ whiteSpace: 'nowrap', fontSize: 12 }}
       >
         {accuracy ? `${accuracy.diff > 0 ? '+' : ''}${(accuracy.diff * 100).toFixed(1)}%` : ''}
+        {usageCheck && (
+          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+            uso Infobip {usageCheck.diff > 0 ? '+' : ''}
+            {(usageCheck.diff * 100).toFixed(1)}%
+          </Typography>
+        )}
       </TableCell>
     </TableRow>
   );
