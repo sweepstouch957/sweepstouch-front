@@ -87,6 +87,8 @@ const buildMenu = (
 // el módulo Promotoras apuntando a la misma ruta; queda sólo acá.
 const dashboardsMenu = (t: (token: string) => string): MenuItem =>
   buildMenu(t('Métricas'), <InsightsRounded />, [
+    // Ingresos, costo de Infobip y margen: sólo dirección y finanzas (el backend también lo exige).
+    { title: t('Tablero del CEO'), route: routes.admin.dashboards.ceo, roles: ADMIN_ACCESS_ROLES },
     { title: t('Reportes'), route: routes.admin.dashboards.reports },
     { title: t('Correo semanal a tiendas'), route: routes.admin.dashboards['weekly-report'] },
     { title: t('Sorteos'), route: routes.admin.dashboards.sweepstakes },

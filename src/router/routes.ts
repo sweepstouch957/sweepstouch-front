@@ -118,6 +118,7 @@ export const routes = {
       'campaign-analytics': '/admin/dashboards/campaign-analytics',
       'lists-analytics': '/admin/dashboards/lists-analytics',
       'promoted-products': '/admin/dashboards/promoted-products',
+      ceo: '/admin/dashboards/ceo',
       billing: '/admin/dashboards/billing',
       audience: '/admin/dashboards/audience',
 
