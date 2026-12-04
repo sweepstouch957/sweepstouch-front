@@ -37,11 +37,20 @@ import { ScreenSkeleton } from './ceo-ui';
 import { currentMonth, FIRST_MONTH, monthLong, monthOptions, SCREEN_LABEL } from './constants';
 import SummaryScreen from './summary-screen';
 
-const lazy = { ssr: false, loading: ScreenSkeleton } as const;
-const StoresScreen = dynamic(() => import('./stores-screen'), lazy);
-const CostsScreen = dynamic(() => import('./costs-screen'), lazy);
-const AudienceScreen = dynamic(() => import('./audience-screen'), lazy);
-const RcsScreen = dynamic(() => import('./rcs-screen'), lazy);
+// Next exige las opciones de dynamic() escritas en línea (no en una variable).
+const StoresScreen = dynamic(() => import('./stores-screen'), {
+  ssr: false,
+  loading: ScreenSkeleton,
+});
+const CostsScreen = dynamic(() => import('./costs-screen'), {
+  ssr: false,
+  loading: ScreenSkeleton,
+});
+const AudienceScreen = dynamic(() => import('./audience-screen'), {
+  ssr: false,
+  loading: ScreenSkeleton,
+});
+const RcsScreen = dynamic(() => import('./rcs-screen'), { ssr: false, loading: ScreenSkeleton });
 const InvoiceDialog = dynamic(() => import('./invoice-dialog'), { ssr: false });
 
 const NO_SCREENS: CeoScreen[] = []; // referencia estable
