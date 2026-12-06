@@ -12,6 +12,7 @@ import { monthLong } from './constants';
 import { AlertItem } from './summary-screen';
 
 const STORAGE_KEY = 'ceo-alerts-seen';
+const NO_SCREENS: CeoScreen[] = []; // referencia estable (el componente va con memo)
 const idOf = (month: string, a: CeoAlert) => `${month}|${a.code}|${a.text}`;
 
 function readSeen(): string[] {
@@ -24,7 +25,7 @@ function readSeen(): string[] {
 
 function AlertsScreen({
   envelope,
-  screens = [],
+  screens = NO_SCREENS,
   onOpen,
 }: {
   envelope: CeoEnvelope<{ month: string; alerts: CeoAlert[] }>;

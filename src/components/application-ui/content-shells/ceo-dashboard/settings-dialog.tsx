@@ -66,8 +66,7 @@ const toNumber = (v: string) => Number(String(v ?? '').replace(/[,$\s]/g, '')) |
 const toList = (v: string) =>
   String(v ?? '')
     .split(/[\s,;]+/)
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
+    .flatMap((e) => (e ? [e.toLowerCase()] : []));
 const errorOf = (e: any, fallback: string) => e?.response?.data?.error || fallback;
 
 function SettingsForm({ settings, onClose }: { settings: CeoSettings; onClose: () => void }) {
