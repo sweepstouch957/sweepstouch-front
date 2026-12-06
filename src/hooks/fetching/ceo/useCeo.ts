@@ -1,4 +1,4 @@
-import { ceoService, type InfobipInvoiceInput } from '@/services/ceo.service';
+import { ceoService, type CeoSettings, type InfobipInvoiceInput } from '@/services/ceo.service';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 // El backend recalcula cada 10 minutos: no hace falta volver a pedir antes.
@@ -78,3 +78,35 @@ export function useSaveInfobipInvoice() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ceo'] }),
   });
 }
+
+/** Metas del CEO y destinatarios del resumen semanal. */
+export const useCeoSettings = (enabled = true) =>
+  useQuery({
+    queryKey: ['ceo', 'settings'],
+    queryFn: ceoService.settings,
+    enabled,
+    staleTime: STALE_TIME,
+  });
+
+/** Al guardar los ajustes, el resumen y las alertas se vuelven a pedir (dependen de las metas). */
+export function useSaveCeoSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<Pick<CeoSettings, 'goals' | 'weeklyRecipients'>>) =>
+      ceoService.saveSettings(patch),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ceo'] }),
+  });
+}
+
+/** El correo semanal tal como saldría hoy: se pide sólo al abrir la vista previa. */
+export const useCeoWeeklyPreview = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['ceo', 'weekly-preview'],
+    queryFn: ceoService.weeklyPreview,
+    enabled,
+    staleTime: STALE_TIME,
+  });
+
+/** Mandar ya el resumen semanal a la lista guardada. */
+export const useSendCeoWeeklySummary = () =>
+  useMutation({ mutationFn: ceoService.sendWeeklySummary });

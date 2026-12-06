@@ -1,5 +1,6 @@
 // services/ceo.service.ts — Tablero del CEO (campaign-service /ceo). Sólo lectura, salvo cargar la
-// factura mensual de Infobip. Toda respuesta trae su fuente y la fecha en que se calculó.
+// factura mensual de Infobip y los ajustes (metas del CEO y destinatarios del resumen semanal).
+// Toda respuesta trae su fuente y la fecha en que se calculó.
 import { api } from '@/libs/axios';
 
 /* ══════════ Types ══════════ */
@@ -20,6 +21,8 @@ export type CeoScreen =
 export interface CeoAccess {
   screens: CeoScreen[];
   canLoadInvoices: boolean;
+  /** Puede cambiar las metas y la lista del resumen semanal. */
+  canEditSettings?: boolean;
   /** Último mes cerrado (AAAA-MM): el mes en curso va incompleto. */
   defaultMonth: string;
 }
@@ -323,9 +326,38 @@ export interface CeoRcs {
   rcsRates: { text: number | null; media: number | null; mms: number | null } | null;
 }
 
+export type CeoGoalKey = 'revenue' | 'cost' | 'margin' | 'audience';
+
+/** Una meta del CEO contra lo real del mes. */
+export interface CeoGoalRow {
+  key: CeoGoalKey;
+  label: string;
+  /** sum = se acumula en el mes; cap = tope (conviene quedar abajo); level = nivel. */
+  kind: 'sum' | 'cap' | 'level';
+  unit: 'usd' | 'count';
+  goal: number;
+  actual: number | null;
+  /** Sólo el costo del mes en curso: su cierre proyectado. */
+  projected: number | null;
+  /** actual ÷ meta. */
+  progress: number | null;
+  /** null = el mes va en curso y todavía no se sabe. */
+  met: boolean | null;
+}
+
+export interface CeoSettings {
+  goals: Record<CeoGoalKey, number | null>;
+  weeklyRecipients: string[];
+  /** Lunes de cierre de la última semana enviada (AAAA-MM-DD). */
+  weeklySentFor: string | null;
+  weeklySentAt: string | null;
+}
+
 export interface CeoAlert {
   level: 'bad' | 'warn' | 'info';
   code: string;
+  /** Pantalla donde está el detalle. */
+  screen?: CeoScreen;
   text: string;
   rule: string;
 }
@@ -344,6 +376,9 @@ export interface CeoSummary {
   cards: { revenue: CeoCard; margin: CeoCard; audience: CeoCard; rcs: CeoCard };
   alerts: CeoAlert[];
   alertsTotal: number;
+  /** Sólo las metas cargadas. */
+  goals?: CeoGoalRow[];
+  inProgress?: boolean;
 }
 
 export interface InfobipInvoiceLine {
@@ -386,4 +421,12 @@ export const ceoService = {
   saveInfobipInvoice: async (invoice: InfobipInvoiceInput): Promise<void> => {
     await api.post(`${BASE}/infobip-invoices`, invoice);
   },
+  settings: () => get<CeoSettings>('/settings'),
+  saveSettings: async (
+    patch: Partial<Pick<CeoSettings, 'goals' | 'weeklyRecipients'>>
+  ): Promise<CeoEnvelope<CeoSettings>> => (await api.put(`${BASE}/settings`, patch)).data,
+  /** El correo semanal tal como saldría hoy. */
+  weeklyPreview: () => get<{ subject: string; html: string }>('/weekly-summary/preview'),
+  sendWeeklySummary: async (): Promise<CeoEnvelope<{ sent: number; to: string[] }>> =>
+    (await api.post(`${BASE}/weekly-summary/send`)).data,
 };

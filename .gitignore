@@ -29,3 +29,5 @@ yarn-error.log*
 .vercel
 .git
 .claude
+# estado local de herramientas
+.omc/

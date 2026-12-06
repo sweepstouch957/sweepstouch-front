@@ -1,14 +1,76 @@
 'use client';
 
 /**
- * Pantalla 1 — Resumen: las cuatro cifras del mes con su cambio frente al mes anterior, y hasta
- * cinco alertas. Cada tarjeta abre su pantalla. Presentacional.
+ * Pantalla 1 — Resumen: las cuatro cifras del mes con su cambio frente al mes anterior, las
+ * metas del CEO contra lo real y hasta cinco alertas (cada una lleva a su pantalla de detalle).
+ * Presentacional.
  */
-import type { CeoAlert, CeoEnvelope, CeoScreen, CeoSummary } from '@/services/ceo.service';
-import { Alert, Button, Grid, Stack, Typography } from '@mui/material';
+import type {
+  CeoAlert,
+  CeoEnvelope,
+  CeoGoalRow,
+  CeoScreen,
+  CeoSummary,
+} from '@/services/ceo.service';
+import { Alert, Box, Button, Chip, Grid, LinearProgress, Stack, Typography } from '@mui/material';
 import { memo } from 'react';
 import { Panel, StatCard } from './ceo-ui';
-import { delta, monthLong, num, pct, usd } from './constants';
+import { delta, monthLong, num, pct, usd, usd0 } from './constants';
+
+/** Estado de una meta: siempre con texto, nunca sólo con color. */
+const GOAL_STATE = {
+  met: { label: 'Cumplida', color: 'success' },
+  missed: { label: 'No cumplida', color: 'error' },
+  open: { label: 'En curso', color: 'primary' },
+} as const;
+
+const GoalRow = memo(function GoalRow({ goal }: { goal: CeoGoalRow }) {
+  const show = (n: number | null) => (goal.unit === 'usd' ? usd0(n) : num(n));
+  const state = GOAL_STATE[goal.met == null ? 'open' : goal.met ? 'met' : 'missed'];
+  return (
+    <Box>
+      <Stack
+        direction="row"
+        alignItems="center"
+        gap={1}
+        flexWrap="wrap"
+      >
+        <Typography sx={{ fontSize: 13.5, fontWeight: 700, flex: 1, minWidth: 140 }}>
+          {goal.label}
+        </Typography>
+        <Typography sx={{ fontSize: 13 }}>
+          <b>{show(goal.actual)}</b>{' '}
+          <Box
+            component="span"
+            sx={{ color: 'text.secondary' }}
+          >
+            {goal.kind === 'cap' ? 'de un tope de' : 'de'} {show(goal.goal)}
+            {goal.progress != null ? ` · ${pct(goal.progress, 0)}` : ''}
+          </Box>
+        </Typography>
+        <Chip
+          size="small"
+          variant="outlined"
+          color={state.color}
+          label={state.label}
+          sx={{ height: 20, fontSize: 11, fontWeight: 700 }}
+        />
+      </Stack>
+      <LinearProgress
+        variant="determinate"
+        color={state.color}
+        value={Math.min(100, Math.round((goal.progress ?? 0) * 100))}
+        aria-label={`${goal.label}: ${pct(goal.progress, 0)} de la meta`}
+        sx={{ height: 8, borderRadius: 4, mt: 0.75 }}
+      />
+      {goal.projected != null && (
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
+          Cierre proyectado del mes: {show(goal.projected)}
+        </Typography>
+      )}
+    </Box>
+  );
+});
 
 const SEVERITY = { bad: 'error', warn: 'warning', info: 'info' } as const;
 
@@ -35,13 +97,17 @@ function SummaryScreen({
   envelope,
   screens,
   onOpen,
+  onEditSettings,
 }: {
   envelope: CeoEnvelope<CeoSummary>;
   screens: CeoScreen[];
   onOpen: (screen: CeoScreen) => void;
+  /** Sólo quien puede cambiar las metas y la lista del resumen semanal. */
+  onEditSettings?: () => void;
 }) {
   const { data, asOf } = envelope;
   const { cards, alerts, alertsTotal, month } = data;
+  const goals = data.goals ?? [];
   const open = (screen: CeoScreen) => (screens.includes(screen) ? () => onOpen(screen) : undefined);
   // % RCS cambia en puntos porcentuales, no en porcentaje.
   const rcsChange =
@@ -123,6 +189,52 @@ function SummaryScreen({
       </Grid>
 
       <Panel
+        title={`Metas · ${monthLong(month)}`}
+        subtitle={
+          data.inProgress
+            ? 'Mes en curso: lo acumulado va parcial; el costo se mide contra su cierre proyectado'
+            : undefined
+        }
+        action={
+          onEditSettings ? (
+            <Button
+              size="small"
+              onClick={onEditSettings}
+            >
+              Metas y resumen semanal
+            </Button>
+          ) : undefined
+        }
+        source="Metas cargadas en el tablero · real de Infobip y QuickBooks"
+        asOf={asOf}
+      >
+        {goals.length === 0 ? (
+          <Typography sx={{ fontSize: 13, color: 'text.secondary', py: 1 }}>
+            Todavía no hay metas cargadas.
+            {onEditSettings
+              ? ' Cárgalas en "Metas y resumen semanal" para medir el mes contra ellas.'
+              : ''}
+          </Typography>
+        ) : (
+          <Grid
+            container
+            spacing={2.5}
+          >
+            {goals.map((g) => (
+              <Grid
+                key={g.key}
+                item
+                xs={12}
+                md={6}
+              >
+                <GoalRow goal={g} />
+              </Grid>
+            ))}
+          </Grid>
+        )}
+      </Panel>
+
+      <Panel
         title={`Alertas · ${monthLong(month)}`}
         subtitle={
           alertsTotal > alerts.length ? `Se muestran ${alerts.length} de ${alertsTotal}` : undefined
@@ -137,7 +249,7 @@ function SummaryScreen({
             </Button>
           ) : undefined
         }
-        source="Reglas de alerta de la V1"
+        source="Reglas de alerta del tablero"
         asOf={asOf}
       >
         <Stack gap={1}>
@@ -150,6 +262,17 @@ function SummaryScreen({
             <AlertItem
               key={`${a.code}-${a.text}`}
               alert={a}
+              action={
+                a.screen && a.screen !== 'summary' && screens.includes(a.screen) ? (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => onOpen(a.screen as CeoScreen)}
+                  >
+                    Ver detalle
+                  </Button>
+                ) : undefined
+              }
             />
           ))}
         </Stack>

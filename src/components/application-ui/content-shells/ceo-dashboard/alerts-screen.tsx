@@ -4,7 +4,7 @@
  * Pantalla 6 — Alertas activas con la regla que las disparó. "Marcar como vista" se guarda en
  * este navegador (el tablero es de sólo lectura: no escribe en la plataforma). Presentacional.
  */
-import type { CeoAlert, CeoEnvelope } from '@/services/ceo.service';
+import type { CeoAlert, CeoEnvelope, CeoScreen } from '@/services/ceo.service';
 import { Button, Stack, Typography } from '@mui/material';
 import { memo, useCallback, useState } from 'react';
 import { Panel } from './ceo-ui';
@@ -24,9 +24,23 @@ function readSeen(): string[] {
 
 function AlertsScreen({
   envelope,
+  screens = [],
+  onOpen,
 }: {
   envelope: CeoEnvelope<{ month: string; alerts: CeoAlert[] }>;
+  screens?: CeoScreen[];
+  onOpen?: (screen: CeoScreen) => void;
 }) {
+  const detail = (a: CeoAlert) =>
+    onOpen && a.screen && a.screen !== 'alerts' && screens.includes(a.screen) ? (
+      <Button
+        color="inherit"
+        size="small"
+        onClick={() => onOpen(a.screen as CeoScreen)}
+      >
+        Ver detalle
+      </Button>
+    ) : null;
   const { data, asOf, source } = envelope;
   const { month, alerts } = data;
   const [seen, setSeen] = useState<string[]>(readSeen);
@@ -60,13 +74,19 @@ function AlertsScreen({
             key={idOf(month, a)}
             alert={a}
             action={
-              <Button
-                color="inherit"
-                size="small"
-                onClick={() => toggle(idOf(month, a))}
+              <Stack
+                direction="row"
+                gap={0.5}
               >
-                Marcar como vista
-              </Button>
+                {detail(a)}
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => toggle(idOf(month, a))}
+                >
+                  Marcar como vista
+                </Button>
+              </Stack>
             }
           />
         ))}

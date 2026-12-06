@@ -57,6 +57,7 @@ const DecisionsScreen = dynamic(() => import('./decisions-screen'), {
   loading: ScreenSkeleton,
 });
 const InvoiceDialog = dynamic(() => import('./invoice-dialog'), { ssr: false });
+const SettingsDialog = dynamic(() => import('./settings-dialog'), { ssr: false });
 
 const NO_SCREENS: CeoScreen[] = []; // referencia estable
 
@@ -66,6 +67,7 @@ export default function CeoDashboard() {
   const [pickedMonth, setPickedMonth] = useState('');
   const [pickedTab, setPickedTab] = useState<CeoScreen | null>(null);
   const [loadingInvoice, setLoadingInvoice] = useState(false);
+  const [editingSettings, setEditingSettings] = useState(false);
 
   const month = pickedMonth || access.data?.defaultMonth || '';
   const year = Number(month.slice(0, 4)) || new Date().getFullYear();
@@ -83,6 +85,8 @@ export default function CeoDashboard() {
   const months = useMemo(() => monthOptions(FIRST_MONTH, currentMonth()), []);
   const openInvoice = useCallback(() => setLoadingInvoice(true), []);
   const closeInvoice = useCallback(() => setLoadingInvoice(false), []);
+  const openSettings = useCallback(() => setEditingSettings(true), []);
+  const closeSettings = useCallback(() => setEditingSettings(false), []);
   const active = { summary, decisions, stores, costs, audience, rcs, alerts }[tab ?? 'summary'];
 
   if (access.isLoading) return <Box sx={{ p: 3 }}>{ScreenSkeleton()}</Box>;
@@ -171,6 +175,7 @@ export default function CeoDashboard() {
           envelope={summary.data}
           screens={screens}
           onOpen={setPickedTab}
+          onEditSettings={access.data?.canEditSettings ? openSettings : undefined}
         />
       )}
       {tab === 'decisions' && decisions.data && <DecisionsScreen envelope={decisions.data} />}
@@ -185,8 +190,15 @@ export default function CeoDashboard() {
       )}
       {tab === 'audience' && audience.data && <AudienceScreen envelope={audience.data} />}
       {tab === 'rcs' && rcs.data && <RcsScreen envelope={rcs.data} />}
-      {tab === 'alerts' && alerts.data && <AlertsScreen envelope={alerts.data} />}
+      {tab === 'alerts' && alerts.data && (
+        <AlertsScreen
+          envelope={alerts.data}
+          screens={screens}
+          onOpen={setPickedTab}
+        />
+      )}
 
+      {editingSettings && <SettingsDialog onClose={closeSettings} />}
       {loadingInvoice && costs.data && (
         <InvoiceDialog
           defaultMonth={costs.data.data.nextInvoiceMissing}
