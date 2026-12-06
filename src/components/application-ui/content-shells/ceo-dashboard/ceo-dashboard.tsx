@@ -13,6 +13,7 @@ import {
   useCeoAlerts,
   useCeoAudience,
   useCeoCosts,
+  useCeoDecisions,
   useCeoRcs,
   useCeoStores,
   useCeoSummary,
@@ -51,6 +52,10 @@ const AudienceScreen = dynamic(() => import('./audience-screen'), {
   loading: ScreenSkeleton,
 });
 const RcsScreen = dynamic(() => import('./rcs-screen'), { ssr: false, loading: ScreenSkeleton });
+const DecisionsScreen = dynamic(() => import('./decisions-screen'), {
+  ssr: false,
+  loading: ScreenSkeleton,
+});
 const InvoiceDialog = dynamic(() => import('./invoice-dialog'), { ssr: false });
 
 const NO_SCREENS: CeoScreen[] = []; // referencia estable
@@ -68,6 +73,7 @@ export default function CeoDashboard() {
   const can = useCallback((screen: CeoScreen) => screens.includes(screen), [screens]);
 
   const summary = useCeoSummary(month, can('summary'));
+  const decisions = useCeoDecisions(month, can('decisions'));
   const stores = useCeoStores(month, can('stores'));
   const costs = useCeoCosts(year, can('costs'));
   const audience = useCeoAudience(year, can('audience'));
@@ -77,7 +83,7 @@ export default function CeoDashboard() {
   const months = useMemo(() => monthOptions(FIRST_MONTH, currentMonth()), []);
   const openInvoice = useCallback(() => setLoadingInvoice(true), []);
   const closeInvoice = useCallback(() => setLoadingInvoice(false), []);
-  const active = { summary, stores, costs, audience, rcs, alerts }[tab ?? 'summary'];
+  const active = { summary, decisions, stores, costs, audience, rcs, alerts }[tab ?? 'summary'];
 
   if (access.isLoading) return <Box sx={{ p: 3 }}>{ScreenSkeleton()}</Box>;
   if (!screens.length) {
@@ -167,6 +173,7 @@ export default function CeoDashboard() {
           onOpen={setPickedTab}
         />
       )}
+      {tab === 'decisions' && decisions.data && <DecisionsScreen envelope={decisions.data} />}
       {tab === 'stores' && stores.data && <StoresScreen envelope={stores.data} />}
       {tab === 'costs' && costs.data && (
         <CostsScreen

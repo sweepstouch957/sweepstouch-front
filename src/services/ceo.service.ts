@@ -9,7 +9,14 @@ export interface CeoEnvelope<T> {
   data: T;
 }
 
-export type CeoScreen = 'summary' | 'stores' | 'costs' | 'audience' | 'rcs' | 'alerts';
+export type CeoScreen =
+  | 'summary'
+  | 'decisions'
+  | 'stores'
+  | 'costs'
+  | 'audience'
+  | 'rcs'
+  | 'alerts';
 export interface CeoAccess {
   screens: CeoScreen[];
   canLoadInvoices: boolean;
@@ -55,7 +62,13 @@ export interface CeoCostMonth {
   month: string;
   inProgress: boolean;
   cost: CeoMonthCost | null;
-  revenue: { campaign: number; optin: number; membership: number; messaging: number };
+  revenue: { campaign: number; optin: number; membership: number; messaging: number; total: number };
+  /**
+   * Cuadre con QuickBooks: su "Total Income" del mes contra lo que cuenta el tablero
+   * (facturas − notas de crédito) + cheques devueltos. `diff` = lo que QuickBooks registró
+   * fuera de facturas.
+   */
+  quickbooks: { income: number; counted: number; returnedChecks: number; diff: number } | null;
   margin: number | null;
   perMessage: { price: number; cost: number; margin: number } | null;
   /** En meses con factura: cuánto se habría desviado el estimado (diff −0.027 = 2.7% abajo). */
@@ -96,6 +109,8 @@ export interface CeoRevenue {
 export interface CeoStoreRow {
   id: string;
   name: string;
+  /** Cliente de QuickBooks al que se le factura pero no tiene tienda vinculada en el sistema. */
+  unlinked?: boolean;
   plan: string;
   enabled: boolean;
   isNew: boolean;
@@ -124,8 +139,109 @@ export interface CeoStores {
     activeStores: number;
     atRisk: number;
     newStores: number;
+    unlinked: { customers: number; revenue: number };
     concentrationTop10: number;
     infobip: { provisional: boolean; unassignedCost: number; total: number } | null;
+  };
+}
+
+/** Saldo abierto por antigüedad desde el vencimiento (los tramos de QuickBooks). */
+export interface CeoAging {
+  current: number;
+  d30: number;
+  d60: number;
+  d90: number;
+  over90: number;
+}
+
+export interface CeoMarginStore {
+  id: string;
+  name: string;
+  plan: string;
+  messages: number;
+  /** Precio de sus campañas del mes según el sistema. */
+  charged: number;
+  billedMessaging: number;
+  membership: number;
+  infobipCost: number;
+  /** charged − infobipCost (negativo: el precio no cubre el costo). */
+  gap: number;
+  /** 1 − costo ÷ precio. null = no se le cobra por campaña. */
+  marginRate: number | null;
+  /** Sólo si queda bajo costo: cuánto subir el precio para quedar en cero (0.25 = 25%). */
+  increase: number | null;
+}
+
+export interface CeoDecisions {
+  month: string;
+  /** Margen de campañas por tienda. null = todavía no llegó el uso de Infobip de ese mes. */
+  margins: {
+    provisional: boolean;
+    charged: number;
+    cost: number;
+    marginRate: number | null;
+    /** Tiendas cuyo precio no cubre su costo, y cuánto suman. */
+    below: number;
+    belowTotal: number;
+    /** Las de menor margen. */
+    stores: CeoMarginStore[];
+  } | null;
+  /** Sólo para el mes en curso. */
+  projection: {
+    expected: number;
+    low: number;
+    high: number;
+    share: number;
+    soFar: number;
+    through: number;
+    estimated: boolean;
+    previous: number | null;
+    average: number | null;
+  } | null;
+  waste: {
+    failed: { key: string; label: string; messages: number; cost: number }[];
+    failedMessages: number;
+    failedCost: number;
+    dead: { phones: number; messages: number; cost: number } | null;
+    duplicates: { phones: number; messages: number; campaigns: number; cost: number };
+    total: number;
+    at: string | null;
+  } | null;
+  receivables: {
+    total: number;
+    buckets: CeoAging;
+    invoices: number;
+    debtors: {
+      id: string;
+      name: string;
+      unlinked: boolean;
+      balance: number;
+      invoices: number;
+      oldestDays: number;
+      buckets: CeoAging;
+    }[];
+  };
+  rcs: {
+    mmsUnit: number;
+    rcsUnit: number;
+    /** +0.49 = el RCS cuesta 49% más que el MMS por mensaje. */
+    difference: number;
+    mmsMessages: number;
+    rcsDelivered: number;
+    unitsPerRcs: number;
+    extraCost: number;
+    provisional: boolean;
+    seenRate: number | null;
+  } | null;
+  retention: {
+    series: {
+      month: string;
+      billed: number;
+      membership: number;
+      added: number;
+      lost: number | null;
+    }[];
+    lost: { id: string; name: string; lastMonth: string; lostAt: string; avgMonthly: number }[];
   };
 }
 
@@ -261,6 +377,7 @@ const get = async <T>(
 export const ceoService = {
   access: async (): Promise<CeoAccess> => (await api.get(`${BASE}/access`)).data,
   summary: (month: string) => get<CeoSummary>('/summary', { month }),
+  decisions: (month: string) => get<CeoDecisions>('/decisions', { month }),
   stores: (month: string) => get<CeoStores>('/stores', { month }),
   costs: (year: number) => get<CeoCosts>('/costs', { year }),
   audience: (year: number) => get<CeoAudience>('/audience', { year }),

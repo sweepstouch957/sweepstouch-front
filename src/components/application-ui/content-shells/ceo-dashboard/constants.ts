@@ -61,6 +61,7 @@ export const currentMonth = () =>
 
 export const SCREEN_LABEL: Record<CeoScreen, string> = {
   summary: 'Resumen',
+  decisions: 'Decisiones',
   stores: 'Supermercados',
   costs: 'Costos y margen',
   audience: 'Audiencia',

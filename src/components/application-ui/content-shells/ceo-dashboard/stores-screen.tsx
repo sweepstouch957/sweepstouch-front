@@ -69,6 +69,7 @@ const StoreRow = memo(function StoreRow({
     atRisk,
     active,
     isNew,
+    unlinked,
     infobipCost,
     messagingMargin,
   } = row;
@@ -77,7 +78,7 @@ const StoreRow = memo(function StoreRow({
       <TableCell>
         <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{name}</Typography>
         <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
-          {PLAN_LABEL[plan] || plan || 'Sin plan'}
+          {unlinked ? 'Cliente de QuickBooks' : PLAN_LABEL[plan] || plan || 'Sin plan'}
         </Typography>
       </TableCell>
       <TableCell>
@@ -86,7 +87,14 @@ const StoreRow = memo(function StoreRow({
           gap={0.5}
           flexWrap="wrap"
         >
-          {atRisk ? (
+          {unlinked ? (
+            <Chip
+              size="small"
+              color="warning"
+              variant="outlined"
+              label="Sin tienda vinculada"
+            />
+          ) : atRisk ? (
             <Chip
               size="small"
               color="error"
@@ -216,7 +224,13 @@ function StoresScreen({ envelope }: { envelope: CeoEnvelope<CeoStores> }) {
       sorted.map((r) => [
         r.name,
         r.plan,
-        r.atRisk ? 'En riesgo' : r.active ? 'Activa' : 'Sin envíos',
+        r.unlinked
+          ? 'Sin tienda vinculada'
+          : r.atRisk
+            ? 'En riesgo'
+            : r.active
+              ? 'Activa'
+              : 'Sin envíos',
         r.isNew ? 'sí' : 'no',
         r.revenue.total,
         r.revenue.campaign,
@@ -321,7 +335,15 @@ function StoresScreen({ envelope }: { envelope: CeoEnvelope<CeoStores> }) {
 
       <Panel
         title={`Supermercados · ${monthLong(month)}`}
-        subtitle={`${num(rows.length)} tiendas con movimiento · ${num(totals.newStores)} nuevas`}
+        subtitle={`${num(rows.length - (totals.unlinked?.customers ?? 0))} tiendas con movimiento · ${num(
+          totals.newStores
+        )} nuevas${
+          totals.unlinked?.customers
+            ? ` · ${num(totals.unlinked.customers)} clientes de QuickBooks sin tienda vinculada (${usd(
+                totals.unlinked.revenue
+              )})`
+            : ''
+        }`}
         action={
           <Stack
             direction="row"

@@ -22,6 +22,14 @@ export const useCeoSummary = (month: string, enabled = true) =>
     ...base,
   });
 
+export const useCeoDecisions = (month: string, enabled = true) =>
+  useQuery({
+    queryKey: ['ceo', 'decisions', month],
+    queryFn: () => ceoService.decisions(month),
+    enabled: enabled && !!month,
+    ...base,
+  });
+
 export const useCeoStores = (month: string, enabled = true) =>
   useQuery({
     queryKey: ['ceo', 'stores', month],

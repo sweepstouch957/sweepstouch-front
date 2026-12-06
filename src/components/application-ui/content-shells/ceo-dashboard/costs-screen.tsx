@@ -55,7 +55,15 @@ const MonthRow = memo(function MonthRow({
   row: CeoCostMonth;
   selected: boolean;
 }) {
-  const { month, cost, revenue, margin, perMessage, inProgress, accuracy, usageCheck } = row;
+  const { month, cost, revenue, margin, perMessage, inProgress, accuracy, usageCheck, quickbooks } =
+    row;
+  // QuickBooks = tablero + cheques devueltos + lo que se registró allá fuera de facturas.
+  const qboNotes = quickbooks
+    ? [
+        quickbooks.returnedChecks ? `cheques devueltos ${usd(quickbooks.returnedChecks)}` : '',
+        Math.abs(quickbooks.diff) >= 0.01 ? `fuera de facturas ${usd(quickbooks.diff)}` : '',
+      ].filter(Boolean)
+    : [];
   return (
     <TableRow
       hover
@@ -108,6 +116,21 @@ const MonthRow = memo(function MonthRow({
         {usd(margin)}
       </TableCell>
       <TableCell align="right">{unitUsd(perMessage?.margin)}</TableCell>
+      <TableCell
+        align="right"
+        sx={{ whiteSpace: 'nowrap' }}
+      >
+        {usd(revenue.total)}
+        {quickbooks && (
+          <Typography
+            sx={{ fontSize: 11, color: qboNotes.length ? 'text.secondary' : 'success.main' }}
+          >
+            {qboNotes.length
+              ? `QuickBooks ${usd(quickbooks.income)}: ${qboNotes.join(' + ')}`
+              : 'Igual a QuickBooks'}
+          </Typography>
+        )}
+      </TableCell>
       <TableCell
         align="right"
         sx={{ whiteSpace: 'nowrap', fontSize: 12 }}
@@ -191,6 +214,9 @@ function CostsScreen({
         'Costo opt-ins',
         'Facturado opt-ins',
         'Precisión del estimado',
+        'Ingreso total',
+        'Ingreso según QuickBooks',
+        'Cheques devueltos',
       ],
       months.map((m) => [
         m.month,
@@ -206,6 +232,9 @@ function CostsScreen({
         m.optin.cost,
         m.optin.revenue,
         m.accuracy?.diff,
+        m.revenue.total,
+        m.quickbooks?.income,
+        m.quickbooks?.returnedChecks,
       ])
     );
 
@@ -549,6 +578,11 @@ function CostsScreen({
                 <TableCell align="right">Facturado mensajería</TableCell>
                 <TableCell align="right">Margen</TableCell>
                 <TableCell align="right">Margen/msg</TableCell>
+                <TableCell align="right">
+                  <Tooltip title="Todo lo facturado en el mes (facturas − notas de crédito), comparado con el ingreso total que reporta QuickBooks en Pérdidas y Ganancias.">
+                    <span>Ingreso total</span>
+                  </Tooltip>
+                </TableCell>
                 <TableCell align="right">
                   <Tooltip title="En los meses con factura: cuánto se habría equivocado el estimado. Sirve para saber cuánto confiar en los meses estimados.">
                     <span>Precisión del estimado</span>
