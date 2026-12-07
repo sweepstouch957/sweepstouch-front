@@ -399,6 +399,24 @@ export interface InfobipInvoiceInput {
   note?: string;
 }
 
+/** Teléfono vinculado a la app del CEO (APK). La llave sólo viaja una vez, al vincular. */
+export interface CeoAppDevice {
+  id: string;
+  name: string;
+  createdAt: string;
+  createdBy: string;
+  expiresAt: string;
+  revokedAt: string | null;
+}
+
+/** Lo que lleva el QR de vinculación (la app lo valida con v === 1). */
+export interface CeoAppPairing {
+  v: 1;
+  api: string;
+  token: string;
+  name: string;
+}
+
 /* ══════════ API ══════════ */
 const BASE = '/campaigns/ceo';
 const get = async <T>(
@@ -429,4 +447,13 @@ export const ceoService = {
   weeklyPreview: () => get<{ subject: string; html: string }>('/weekly-summary/preview'),
   sendWeeklySummary: async (): Promise<CeoEnvelope<{ sent: number; to: string[] }>> =>
     (await api.post(`${BASE}/weekly-summary/send`)).data,
+
+  /* App del CEO (auth-service): vincular por QR, listar y revocar teléfonos. Sólo admin. */
+  appDevices: async (): Promise<CeoAppDevice[]> =>
+    (await api.get('/auth/ceo-app/devices')).data.devices,
+  pairAppDevice: async (name: string): Promise<{ device: CeoAppDevice; token: string }> =>
+    (await api.post('/auth/ceo-app/devices', { name })).data,
+  revokeAppDevice: async (id: string): Promise<void> => {
+    await api.delete(`/auth/ceo-app/devices/${encodeURIComponent(id)}`);
+  },
 };

@@ -20,9 +20,11 @@ import {
 } from '@/hooks/fetching/ceo/useCeo';
 import type { CeoScreen } from '@/services/ceo.service';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
+import PhoneIphoneRoundedIcon from '@mui/icons-material/PhoneIphoneRounded';
 import {
   Alert,
   Box,
+  Button,
   LinearProgress,
   MenuItem,
   Stack,
@@ -58,6 +60,7 @@ const DecisionsScreen = dynamic(() => import('./decisions-screen'), {
 });
 const InvoiceDialog = dynamic(() => import('./invoice-dialog'), { ssr: false });
 const SettingsDialog = dynamic(() => import('./settings-dialog'), { ssr: false });
+const CeoAppDialog = dynamic(() => import('./ceo-app-dialog'), { ssr: false });
 
 const NO_SCREENS: CeoScreen[] = []; // referencia estable
 
@@ -68,6 +71,7 @@ export default function CeoDashboard() {
   const [pickedTab, setPickedTab] = useState<CeoScreen | null>(null);
   const [loadingInvoice, setLoadingInvoice] = useState(false);
   const [editingSettings, setEditingSettings] = useState(false);
+  const [pairingApp, setPairingApp] = useState(false);
 
   const month = pickedMonth || access.data?.defaultMonth || '';
   const year = Number(month.slice(0, 4)) || new Date().getFullYear();
@@ -87,6 +91,7 @@ export default function CeoDashboard() {
   const closeInvoice = useCallback(() => setLoadingInvoice(false), []);
   const openSettings = useCallback(() => setEditingSettings(true), []);
   const closeSettings = useCallback(() => setEditingSettings(false), []);
+  const closeApp = useCallback(() => setPairingApp(false), []);
   const active = { summary, decisions, stores, costs, audience, rcs, alerts }[tab ?? 'summary'];
 
   if (access.isLoading) return <Box sx={{ p: 3 }}>{ScreenSkeleton()}</Box>;
@@ -122,6 +127,16 @@ export default function CeoDashboard() {
             Sólo lectura · cada cifra con su fuente y fecha · lo estimado va rotulado
           </Typography>
         </Box>
+        {access.data?.canEditSettings && (
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<PhoneIphoneRoundedIcon />}
+            onClick={() => setPairingApp(true)}
+          >
+            App del CEO
+          </Button>
+        )}
         <TextField
           select
           size="small"
@@ -199,6 +214,7 @@ export default function CeoDashboard() {
       )}
 
       {editingSettings && <SettingsDialog onClose={closeSettings} />}
+      {pairingApp && <CeoAppDialog onClose={closeApp} />}
       {loadingInvoice && costs.data && (
         <InvoiceDialog
           defaultMonth={costs.data.data.nextInvoiceMissing}

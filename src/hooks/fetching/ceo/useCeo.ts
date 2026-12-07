@@ -107,6 +107,26 @@ export const useCeoWeeklyPreview = (enabled: boolean) =>
     staleTime: STALE_TIME,
   });
 
+/** Teléfonos vinculados a la app del CEO. */
+export const useCeoAppDevices = () =>
+  useQuery({ queryKey: ['ceo', 'app-devices'], queryFn: ceoService.appDevices });
+
+export function usePairCeoAppDevice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => ceoService.pairAppDevice(name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ceo', 'app-devices'] }),
+  });
+}
+
+export function useRevokeCeoAppDevice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => ceoService.revokeAppDevice(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ceo', 'app-devices'] }),
+  });
+}
+
 /** Mandar ya el resumen semanal a la lista guardada. */
 export const useSendCeoWeeklySummary = () =>
   useMutation({ mutationFn: ceoService.sendWeeklySummary });
