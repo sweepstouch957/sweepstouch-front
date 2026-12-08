@@ -24,6 +24,20 @@ export const pct = (n: number | null | undefined, digits = 1) =>
 export const delta = (n: number | null | undefined) =>
   n == null ? null : `${n > 0 ? '+' : ''}${(n * 100).toFixed(1)}%`;
 
+/** Cambio en puntos porcentuales: "+1.2 pts". */
+export const points = (n: number | null | undefined) =>
+  n == null ? null : `${n > 0 ? '+' : ''}${(n * 100).toFixed(1)} pts`;
+
+/** ("2026-12-01", "2026-12-08") → "1–8 dic"; cruza de mes → "30 nov–1 dic"; un día → "8 dic". */
+export function dayRange({ from, to }: { from: string; to: string }) {
+  const d = (ymd: string) => new Date(`${ymd}T12:00:00Z`);
+  const short = (ymd: string) =>
+    d(ymd).toLocaleDateString('es', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  if (from === to) return short(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${d(from).getUTCDate()}–${short(to)}`;
+  return `${short(from)}–${short(to)}`;
+}
+
 /** "2026-11" → "nov 26" / "noviembre de 2026" */
 const monthDate = (m: string) => new Date(`${m}-15T12:00:00Z`);
 export const monthShort = (m: string) =>

@@ -1,4 +1,9 @@
-import { ceoService, type CeoSettings, type InfobipInvoiceInput } from '@/services/ceo.service';
+import {
+  ceoService,
+  type CeoPacePeriod,
+  type CeoSettings,
+  type InfobipInvoiceInput,
+} from '@/services/ceo.service';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 // El backend recalcula cada 10 minutos: no hace falta volver a pedir antes.
@@ -67,6 +72,24 @@ export const useCeoAlerts = (month: string, enabled = true) =>
     queryKey: ['ceo', 'alerts', month],
     queryFn: () => ceoService.alerts(month),
     enabled: enabled && !!month,
+    ...base,
+  });
+
+/** Lo que va de la semana/mes contra el mismo tramo de los 3 anteriores (siempre "hoy"). */
+export const useCeoPace = (period: CeoPacePeriod, enabled = true) =>
+  useQuery({
+    queryKey: ['ceo', 'pace', period],
+    queryFn: () => ceoService.pace(period),
+    enabled,
+    ...base,
+  });
+
+/** Morosidad de hoy: % vencido, rankings y conciliación. */
+export const useCeoCollections = (enabled = true) =>
+  useQuery({
+    queryKey: ['ceo', 'collections'],
+    queryFn: ceoService.collections,
+    enabled,
     ...base,
   });
 

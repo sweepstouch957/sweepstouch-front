@@ -12,13 +12,15 @@ import {
   useCeoAccess,
   useCeoAlerts,
   useCeoAudience,
+  useCeoCollections,
   useCeoCosts,
   useCeoDecisions,
+  useCeoPace,
   useCeoRcs,
   useCeoStores,
   useCeoSummary,
 } from '@/hooks/fetching/ceo/useCeo';
-import type { CeoScreen } from '@/services/ceo.service';
+import type { CeoPacePeriod, CeoScreen } from '@/services/ceo.service';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
 import PhoneIphoneRoundedIcon from '@mui/icons-material/PhoneIphoneRounded';
 import {
@@ -37,6 +39,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useMemo, useState } from 'react';
 import AlertsScreen from './alerts-screen';
 import { ScreenSkeleton } from './ceo-ui';
+import CollectionsPanel from './collections-panel';
 import { currentMonth, FIRST_MONTH, monthLong, monthOptions, SCREEN_LABEL } from './constants';
 import SummaryScreen from './summary-screen';
 
@@ -85,6 +88,11 @@ export default function CeoDashboard() {
   const audience = useCeoAudience(year, can('audience'));
   const rcs = useCeoRcs(month, can('rcs'));
   const alerts = useCeoAlerts(month, can('alerts'));
+  const [pacePeriod, setPacePeriod] = useState<CeoPacePeriod>('month');
+  const pace = useCeoPace(pacePeriod, can('summary') && tab === 'summary');
+  const collections = useCeoCollections(
+    can('decisions') && (tab === 'summary' || tab === 'decisions')
+  );
 
   const months = useMemo(() => monthOptions(FIRST_MONTH, currentMonth()), []);
   const openInvoice = useCallback(() => setLoadingInvoice(true), []);
@@ -191,7 +199,16 @@ export default function CeoDashboard() {
           screens={screens}
           onOpen={setPickedTab}
           onEditSettings={access.data?.canEditSettings ? openSettings : undefined}
+          pace={pace.data}
+          pacePeriod={pacePeriod}
+          onPacePeriod={setPacePeriod}
+          collections={collections.data}
         />
+      )}
+      {tab === 'decisions' && collections.data && (
+        <Box sx={{ mb: 2 }}>
+          <CollectionsPanel envelope={collections.data} />
+        </Box>
       )}
       {tab === 'decisions' && decisions.data && <DecisionsScreen envelope={decisions.data} />}
       {tab === 'stores' && stores.data && <StoresScreen envelope={stores.data} />}

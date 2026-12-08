@@ -7,15 +7,19 @@
  */
 import type {
   CeoAlert,
+  CeoCollections,
   CeoEnvelope,
   CeoGoalRow,
+  CeoPace,
+  CeoPacePeriod,
   CeoScreen,
   CeoSummary,
 } from '@/services/ceo.service';
 import { Alert, Box, Button, Chip, Grid, LinearProgress, Stack, Typography } from '@mui/material';
 import { memo } from 'react';
 import { Panel, StatCard } from './ceo-ui';
-import { delta, monthLong, num, pct, usd, usd0 } from './constants';
+import { delta, monthLong, num, pct, points, usd, usd0 } from './constants';
+import PacePanel from './pace-panel';
 
 /** Estado de una meta: siempre con texto, nunca sólo con color. */
 const GOAL_STATE = {
@@ -98,8 +102,18 @@ function SummaryScreen({
   screens,
   onOpen,
   onEditSettings,
+  pace,
+  pacePeriod,
+  onPacePeriod,
+  collections,
 }: {
   envelope: CeoEnvelope<CeoSummary>;
+  /** Siempre "hoy": lo que va de la semana/mes contra los 3 periodos anteriores. */
+  pace?: CeoEnvelope<CeoPace>;
+  pacePeriod: CeoPacePeriod;
+  onPacePeriod: (p: CeoPacePeriod) => void;
+  /** Morosidad de hoy (sólo quien ve Decisiones). */
+  collections?: CeoEnvelope<CeoCollections>;
   screens: CeoScreen[];
   onOpen: (screen: CeoScreen) => void;
   /** Sólo quien puede cambiar las metas y la lista del resumen semanal. */
@@ -110,10 +124,7 @@ function SummaryScreen({
   const goals = data.goals ?? [];
   const open = (screen: CeoScreen) => (screens.includes(screen) ? () => onOpen(screen) : undefined);
   // % RCS cambia en puntos porcentuales, no en porcentaje.
-  const rcsChange =
-    cards.rcs.change == null
-      ? null
-      : `${cards.rcs.change > 0 ? '+' : ''}${(cards.rcs.change * 100).toFixed(1)} pts`;
+  const rcsChange = points(cards.rcs.change);
 
   return (
     <Stack gap={2}>
@@ -131,6 +142,7 @@ function SummaryScreen({
             label="Ingreso total"
             value={usd(cards.revenue.value)}
             change={delta(cards.revenue.change)}
+            avgChange={delta(cards.revenue.vsAvg3)}
             hint="Campañas, membresía, opt-ins y altas"
             source={cards.revenue.source}
             asOf={asOf}
@@ -147,6 +159,7 @@ function SummaryScreen({
             label="Margen de mensajería"
             value={usd(cards.margin.value)}
             change={delta(cards.margin.change)}
+            avgChange={delta(cards.margin.vsAvg3)}
             estimated={cards.margin.estimated}
             hint={`Costo Infobip ${usd(cards.margin.cost)}`}
             source={cards.margin.source}
@@ -164,6 +177,7 @@ function SummaryScreen({
             label="Audiencia activa"
             value={num(cards.audience.value)}
             change={delta(cards.audience.change)}
+            avgChange={delta(cards.audience.vsAvg3)}
             hint={`de ${num(cards.audience.total)} contactos totales`}
             source={cards.audience.source}
             asOf={asOf}
@@ -180,6 +194,7 @@ function SummaryScreen({
             label="Mensajes por RCS"
             value={pct(cards.rcs.value)}
             change={rcsChange}
+            avgChange={points(cards.rcs.vsAvg3)}
             hint="de todos los mensajes del mes"
             source={cards.rcs.source}
             asOf={asOf}
@@ -187,6 +202,56 @@ function SummaryScreen({
           />
         </Grid>
       </Grid>
+
+      <PacePanel
+        envelope={pace}
+        period={pacePeriod}
+        onPeriod={onPacePeriod}
+      />
+
+      {collections && (
+        <Grid
+          container
+          spacing={2}
+        >
+          <Grid
+            item
+            xs={12}
+            md={6}
+          >
+            <StatCard
+              label="Morosidad (hoy)"
+              value={pct(collections.data.overdueRate)}
+              hint={`${usd0(collections.data.overdue)} vencido de ${usd0(
+                collections.data.total
+              )} · ${num(collections.data.manyWeeks)} deben ${
+                collections.data.thresholds.manyWeeks
+              }+ semanas · ${num(collections.data.bigDebt)} deben ${usd0(
+                collections.data.thresholds.bigDebt
+              )}+`}
+              source={collections.source}
+              asOf={collections.asOf}
+              onClick={open('decisions')}
+            />
+          </Grid>
+          <Grid
+            item
+            xs={12}
+            md={6}
+          >
+            <StatCard
+              label="No salen a este ritmo"
+              value={num(collections.data.trapped.stores)}
+              hint={`deben ${usd0(collections.data.trapped.balance)} · su deuda sube ${usd0(
+                collections.data.trapped.growingWeekly
+              )} por semana`}
+              source={collections.source}
+              asOf={collections.asOf}
+              onClick={open('decisions')}
+            />
+          </Grid>
+        </Grid>
+      )}
 
       <Panel
         title={`Metas · ${monthLong(month)}`}

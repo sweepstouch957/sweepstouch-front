@@ -59,6 +59,7 @@ export const StatCard = memo(function StatCard({
   value,
   hint,
   change,
+  avgChange,
   estimated,
   source,
   asOf,
@@ -69,6 +70,8 @@ export const StatCard = memo(function StatCard({
   hint?: string;
   /** Texto del cambio frente al mes anterior, ya con signo. */
   change?: string | null;
+  /** Cambio contra el promedio de los 3 meses anteriores, ya con signo: renglón chico. */
+  avgChange?: string | null;
   estimated?: boolean;
   source?: string;
   asOf?: string;
@@ -118,6 +121,25 @@ export const StatCard = memo(function StatCard({
         )}
         {hint && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{hint}</Typography>}
       </Stack>
+      {avgChange && (
+        <Typography sx={{ fontSize: 11.5, mb: 0.5 }}>
+          <Box
+            component="span"
+            sx={{
+              fontWeight: 700,
+              color: avgChange.startsWith('-') ? 'error.main' : 'success.main',
+            }}
+          >
+            {avgChange}
+          </Box>{' '}
+          <Box
+            component="span"
+            sx={{ color: 'text.secondary' }}
+          >
+            vs prom. 3 meses
+          </Box>
+        </Typography>
+      )}
       {source && (
         <SourceNote
           source={source}

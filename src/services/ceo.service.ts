@@ -65,7 +65,13 @@ export interface CeoCostMonth {
   month: string;
   inProgress: boolean;
   cost: CeoMonthCost | null;
-  revenue: { campaign: number; optin: number; membership: number; messaging: number; total: number };
+  revenue: {
+    campaign: number;
+    optin: number;
+    membership: number;
+    messaging: number;
+    total: number;
+  };
   /**
    * Cuadre con QuickBooks: su "Total Income" del mes contra lo que cuenta el tablero
    * (facturas − notas de crédito) + cheques devueltos. `diff` = lo que QuickBooks registró
@@ -365,6 +371,9 @@ export interface CeoAlert {
 export interface CeoCard {
   value: number | null;
   change: number | null;
+  /** Promedio de los 3 meses anteriores y el cambio contra él (en RCS, en puntos). */
+  avg3?: number | null;
+  vsAvg3?: number | null;
   source: string;
   estimated: boolean;
   cost?: number | null;
@@ -379,6 +388,76 @@ export interface CeoSummary {
   /** Sólo las metas cargadas. */
   goals?: CeoGoalRow[];
   inProgress?: boolean;
+}
+
+/** Lo que va de la semana o del mes contra el mismo tramo de los 3 periodos anteriores. */
+export type CeoPacePeriod = 'week' | 'month';
+export interface CeoPaceKpi {
+  key: 'revenue' | 'collected' | 'messages' | 'campaigns' | 'sendingStores' | 'newContacts';
+  label: string;
+  unit: 'usd' | 'count';
+  source: string;
+  value: number;
+  /** Hace 1, 2 y 3 periodos, al mismo tramo. */
+  before: number[];
+  avg3: number;
+  threeAgo: number;
+  vsAvg3: number | null;
+  vs3Ago: number | null;
+}
+export interface CeoPace {
+  period: CeoPacePeriod;
+  today: string;
+  /** En curso, hace 1, 2 y 3: días de Nueva York (AAAA-MM-DD), `to` incluido. */
+  windows: { from: string; to: string }[];
+  kpis: CeoPaceKpi[];
+}
+
+/** noPayments: no pagó nada · growing: paga menos de lo facturado · stuck: arrastra deuda vieja · clearing: al día. */
+export type CeoDebtStatus = 'noPayments' | 'growing' | 'stuck' | 'clearing';
+export interface CeoDebtor {
+  id: string;
+  name: string;
+  unlinked: boolean;
+  balance: number;
+  overdue: number;
+  invoices: number;
+  oldestDays: number;
+  weeks: number;
+  /** Semanas de facturación que debe (2 = va dos semanas atrasada). */
+  weeksBehind: number | null;
+  /** null = cliente de QuickBooks sin tienda vinculada. */
+  flow: {
+    billed: number;
+    paid: number;
+    billedWeekly: number;
+    paidWeekly: number;
+    netWeekly: number;
+    oldDebt: number;
+    status: CeoDebtStatus;
+    trapped: boolean;
+  } | null;
+}
+export interface CeoCollections {
+  total: number;
+  overdue: number;
+  /** % de la cartera con más de `graceDays` de vencida. */
+  overdueRate: number | null;
+  stores: number;
+  lateStores: number;
+  lateStoresRate: number | null;
+  manyWeeks: number;
+  bigDebt: number;
+  flagged: number;
+  trapped: { stores: number; balance: number; growingWeekly: number };
+  thresholds: {
+    manyWeeks: number;
+    bigDebt: number;
+    flowWeeks: number;
+    graceDays: number;
+    payLagDays: number;
+  };
+  debtors: CeoDebtor[];
 }
 
 export interface InfobipInvoiceLine {
@@ -436,6 +515,9 @@ export const ceoService = {
   audience: (year: number) => get<CeoAudience>('/audience', { year }),
   rcs: (month: string) => get<CeoRcs>('/rcs', { month }),
   alerts: (month: string) => get<{ month: string; alerts: CeoAlert[] }>('/alerts', { month }),
+  /** Sin mes: siempre "hoy". */
+  pace: (period: CeoPacePeriod) => get<CeoPace>('/pace', { period }),
+  collections: () => get<CeoCollections>('/collections'),
   saveInfobipInvoice: async (invoice: InfobipInvoiceInput): Promise<void> => {
     await api.post(`${BASE}/infobip-invoices`, invoice);
   },
