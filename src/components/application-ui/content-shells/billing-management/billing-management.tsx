@@ -4,10 +4,11 @@ import { QboReceivables } from '@/components/application-ui/content-shells/qbo-r
 import type { QboBalanceRow } from '@/services/qbo.service';
 import { useQboRetryPending } from '@hooks/fetching/qbo/useQbo';
 import BalanceRoundedIcon from '@mui/icons-material/BalanceRounded';
+import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import HubRoundedIcon from '@mui/icons-material/HubRounded';
 import PendingActionsRoundedIcon from '@mui/icons-material/PendingActionsRounded';
-import RuleRoundedIcon from '@mui/icons-material/RuleRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
+import RuleRoundedIcon from '@mui/icons-material/RuleRounded';
 import SyncRoundedIcon from '@mui/icons-material/SyncRounded';
 import { Box, Button, Container, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -17,12 +18,14 @@ import ConnectionCard from './connection-card';
 import CuadreView from './cuadre-view';
 import DraftsView from './drafts-view';
 import LinkingView from './linking-view';
+import MonthlyView from './monthly-view';
 import ReconcileView from './reconcile-view';
 
 // El estado de la conexión no tiene pestaña: vive en la tarjeta fija de arriba,
 // porque si se cayó, todas salen vacías y hay que verlo desde cualquiera.
 const TABS = [
   { value: 'cartera', label: 'Cartera', icon: <ReceiptLongRoundedIcon /> },
+  { value: 'mensual', label: 'Mes a mes', icon: <CalendarMonthRoundedIcon /> },
   { value: 'cuadre', label: 'Cuadre', icon: <BalanceRoundedIcon /> },
   { value: 'prefacturas', label: 'Prefacturas', icon: <PendingActionsRoundedIcon /> },
   { value: 'conciliacion', label: 'Conciliación', icon: <RuleRoundedIcon /> },
@@ -77,12 +80,16 @@ export function BillingManagement() {
         sx={{ mb: 2 }}
       >
         <Box>
-          <Typography variant="h3"
-fontWeight={700}>
+          <Typography
+            variant="h3"
+            fontWeight={700}
+          >
             Facturación
           </Typography>
-          <Typography variant="body2"
-color="text.secondary">
+          <Typography
+            variant="body2"
+            color="text.secondary"
+          >
             Cartera, vinculación de tiendas y conexión con QuickBooks Online.
           </Typography>
         </Box>
@@ -116,16 +123,23 @@ color="text.secondary">
         sx={{ mb: 2.5 }}
       >
         {TABS.map((t) => (
-          <Tab key={t.value}
-value={t.value}
-label={t.label}
-icon={t.icon}
-iconPosition="start" />
+          <Tab
+            key={t.value}
+            value={t.value}
+            label={t.label}
+            icon={t.icon}
+            iconPosition="start"
+          />
         ))}
       </Tabs>
 
-      {tab === 'cartera' && <QboReceivables embedded
-onSelectStore={openStore} />}
+      {tab === 'cartera' && (
+        <QboReceivables
+          embedded
+          onSelectStore={openStore}
+        />
+      )}
+      {tab === 'mensual' && <MonthlyView />}
       {tab === 'cuadre' && <CuadreView />}
       {tab === 'prefacturas' && <DraftsView />}
       {tab === 'conciliacion' && <ReconcileView />}

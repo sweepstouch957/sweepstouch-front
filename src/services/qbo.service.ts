@@ -517,6 +517,52 @@ export interface QboCuadreUnlinked {
   lastIssued: string | null;
 }
 
+/* ── Cuadre mes a mes (arrastre) ─────────────────────────────────────────── */
+export type QboRollKey = 'membership' | 'campaigns' | 'optin';
+export type QboRoll = Record<QboRollKey, number>;
+export type QboBilled = Record<
+  'membership' | 'setup' | 'optin' | 'campaigns' | 'otros' | 'credits',
+  number
+>;
+
+export interface QboMonthlyRow {
+  month: string;
+  /** QuickBooks por fecha de factura (todas las tiendas y clientes) */
+  billed: QboBilled;
+  billedTotal: number;
+  /** Lo que el sistema dio en el mes (tiendas vinculadas) */
+  earned: QboRoll;
+  /** Facturado a clientes de QuickBooks sin tienda: no lleva pendiente */
+  unlinked: number;
+  opening: QboRoll & { total: number };
+  closing: QboRoll & { total: number };
+  qboIncome: number | null;
+  qboDiff: number | null;
+}
+
+export interface QboMonthlyStore {
+  storeId: string;
+  name: string;
+  qboCustomerId: string;
+  active: boolean;
+  membershipType: string | null;
+  billed: QboBilled;
+  earned: QboRoll;
+  closing: QboRoll & { total: number };
+}
+
+export interface QboMonthlyResponse {
+  ok: boolean;
+  from: string;
+  to: string;
+  month: string;
+  cutoff: string;
+  rates: { semanal: number; mensual: number; optin: number };
+  optinOk: boolean;
+  months: QboMonthlyRow[];
+  stores: QboMonthlyStore[];
+}
+
 export interface QboCuadreResponse {
   ok: boolean;
   /** Último domingo cerrado: hasta ahí se cuentan semanas de servicio. */
@@ -916,7 +962,9 @@ export const qboService = {
 
   /** Catálogo completo de QuickBooks, para elegir a mano. */
   customers: async (search = ''): Promise<QboCustomersResponse> => {
-    const { data } = await api.get(`${BASE}/customers`, { params: search ? { search } : undefined });
+    const { data } = await api.get(`${BASE}/customers`, {
+      params: search ? { search } : undefined,
+    });
     return data;
   },
 
@@ -960,6 +1008,17 @@ export const qboService = {
   cuadre: async (force = false): Promise<QboCuadreResponse> => {
     const { data } = await api.get(`${BASE}/cuadre`, {
       params: force ? { force: '1' } : undefined,
+    });
+    return data;
+  },
+
+  /** Cuadre mes a mes con arrastre: facturado (QuickBooks) vs devengado (sistema). */
+  monthly: async (
+    params: { from?: string; to?: string; month?: string; force?: boolean } = {}
+  ): Promise<QboMonthlyResponse> => {
+    const { force, ...rest } = params;
+    const { data } = await api.get(`${BASE}/cuadre/monthly`, {
+      params: { ...rest, ...(force ? { force: '1' } : {}) },
     });
     return data;
   },
@@ -1027,6 +1086,8 @@ export const qboQK = {
   proposals: (storeId?: string) => ['qbo', 'proposals', storeId ?? 'all'] as const,
   syncPreview: (storeId: string) => ['qbo', 'sync-preview', storeId] as const,
   drafts: (weekStart?: string | null) => ['qbo', 'drafts', weekStart ?? 'actual'] as const,
+  monthly: (from: string, to: string, month: string) =>
+    ['qbo', 'monthly', from, to, month] as const,
   reconcile: (from: string, to: string) => ['qbo', 'reconcile', from, to] as const,
   cuadre: () => ['qbo', 'cuadre'] as const,
   services: (from?: string | null, to?: string | null) =>

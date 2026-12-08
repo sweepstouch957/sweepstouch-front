@@ -3,22 +3,23 @@ import {
   qboQK,
   qboService,
   type QboBalancesResponse,
-  type QboCustomersResponse,
-  type QboLinkResult,
-  type QboRetryResult,
-  type QboStatus,
   type QboCreateDraftsResult,
-  type QboCustomerLedger,
   type QboCuadreResponse,
+  type QboCustomerLedger,
+  type QboCustomersResponse,
   type QboDraftsResponse,
-  type QboReconcileResponse,
-  type QboServicesResponse,
   type QboInvoiceDetail,
+  type QboLinkResult,
+  type QboMonthlyResponse,
+  type QboReconcileResponse,
+  type QboRetryResult,
+  type QboServicesResponse,
+  type QboStatus,
   type QboStoreDetail,
   type QboSyncPreview,
   type QboSyncResult,
 } from '@/services/qbo.service';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
 /** Estado de la conexión. Sin esto, una tabla vacía se lee como "nadie debe nada". */
@@ -157,7 +158,9 @@ export function useQboLinkCustomers() {
     onSuccess: (data) => {
       const { auto, review, none } = data.summary;
       if (data.dryRun) {
-        toast.success(`Simulación: ${auto} automáticas, ${review} a revisar, ${none} sin candidato`);
+        toast.success(
+          `Simulación: ${auto} automáticas, ${review} a revisar, ${none} sin candidato`
+        );
         return;
       }
       toast.success(`${auto} tiendas vinculadas`);
@@ -256,6 +259,18 @@ export function useQboCuadre(opts?: { enabled?: boolean }) {
   });
 }
 
+/** Cuadre mes a mes: facturado en QuickBooks vs devengado del sistema, con arrastre. */
+export function useQboMonthly(from: string, to: string, month: string) {
+  return useQuery<QboMonthlyResponse>({
+    queryKey: qboQK.monthly(from, to, month),
+    queryFn: () => qboService.monthly({ from, to, month }),
+    staleTime: 1000 * 60 * 10,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+}
+
 /** Refresco explícito del cuadre: rehace el cache de facturas en el backend. */
 export function useQboRefreshCuadre() {
   const qc = useQueryClient();
@@ -308,13 +323,21 @@ export function useQboDrafts(weekStart?: string | null, opts?: { enabled?: boole
 /** ⚠️ Emite facturas reales. Invalida cartera y prefacturas al terminar. */
 export function useQboCreateDrafts() {
   const qc = useQueryClient();
-  return useMutation<QboCreateDraftsResult, Error, { weekStart?: string | null; storeIds?: string[] }>({
+  return useMutation<
+    QboCreateDraftsResult,
+    Error,
+    { weekStart?: string | null; storeIds?: string[] }
+  >({
     mutationFn: (vars) => qboService.createDrafts(vars),
     onSuccess: (d) => {
       if (d.failed > 0) {
         toast.error(`${d.created} facturas creadas, ${d.failed} fallaron`);
       } else {
-        toast.success(`${d.created} factura${d.created === 1 ? '' : 's'} creada${d.created === 1 ? '' : 's'} en QuickBooks`);
+        toast.success(
+          `${d.created} factura${d.created === 1 ? '' : 's'} creada${
+            d.created === 1 ? '' : 's'
+          } en QuickBooks`
+        );
       }
       qc.invalidateQueries({ queryKey: ['qbo'] });
     },
