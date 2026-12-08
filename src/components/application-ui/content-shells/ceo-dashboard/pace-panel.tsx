@@ -117,7 +117,7 @@ function PacePanel({
                   </TableCell>
                   {k.before.map((v, i) => (
                     <TableCell
-                      key={i}
+                      key={p.windows[i + 1]?.from ?? i}
                       align="right"
                       sx={{ color: 'text.secondary' }}
                     >
