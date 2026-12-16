@@ -5,6 +5,7 @@ export interface SendCampaignEmailInput {
   to: string;
   subject: string;
   sorteo_winner: string;
+  templateName?: 'Database-status' | 'database_status';
   startDate?: string;
   endDate?: string;
   timeZone?: string;
@@ -35,6 +36,7 @@ export async function sendCampaignEmail(input: SendCampaignEmailInput) {
       to: input.to.trim(),
       subject: input.subject.trim(),
       sorteo_winner: input.sorteo_winner.trim(),
+      ...(input.templateName ? { templateName: input.templateName } : {}),
       ...(input.startDate ? { startDate: input.startDate } : {}),
       ...(input.endDate ? { endDate: input.endDate } : {}),
       ...(input.timeZone ? { timeZone: input.timeZone } : {}),

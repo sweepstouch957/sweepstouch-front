@@ -1,0 +1,28 @@
+diff --git a/services/mail-service/src/routes/mail.routes.js b/services/mail-service/src/routes/mail.routes.js
+--- a/services/mail-service/src/routes/mail.routes.js
++++ b/services/mail-service/src/routes/mail.routes.js
+@@ -55,3 +55,7 @@
+     const { startDate, endDate, timeZone } = req.body || {};
++    const templateName = req.body?.templateName ?? "Database-status";
++    if (!["Database-status", "database_status"].includes(templateName)) {
++      throw new AppError(400, "invalid_template_name", "Plantilla de reporte no permitida");
++    }
+     const data = await getDatabaseStatusEmailData({ storeId, to, subject, sorteo_winner, startDate, endDate, timeZone });
+-    const result = await sendDatabaseStatusEmail(data);
++    const result = await sendDatabaseStatusEmail({ ...data, templateName });
+diff --git a/services/mail-service/src/services/mailchimp/database-status.service.js b/services/mail-service/src/services/mailchimp/database-status.service.js
+--- a/services/mail-service/src/services/mailchimp/database-status.service.js
++++ b/services/mail-service/src/services/mailchimp/database-status.service.js
+@@ -391,5 +391,9 @@
+   unsubscribe_url = process.env.DATABASE_STATUS_UNSUBSCRIBE_URL || "",
+   sorteo_winner = "",
+   subject = "Your Campaign Results",
++  templateName = "Database-status",
+ } = {}) {
++  if (!["Database-status", "database_status"].includes(templateName)) {
++    throw new AppError(400, "invalid_template_name", "Plantilla de reporte no permitida");
++  }
+   const mergeVars = {
+@@ -447,1 +451,1 @@
+-    templateName: "Database-status",
++    templateName,

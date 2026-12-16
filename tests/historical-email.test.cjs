@@ -28,4 +28,12 @@ test('historical report sends a full-history date range; weekly report keeps bac
   await exports.sendCampaignEmail(input);
   assert.equal('startDate' in calls[1][1], false);
   assert.equal('endDate' in calls[1][1], false);
+  await exports.sendCampaignEmail({ ...input, startDate: '2026-12-01', endDate: '2026-12-15', timeZone: 'America/New_York' });
+  assert.equal(calls[2][0], '/mail/database-status/send');
+  assert.equal(calls[2][1].startDate, '2026-12-01');
+  assert.equal(calls[2][1].endDate, '2026-12-15');
+  assert.equal(calls[2][1].timeZone, 'America/New_York');
+  await exports.sendCampaignEmail({ ...input, templateName: 'database_status' });
+  assert.equal(calls[3][1].templateName, 'database_status');
+  assert.equal('templateName' in calls[1][1], false);
 });

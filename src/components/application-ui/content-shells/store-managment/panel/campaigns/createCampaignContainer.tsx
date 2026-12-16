@@ -1,6 +1,11 @@
 'use client';
 
 import { campaignClient } from '@/services/campaing.service';
+import {
+  campaignTabletAdStore,
+  createCampaignTabletAd,
+  uploadTabletCampaignCopy,
+} from '@/services/campaign-tablet-ad.service';
 import { DEFAULT_INFOBIP_SENDER } from '@/services/store.service';
 import {
   uploadCampaignArt,
@@ -8,7 +13,7 @@ import {
   type CampaignArtUpload,
 } from '@/services/upload.service';
 import ConfirmDialog from '@/components/base/confirm-dialog';
-import { Alert, Snackbar } from '@mui/material';
+import { Alert, Button, Snackbar } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import CreateCampaignForm, { nyTime } from './create-campaing';
@@ -33,6 +38,7 @@ export default function CampaignFormContainer({
   const [successOpen, setSuccessOpen] = useState(false);
   const [errorOpen, setErrorOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [adWarning, setAdWarning] = useState('');
   // Con arte, al agendar se leen sus productos solos: se avisa para que nadie los cargue a mano.
   const [withArt, setWithArt] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -115,7 +121,30 @@ export default function CampaignFormContainer({
           ? await campaignClient.updateCampaign(initialData._id, payload)
           : await campaignClient.createCampaign(payload, storeId);
 
-        return response;
+        // This is a separate operation: an ad failure must never prompt the user
+        // to submit an already-created campaign again.
+        let adFailed = false;
+        if (!isEditing && data.image?.[0] instanceof File && !data.imageRemoved) {
+          try {
+            const adStoreId = await campaignTabletAdStore(storeId);
+            if (adStoreId) {
+              const imageUrl = await uploadTabletCampaignCopy(data.image[0]);
+              await createCampaignTabletAd({
+                storeId: adStoreId,
+                title: payload.title,
+                imageUrl,
+                startDate: payload.startDate,
+                endDate: payload.endDate,
+              });
+            }
+          } catch (error) {
+            adFailed = true;
+            console.error('Campaign tablet ad failed:', error);
+            setAdWarning('La campaña se creó, pero no se pudo crear su anuncio para tablets. Revisa la sección Ads antes de volver a intentarlo.');
+          }
+        }
+
+        return { response, adFailed };
       } catch (error) {
         console.error('❌ API error:', error);
         throw error;
@@ -129,9 +158,11 @@ export default function CampaignFormContainer({
       setConfirmOpen(false);
       setFormData(null);
 
-      setTimeout(() => {
-        onCreate();
-      }, 500);
+      if (!_res.adFailed) {
+        setTimeout(() => {
+          onCreate();
+        }, 500);
+      }
     },
     onError: (e: any) => {
       setErrorMsg(e?.response?.data?.error || e?.message || '');
@@ -169,7 +200,12 @@ export default function CampaignFormContainer({
 
   return (
     <>
-      <CreateCampaignForm
+      {adWarning && (
+        <Alert severity="warning" action={<Button color="inherit" onClick={onCreate}>Continuar</Button>}>
+          {adWarning}
+        </Alert>
+      )}
+      {!adWarning && <CreateCampaignForm
         onSubmit={handleSubmit}
         provider={provider}
         phoneNumber={phoneNumber}
@@ -177,7 +213,7 @@ export default function CampaignFormContainer({
         initialValues={initialData}
         isEditing={isEditing}
         storeId={storeId}
-      />
+      />}
 
       <ConfirmDialog
         open={confirmOpen}

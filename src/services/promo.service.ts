@@ -2,6 +2,7 @@ import { api } from '@/libs/axios';
 import type { AxiosResponse } from 'axios';
 
 export interface PromoPayload {
+  isActive?: boolean;
   title: string;
   imageMobile: string;
   imageDesktop?: string;

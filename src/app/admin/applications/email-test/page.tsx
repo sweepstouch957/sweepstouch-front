@@ -90,6 +90,7 @@ export default function Page() {
       <ReportSection />
       <ReportSection historical />
       <ReportSection deliverySummary />
+      <ReportSection databaseStatus />
     </>
   );
 }
@@ -97,16 +98,18 @@ export default function Page() {
 function ReportSection({
   historical = false,
   deliverySummary = false,
+  databaseStatus = false,
 }: {
   historical?: boolean;
   deliverySummary?: boolean;
+  databaseStatus?: boolean;
 }) {
   const { user } = useAuth();
   const allowed = !!user && STAFF_ROLES.includes(user.role);
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('Campaign Report');
-  const [sorteoWinner, setSorteoWinner] = useState('');
+  const [sorteoWinner, setSorteoWinner] = useState(databaseStatus ? 'pendiente' : '');
   const [contactName, setContactName] = useState('');
   const [supportPhone, setSupportPhone] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -199,6 +202,7 @@ function ReportSection({
       !selectedStore ||
       !validEmail(email) ||
       !validText(subject) ||
+      (databaseStatus && !validPeriod) ||
       (deliverySummary ? !deliveryFieldsValid : !validText(sorteoWinner))
     )
       return;
@@ -227,6 +231,10 @@ function ReportSection({
             to: email,
             subject,
             sorteo_winner: sorteoWinner,
+            ...(databaseStatus ? { templateName: 'database_status' as const } : {}),
+            ...(databaseStatus
+              ? { startDate: startDate || undefined, endDate: endDate || undefined, timeZone }
+              : {}),
           });
       const item = response.result?.[0];
       if (!item) throw new Error('El servicio no confirmó el envío');
@@ -267,21 +275,25 @@ function ReportSection({
         fontWeight={800}
         gutterBottom
       >
-        {deliverySummary
-          ? 'Resumen de entregas y costos por tienda'
-          : historical
-            ? 'Reporte histórico por tienda'
-            : 'Enviar reporte por correo'}
+        {databaseStatus
+          ? 'Enviar correo database_status'
+          : deliverySummary
+            ? 'Resumen de entregas y costos por tienda'
+            : historical
+              ? 'Reporte histórico por tienda'
+              : 'Enviar reporte por correo'}
       </Typography>
       <Typography
         color="text.secondary"
         sx={{ mb: 3 }}
       >
-        {deliverySummary
-          ? 'Envía el resumen de entregas, base actual de clientes y costos de las campañas completadas en el período elegido. Sin fechas se usa la semana anterior en Nueva York. Los datos se obtienen automáticamente para la tienda seleccionada.'
-          : historical
-            ? 'Selecciona una tienda para enviar en un solo correo los datos de todas sus campañas completadas hasta hoy, sin limitar el reporte a la última semana.'
-            : 'Se enviará un correo con los resultados de las campañas completadas de la tienda durante la semana anterior.'}
+        {databaseStatus
+          ? 'Envía la plantilla database_status de Mailchimp para la tienda seleccionada. Puedes elegir el período; sin fechas se usa la semana anterior. El correo se enviará únicamente al destinatario indicado.'
+          : deliverySummary
+            ? 'Envía el resumen de entregas, base actual de clientes y costos de las campañas completadas en el período elegido. Sin fechas se usa la semana anterior en Nueva York. Los datos se obtienen automáticamente para la tienda seleccionada.'
+            : historical
+              ? 'Selecciona una tienda para enviar en un solo correo los datos de todas sus campañas completadas hasta hoy, sin limitar el reporte a la última semana.'
+              : 'Se enviará un correo con los resultados de las campañas completadas de la tienda durante la semana anterior.'}
       </Typography>
       <Paper
         variant="outlined"
@@ -302,7 +314,7 @@ function ReportSection({
             getOptionLabel={(store) => `${store.name} — ${store.address || 'Sin dirección'}`}
             onChange={(_, store) => {
               if (store?._id !== selectedStore?._id) {
-                setSorteoWinner('');
+                setSorteoWinner(databaseStatus ? 'pendiente' : '');
                 setContactName('');
                 setOtherServices([]);
               }
@@ -396,7 +408,7 @@ function ReportSection({
               helperText="Entre 1 y 200 caracteres, sin saltos de línea."
             />
           )}
-          {deliverySummary && (
+          {(deliverySummary || databaseStatus) && (
             <Stack spacing={2}>
               <Typography variant="subtitle2">Período del reporte</Typography>
               <Typography
@@ -444,6 +456,10 @@ function ReportSection({
                   clearFeedback();
                 }}
               />
+            </Stack>
+          )}
+          {deliverySummary && (
+            <Stack spacing={2}>
               <TextField
                 label="Nombre de contacto (opcional)"
                 value={contactName}
@@ -538,6 +554,7 @@ function ReportSection({
               !selectedStore ||
               !validEmail(email) ||
               !validText(subject) ||
+              (databaseStatus && !validPeriod) ||
               (deliverySummary ? !deliveryFieldsValid : !validText(sorteoWinner))
             }
             startIcon={
@@ -553,11 +570,13 @@ function ReportSection({
           >
             {sending
               ? 'Enviando…'
-              : deliverySummary
-                ? 'Enviar resumen de entregas'
-                : historical
-                  ? 'Enviar reporte histórico'
-                  : 'Enviar correo'}
+              : databaseStatus
+                ? 'Enviar correo database_status'
+                : deliverySummary
+                  ? 'Enviar resumen de entregas'
+                  : historical
+                    ? 'Enviar reporte histórico'
+                    : 'Enviar correo'}
           </Button>
           <Box aria-live="polite">
             {error && (
@@ -609,7 +628,7 @@ function ReportSection({
           </Box>
         </Stack>
       </Paper>
-      {!historical && !deliverySummary && (
+      {!historical && !deliverySummary && !databaseStatus && (
         <BulkSend
           userId={user.id}
           busy={sending}
