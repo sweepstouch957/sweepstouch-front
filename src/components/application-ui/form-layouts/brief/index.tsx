@@ -1049,7 +1049,7 @@ export function BriefFormRHF({ mode, initialValues, onSubmit }: Props) {
                             fullWidth
                             label="Copias por registro"
                           >
-                            {[1, 2, 3, 4, 5].map((n) => (
+                            {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                               <MenuItem
                                 key={n}
                                 value={n}

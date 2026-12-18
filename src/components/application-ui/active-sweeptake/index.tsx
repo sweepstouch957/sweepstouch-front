@@ -9,6 +9,7 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import ExpandLessRounded from '@mui/icons-material/ExpandLessRounded';
 import PeopleIcon from '@mui/icons-material/People';
 import {
+  Autocomplete,
   Avatar,
   Box,
   Button,
@@ -16,9 +17,8 @@ import {
   CircularProgress,
   Collapse,
   Divider,
-  MenuItem,
-  Select,
   Snackbar,
+  TextField,
   Stack,
   Typography,
   useMediaQuery,
@@ -29,6 +29,68 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { routes } from 'src/router/routes';
 import { tint } from '@/theme/semantic';
+
+type SwOption = { id?: string; _id?: string; name: string; startDate?: string; endDate?: string };
+
+const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString() : '');
+const swId = (sw: SwOption) => sw.id || sw._id || '';
+
+/** Buscador de sorteos: escribe parte del nombre (sin importar acentos/mayúsculas) o una fecha. */
+function SweepstakePicker({
+  options,
+  value,
+  onChange,
+  excludeId,
+  placeholder,
+  width,
+}: {
+  options: SwOption[];
+  value: string;
+  onChange: (id: string) => void;
+  excludeId?: string;
+  placeholder: string;
+  width: number | string;
+}) {
+  const list = (options || []).filter((o) => swId(o) && swId(o) !== excludeId);
+  return (
+    <Autocomplete
+      size="small"
+      options={list}
+      value={list.find((o) => swId(o) === value) || null}
+      onChange={(_, o) => onChange(o ? swId(o) : '')}
+      getOptionLabel={(o) => o.name || ''}
+      isOptionEqualToValue={(a, b) => swId(a) === swId(b)}
+      filterOptions={(opts, { inputValue }) => {
+        const words = norm(inputValue).split(/\s+/).filter(Boolean);
+        if (!words.length) return opts;
+        return opts.filter((o) => {
+          const hay = norm(`${o.name} ${fmt(o.startDate)} ${fmt(o.endDate)}`);
+          return words.every((w) => hay.includes(w));
+        });
+      }}
+      renderOption={(props, o) => (
+        <li {...props}
+key={swId(o)}>
+          <Box>
+            <Typography variant="body2"
+fontWeight={600}>{o.name}</Typography>
+            {o.startDate && (
+              <Typography variant="caption"
+color="text.secondary">
+                {fmt(o.startDate)} – {fmt(o.endDate)}
+              </Typography>
+            )}
+          </Box>
+        </li>
+      )}
+      noOptionsText="Ningún sorteo coincide"
+      renderInput={(params) => <TextField {...params}
+placeholder={placeholder} />}
+      sx={{ width, bgcolor: 'background.paper' }}
+    />
+  );
+}
 
 interface ActiveSweepstakeCardProps {
   storeId: string;
@@ -97,17 +159,13 @@ mb={3}>
           <Stack spacing={2}
 direction={isMobile ? 'column' : 'row'}
 justifyContent="center">
-            <Select size="small"
-value={selectedSweepstakeId}
-onChange={(e) => setSelectedSweepstakeId(e.target.value)}
-displayEmpty
-sx={{ minWidth: 220, bgcolor: 'background.paper' }}>
-              <MenuItem value="">Selecciona un sweepstake</MenuItem>
-              {allSweepstakes.map((sw) => (
-                <MenuItem key={sw.id}
-value={sw.id}>{sw.name}</MenuItem>
-              ))}
-            </Select>
+            <SweepstakePicker
+              options={allSweepstakes as SwOption[]}
+              value={selectedSweepstakeId}
+              onChange={setSelectedSweepstakeId}
+              placeholder="Busca un sorteo…"
+              width={isMobile ? '100%' : 320}
+            />
             <Button variant="contained"
 color="secondary"
 onClick={handleReassign}
@@ -183,19 +241,14 @@ color="text.secondary">
 spacing={2}
 mt={3}
 flexWrap="wrap">
-            <Select
-              size="small"
+            <SweepstakePicker
+              options={allSweepstakes as SwOption[]}
               value={selectedSweepstakeId}
-              onChange={(e) => setSelectedSweepstakeId(e.target.value)}
-              displayEmpty
-              sx={{ minWidth: 200, bgcolor: 'background.paper' }}
-            >
-              <MenuItem value="">Cambiar sweepstake</MenuItem>
-              {allSweepstakes?.map((sw) => (
-                <MenuItem key={sw.id}
-value={sw.id}>{sw.name}</MenuItem>
-              ))}
-            </Select>
+              onChange={setSelectedSweepstakeId}
+              excludeId={sweepstake?._id || sweepstake?.id}
+              placeholder="Cambiar sweepstake: busca por nombre o fecha"
+              width={isMobile ? '100%' : 340}
+            />
 
             {selectedSweepstakeId && (
               <Button variant="contained"
