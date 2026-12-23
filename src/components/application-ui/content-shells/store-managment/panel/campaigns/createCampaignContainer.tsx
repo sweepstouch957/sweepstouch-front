@@ -6,7 +6,7 @@ import {
   createCampaignTabletAd,
   uploadTabletCampaignCopy,
 } from '@/services/campaign-tablet-ad.service';
-import { DEFAULT_INFOBIP_SENDER } from '@/services/store.service';
+import { DEFAULT_INFOBIP_SENDER, SHORT_CODE } from '@/services/store.service';
 import {
   uploadCampaignArt,
   uploadCampaignImage,
@@ -110,10 +110,11 @@ export default function CampaignFormContainer({
             null,
           customAudience: totalAudience,
           platform: provider || '',
-          sourceTn: phoneNumber || DEFAULT_INFOBIP_SENDER,
+          sourceTn: data.shortCode ? SHORT_CODE : phoneNumber || DEFAULT_INFOBIP_SENDER,
         };
 
         delete (payload as any).thumbnail;
+        delete (payload as any).shortCode;
         delete (payload as any).imageRemoved;
         delete (payload as any).uploadedArt;
 
@@ -224,6 +225,7 @@ export default function CampaignFormContainer({
             ? [
                 ['Campaña', formData.title || '—'],
                 ['Tipo', summary.type],
+                ['Sale desde', formData.shortCode ? `Short code ${SHORT_CODE}` : phoneNumber || DEFAULT_INFOBIP_SENDER],
                 ['Se envía a', `${summary.audience.toLocaleString()} clientes`],
                 ['Cuándo', formData.startDate ? `${nyTime(formData.startDate)} (hora NY)` : '—'],
                 ['Costo estimado', `$${summary.cost.toFixed(2)}`],

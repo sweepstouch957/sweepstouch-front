@@ -35,6 +35,8 @@ export interface MaterialItem {
  * Debe coincidir con INFOBIP_SENDER_ID del backend (sms-worker/providers/infobip.js).
  */
 export const DEFAULT_INFOBIP_SENDER = '18554407056';
+/** Short code de Infobip: la campaña marcada "sale por short code" lleva este sourceTn. */
+export const SHORT_CODE = '912608';
 
 export interface Store {
   id: string;

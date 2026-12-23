@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { campaignClient } from '@/services/campaing.service';
 import { circularService } from '@/services/circular.service';
 import { customerClient } from '@/services/customerService';
-import { getStoreById } from '@/services/store.service';
+import { getStoreById, SHORT_CODE } from '@/services/store.service';
 import { uploadCampaignImage, type CampaignArtUpload } from '@/services/upload.service';
 import { Sms } from '@mui/icons-material';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
@@ -24,6 +24,7 @@ import {
   Paper,
   Snackbar,
   Stack,
+  Switch,
   Tab,
   Tabs,
   TextField,
@@ -75,6 +76,8 @@ interface CampaignFormInputs {
   linktree?: boolean; // 👈 nuevo parámetro
   /** Piloto mixed: SMS/MMS normal + TODOS los clientes con nombre por RCS personalizado (oct 2026). */
   channel?: 'sms' | 'mixed';
+  /** Sale por el short code 912608 en vez del número de la tienda. */
+  shortCode?: boolean;
   /** Sólo en mixed: { mixedRatio?, contentTemplate? (RCS personalizado, type "MIXED") }. */
   rcsOptions?: Record<string, unknown>;
 }
@@ -253,12 +256,14 @@ export default function CreateCampaignForm({
       startDate: initialValues?.startDate ? new Date(initialValues.startDate) : new Date(),
       linktree: initialValues?.linktree ?? false,
       channel: initialValues?.channel === 'mixed' ? 'mixed' : 'sms',
+      shortCode: (initialValues as any)?.sourceTn === SHORT_CODE,
       rcsImage: (initialValues as any)?.rcsImage || null,
       rcsImagePublicId: (initialValues as any)?.rcsImagePublicId || null,
     },
     mode: 'onBlur',
   });
   const channel = watch('channel');
+  const shortCode = !!watch('shortCode');
 
   const [step, setStep] = useState<StepKey>('mensaje');
   // Vista previa: una sola, con pestañas. Antes había dos teléfonos a la vez en pantalla
@@ -513,7 +518,7 @@ export default function CreateCampaignForm({
                     fontWeight={700}
                     noWrap
                   >
-                    Se envía desde {phoneNumber}
+                    Se envía desde {shortCode ? `${SHORT_CODE} (short code)` : phoneNumber}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -523,6 +528,24 @@ export default function CreateCampaignForm({
                     Proveedor: {provider} · Tipo: {campaignType}
                   </Typography>
                 </Box>
+                <FormControlLabel
+                  sx={{ ml: 'auto', mr: 0, flexShrink: 0 }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={shortCode}
+                      onChange={(e) => setValue('shortCode', e.target.checked, { shouldDirty: true })}
+                    />
+                  }
+                  label={
+                    <Typography
+                      variant="body2"
+                      fontWeight={600}
+                    >
+                      Sale por short code
+                    </Typography>
+                  }
+                />
                 {/* El número desde el que sale está verificado con el proveedor: decirlo acá
                     evita la pregunta de siempre antes de mandar a 50.000 personas. */}
                 <Chip
@@ -540,7 +563,6 @@ export default function CreateCampaignForm({
                   }
                   label="Número verificado"
                   sx={{
-                    ml: 'auto',
                     flexShrink: 0,
                     fontWeight: 600,
                     fontSize: 12,

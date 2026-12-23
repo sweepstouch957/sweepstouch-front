@@ -2,7 +2,7 @@
 
 import PreviewPhone from '@/components/application-ui/dialogs/preview/preview-phone';
 import { campaignClient } from '@/services/campaing.service';
-import { DEFAULT_INFOBIP_SENDER } from '@/services/store.service';
+import { DEFAULT_INFOBIP_SENDER, SHORT_CODE } from '@/services/store.service';
 import { uploadCampaignArt } from '@/services/upload.service';
 import CalendarTodayRoundedIcon from '@mui/icons-material/CalendarTodayRounded';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
@@ -106,6 +106,7 @@ export default function QuickCampaignDialog({
   const [endDate, setEnd] = useState<Date | null>(null);
   const [newImage, setNewImage] = useState<File | null>(null);
   const [yearOn, setYearOn] = useState(false);
+  const [shortCode, setShortCode] = useState(false);
   const [year, setYear] = useState(new Date().getFullYear());
   const [confirmOpen, setConfirm] = useState(false);
   const [snack, setSnack] = useState<{
@@ -173,7 +174,7 @@ export default function QuickCampaignDialog({
           sourceImagePublicId: srcPid,
           customAudience: totalAudience,
           platform: provider,
-          sourceTn: phoneNumber || DEFAULT_INFOBIP_SENDER,
+          sourceTn: shortCode ? SHORT_CODE : phoneNumber || DEFAULT_INFOBIP_SENDER,
         } as any,
         storeId
       );
@@ -501,6 +502,30 @@ export default function QuickCampaignDialog({
                       )}
                     </Box>
 
+                    {/* Short code: la campaña sale por el 912608 en vez del número de la tienda */}
+                    <Box
+                      sx={{
+                        px: 2,
+                        py: 1.5,
+                        borderRadius: 2,
+                        bgcolor: surface,
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                      >
+                        <Typography variant="body2">Sale por short code {SHORT_CODE}</Typography>
+                        <Switch
+                          size="small"
+                          checked={shortCode}
+                          onChange={(e) => setShortCode(e.target.checked)}
+                        />
+                      </Stack>
+                    </Box>
+
                     {/* Copy snippet */}
                     {baseContent && (
                       <Box
@@ -604,7 +629,7 @@ export default function QuickCampaignDialog({
                         ],
                         ['Tipo', previewImage ? 'MMS' : 'SMS'],
                         ['Audiencia', `${totalAudience.toLocaleString()} clientes`],
-                        ['Número', `+${phoneNumber}`],
+                        ['Número', shortCode ? `${SHORT_CODE} (short code)` : `+${phoneNumber}`],
                       ].map(([label, value], i) => (
                         <Box
                           key={label}
