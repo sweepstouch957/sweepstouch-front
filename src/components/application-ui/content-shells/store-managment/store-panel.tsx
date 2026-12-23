@@ -139,6 +139,7 @@ const StoreManagementPage = () => {
             storeId={storeId}
             provider={store.provider || ''}
             phoneNumber={store.infobipSenderId || DEFAULT_INFOBIP_SENDER}
+            shortCode={!!store.campaignShortCode}
             totalAudience={store.customerCount || 0}
             onCreated={() => setQuickOpen(false)}
           />

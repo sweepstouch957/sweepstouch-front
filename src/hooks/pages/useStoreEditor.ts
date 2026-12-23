@@ -52,6 +52,7 @@ const buildPatch = (orig, curr) => {
     'provider',
     'infobipSenderId',
     'infobipShortcode',
+    'campaignShortCode',
     'membershipType',
     'paymentMethod',
     'startContractDate',
@@ -156,6 +157,7 @@ const buildForm = (store) => ({
   provider: store.provider || 'infobip',
   infobipSenderId: store.infobipSenderId || '',
   infobipShortcode: store.infobipShortcode || '',
+  campaignShortCode: !!store.campaignShortCode,
 
   billingNextDate: store.billingNextDate ?? null,
   billingLastPeriodEnd: store.billingLastPeriodEnd ?? null,

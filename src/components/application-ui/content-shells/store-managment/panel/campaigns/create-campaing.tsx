@@ -24,7 +24,6 @@ import {
   Paper,
   Snackbar,
   Stack,
-  Switch,
   Tab,
   Tabs,
   TextField,
@@ -76,7 +75,7 @@ interface CampaignFormInputs {
   linktree?: boolean; // 👈 nuevo parámetro
   /** Piloto mixed: SMS/MMS normal + TODOS los clientes con nombre por RCS personalizado (oct 2026). */
   channel?: 'sms' | 'mixed';
-  /** Sale por el short code 912608 en vez del número de la tienda. */
+  /** Sólo para el resumen: la tienda manda sus campañas por el short code 912608. */
   shortCode?: boolean;
   /** Sólo en mixed: { mixedRatio?, contentTemplate? (RCS personalizado, type "MIXED") }. */
   rcsOptions?: Record<string, unknown>;
@@ -256,14 +255,12 @@ export default function CreateCampaignForm({
       startDate: initialValues?.startDate ? new Date(initialValues.startDate) : new Date(),
       linktree: initialValues?.linktree ?? false,
       channel: initialValues?.channel === 'mixed' ? 'mixed' : 'sms',
-      shortCode: (initialValues as any)?.sourceTn === SHORT_CODE,
       rcsImage: (initialValues as any)?.rcsImage || null,
       rcsImagePublicId: (initialValues as any)?.rcsImagePublicId || null,
     },
     mode: 'onBlur',
   });
   const channel = watch('channel');
-  const shortCode = !!watch('shortCode');
 
   const [step, setStep] = useState<StepKey>('mensaje');
   // Vista previa: una sola, con pestañas. Antes había dos teléfonos a la vez en pantalla
@@ -346,6 +343,8 @@ export default function CreateCampaignForm({
     staleTime: 5 * 60_000,
   });
   const mixedSlug = (mixedStore.data as any)?.slug as string | undefined;
+  // Store Info → "Campañas por short code": la campaña sale por el 912608, no por el número de la tienda.
+  const shortCode = !!(mixedStore.data as any)?.campaignShortCode;
   const storeSlug = mixedSlug;
   const mixedCatalog = useQuery({
     queryKey: ['campaign-form-catalog', mixedSlug],
@@ -453,7 +452,7 @@ export default function CreateCampaignForm({
   };
 
   const submit = (raw: CampaignFormInputs) => {
-    const data = art.result ? { ...raw, uploadedArt: art.result } : raw;
+    const data = { ...raw, shortCode, ...(art.result ? { uploadedArt: art.result } : {}) };
     if (data.channel !== 'mixed') return onSubmit(data);
     const ratio = (initialValues as any)?.rcsOptions?.mixedRatio;
     const base = mixedTemplateFromCustom(mixedRcs);
@@ -528,24 +527,6 @@ export default function CreateCampaignForm({
                     Proveedor: {provider} · Tipo: {campaignType}
                   </Typography>
                 </Box>
-                <FormControlLabel
-                  sx={{ ml: 'auto', mr: 0, flexShrink: 0 }}
-                  control={
-                    <Switch
-                      size="small"
-                      checked={shortCode}
-                      onChange={(e) => setValue('shortCode', e.target.checked, { shouldDirty: true })}
-                    />
-                  }
-                  label={
-                    <Typography
-                      variant="body2"
-                      fontWeight={600}
-                    >
-                      Sale por short code
-                    </Typography>
-                  }
-                />
                 {/* El número desde el que sale está verificado con el proveedor: decirlo acá
                     evita la pregunta de siempre antes de mandar a 50.000 personas. */}
                 <Chip
@@ -563,6 +544,7 @@ export default function CreateCampaignForm({
                   }
                   label="Número verificado"
                   sx={{
+                    ml: 'auto',
                     flexShrink: 0,
                     fontWeight: 600,
                     fontSize: 12,

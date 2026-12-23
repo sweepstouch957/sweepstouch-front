@@ -110,7 +110,7 @@ export default function CampaignFormContainer({
             null,
           customAudience: totalAudience,
           platform: provider || '',
-          sourceTn: data.shortCode ? SHORT_CODE : phoneNumber || DEFAULT_INFOBIP_SENDER,
+          sourceTn: phoneNumber || DEFAULT_INFOBIP_SENDER,
         };
 
         delete (payload as any).thumbnail;

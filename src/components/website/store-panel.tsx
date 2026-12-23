@@ -53,6 +53,7 @@ import {
   Snackbar,
   Stack,
   TextField,
+  Switch,
   Tooltip,
   Typography,
   useTheme,
@@ -1836,6 +1837,20 @@ export default function StoreInfo({ store }: { store: Store }) {
                             value={form.infobipShortcode}
                             onChange={handleChange('infobipShortcode')}
                             placeholder="912608"
+                          />
+                        }
+                      />
+                      {/* Prendido: TODAS las campañas de la tienda salen por el 912608 (scheduler-service). */}
+                      <DataField
+                        editing={enEdicion('mensajeria')}
+                        label="Campañas por short code"
+                        value={(form as any).campaignShortCode ? 'Sí · salen por 912608' : 'No · salen por el remitente'}
+                        input={
+                          <Switch
+                            size="small"
+                            checked={!!(form as any).campaignShortCode}
+                            onChange={handleChange('campaignShortCode')}
+                            inputProps={{ 'aria-label': 'Campañas por short code 912608' }}
                           />
                         }
                       />

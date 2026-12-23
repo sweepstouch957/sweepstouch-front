@@ -91,6 +91,8 @@ export interface Store {
   email?: string;
   infobipSenderId?: string;
   infobipShortcode?: string;
+  /** Las campañas de la tienda salen por el short code 912608. */
+  campaignShortCode?: boolean;
 
   // 🆕 Social Links
   socialLinks?: {
@@ -151,6 +153,8 @@ export interface UpdateStoreBody {
   provider?: 'infobip';
   infobipSenderId?: string;
   infobipShortcode?: string;
+  /** Las campañas de la tienda salen por el short code 912608. */
+  campaignShortCode?: boolean;
   location?: { type: 'Point'; coordinates: [number, number] };
   membershipType?: 'mensual' | 'semanal' | 'especial';
   paymentMethod?: 'central_billing' | 'card' | 'quickbooks' | 'ach' | 'wire' | 'cash';
