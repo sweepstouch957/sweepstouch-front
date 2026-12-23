@@ -128,6 +128,7 @@ export const routes = {
       'ai-config': '/admin/applications/ai-assistant/config',
       calendar: '/admin/applications/calendar',
       'holiday-calendar': '/admin/applications/holiday-calendar',
+      'client-flow': '/admin/applications/client-flow',
       'file-manager': '/admin/applications/file-manager',
       'jobs-platform': '/admin/applications/jobs-platform',
       mailbox: '/admin/applications/mailbox',

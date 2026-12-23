@@ -106,6 +106,7 @@ const dashboardsMenu = (t: (token: string) => string): MenuItem =>
  * el encabezado agrupa y los ítems se ven de una.
  */
 const workItems = (t: (token: string) => string): MenuItem[] => [
+  { title: t('Flujo nuevo cliente'), route: routes.admin.applications['client-flow'], icon: <AccountTreeRounded />, roles: STAFF_ROLES },
   { title: t('Tareas'), route: routes.admin.applications.tasks, icon: <TaskAltRounded />, roles: STAFF_ROLES },
   { title: t('Proyectos'), route: routes.admin.applications['projects-board'], icon: <ViewKanbanRounded />, roles: STAFF_ROLES },
   { title: t('Reuniones'), route: routes.admin.applications.meetings, icon: <GroupsRounded />, roles: STAFF_ROLES },

@@ -1,0 +1,353 @@
+[
+  {
+    "heading": "2. SWEEPSTOUCH SERVICES",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Sweepstouch will provide the Merchant with access to its promotional, customer opt-in, messaging, monitoring, and technical support services. The services provided under this Agreement include all sections described below."
+      }
+    ]
+  },
+  {
+    "heading": "3. OPT-IN PROGRAM",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Sweepstouch will provide and manage the Opt-In system for the Merchant, allowing customers to voluntarily register and participate in promotional programs offered by the store. The Opt-In program may include:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Sweepstakes Program",
+          "VIP Customer Program",
+          "Customer registration through provided tablets and/or other approved participation methods",
+          "Management and monitoring of customer opt-ins",
+          "Customer information and participation data management through the Sweepstouch platform",
+          "Promotional communication to participating customers"
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "Sweepstouch will configure the system and participating devices for the Merchant's location."
+      },
+      {
+        "tag": "p",
+        "text": "The Opt-In Program is a separate service with an independent cost and is not included in any other service fees, subscription fees, hardware costs, or setup fees unless expressly stated otherwise in writing. The applicable price for the Opt-In Program will be specified separately in the corresponding pricing agreement or invoice and must be paid in addition to any other applicable charges."
+      }
+    ]
+  },
+  {
+    "heading": "4. OPT-IN RESPONSIBILITY AND CUSTOMER DATA PROTECTION",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "THE OPT-IN PROCESS IS THE SOLE AND EXCLUSIVE RESPONSIBILITY OF SWEEPSTOUCH LLC. ALL CUSTOMER CONTACT DATA COLLECTED THROUGH THE OPT-IN SYSTEM IS THE PROPERTY OF SWEEPSTOUCH LLC AND IS STRICTLY NON-TRANSFERABLE TO ANY THIRD PARTY, INCLUDING BUT NOT LIMITED TO THE MERCHANT, THEIR EMPLOYEES, AFFILIATES, OR BUSINESS PARTNERS. ANY UNAUTHORIZED ACCESS, DISCLOSURE, TRANSFER, SALE, OR USE OF CUSTOMER CONTACT INFORMATION BY ANY PARTY OTHER THAN SWEEPSTOUCH LLC IS STRICTLY PROHIBITED. SWEEPSTOUCH LLC ASSUMES FULL LEGAL RESPONSIBILITY AND LIABILITY FOR THE PROTECTION OF CUSTOMER CONTACT DATA IN ACCORDANCE WITH ALL APPLICABLE FEDERAL, STATE, AND LOCAL PRIVACY LAWS AND REGULATIONS, INCLUDING BUT NOT LIMITED TO THE TELEPHONE CONSUMER PROTECTION ACT (TCPA), THE CAN-SPAM ACT, AND ANY OTHER APPLICABLE DATA PRIVACY STATUTES. IN THE EVENT OF ANY VIOLATION OF THIS PROVISION BY THE MERCHANT OR ANY PARTY ACTING ON BEHALF OF THE MERCHANT, SWEEPSTOUCH LLC RESERVES THE RIGHT TO PURSUE ALL AVAILABLE LEGAL REMEDIES BEFORE THE APPROPRIATE JUDICIAL INSTANCES, INCLUDING BUT NOT LIMITED TO CIVIL CLAIMS FOR DAMAGES, INJUNCTIVE RELIEF, AND ANY OTHER REMEDY PROVIDED BY LAW."
+      }
+    ]
+  },
+  {
+    "heading": "5. TABLETS AND ROUTER",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "The equipment will be configured to operate with the Sweepstouch platform and support the services described in this Agreement. {{EQUIPMENT_TERMS}} The Merchant agrees to provide reasonable access to the equipment as necessary for installation, configuration, maintenance, and technical support, and to ensure that the equipment is kept in a suitable, secure, and accessible location under appropriate operating conditions."
+      }
+    ]
+  },
+  {
+    "heading": "6. CUSTOMER TEXT MESSAGING",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Sweepstouch will provide promotional messaging services to the Merchant's participating customers. Messaging services include:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Promotional messages (SMS and MMS)",
+          "Sweepstakes-related communications",
+          "Customer communications and store promotions/special events",
+          "Other promotional communications as agreed upon by the parties"
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "Messaging Rates:"
+      },
+      {
+        "tag": "p",
+        "text": "1. Opt-In Subscription Messages\nWhen a customer subscribes to the Sweepstouch platform for the first time through the in-store tablets, the customer will receive an initial confirmation or welcome message. The Merchant may choose the type of Opt-In message to be sent to customers, either SMS or MMS, according to the following rates:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Opt-In SMS: {{OPTIN}} per message (text only; does not include an image).",
+          "Opt-In MMS: {{MMS}} per message (includes an image)."
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "Opt-In messaging fees are charged separately from the weekly subscription fee and from all promotional campaign messages."
+      },
+      {
+        "tag": "p",
+        "text": "2. Promotional Campaign Messages\nMessages sent to subscribed customers as part of promotional campaigns, including weekly specials, product promotions, sales, and other marketing content, are billed separately according to the following rates:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "SMS: {{SMS}} per message (text only; does not include an image).",
+          "MMS: {{MMS}} per message (includes an image)."
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "All messaging fees are based on actual message usage and are charged separately from the weekly subscription fee. Opt-In subscription messages and promotional campaign messages are billed as separate messaging services. Customers must complete the applicable Opt-In process and provide the required consent before receiving promotional communications."
+      },
+      {
+        "tag": "p",
+        "text": "For reference, the current average cost of acquiring a new Opt-In contact is approximately $2.49 per contact."
+      }
+    ]
+  },
+  {
+    "heading": "7. PROMOTIONAL CONTENT",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Sweepstouch will support the Merchant with promotional communication content for the store. Services include:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Promotional messages and sweepstakes announcements",
+          "Customer engagement campaigns",
+          "Promotional graphics and/or marketing materials",
+          "Store promotional communication",
+          "Communication regarding special events and prizes"
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "The specific frequency and content of promotional campaigns may vary depending on the Merchant's promotional calendar and services requested."
+      }
+    ]
+  },
+  {
+    "heading": "8. WEEKLY REPORTING AND FOLLOW-UP",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Sweepstouch will provide weekly monitoring and reporting related to the services provided to the Merchant. Reports will include:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Customer opt-in activity",
+          "Sweepstakes participation",
+          "Promotional campaign activity",
+          "Messaging activity",
+          "Equipment status",
+          "Technical incidents",
+          "General performance activity of the program"
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "Sweepstouch will also provide follow-up regarding weekly promotional programs and any identified issues."
+      }
+    ]
+  },
+  {
+    "heading": "9. TECHNICAL SUPPORT",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Sweepstouch will provide technical support for Sweepstouch equipment and platform installed at the Merchant's location. Technical support will include:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Remote monitoring of tablets",
+          "Troubleshooting tablets that are offline or experiencing operational issues",
+          "Assistance with connectivity issues",
+          "Tablet configuration and reassignment",
+          "System/application troubleshooting",
+          "Printer troubleshooting",
+          "Router/network coordination related to the Sweepstouch system",
+          "Remote system resets when applicable",
+          "Coordination of on-site technical support when remote troubleshooting is insufficient"
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "Sweepstouch will use commercially reasonable efforts to respond to technical support requests within 24 business hours of notification. On-site visits will be coordinated within 72 business hours when remote resolution is not possible."
+      },
+      {
+        "tag": "p",
+        "text": "Merchant agrees to notify Sweepstouch of any equipment or system issue as soon as reasonably possible."
+      }
+    ]
+  },
+  {
+    "heading": "10. MERCHANT RESPONSIBILITIES",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Merchant agrees to:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Provide reasonable access to tablets, printers, router, and other Sweepstouch equipment",
+          "Keep tablets and equipment connected to required power and network connections",
+          "Avoid moving, disconnecting, modifying, or tampering with equipment without prior written authorization from Sweepstouch",
+          "Notify Sweepstouch of any equipment malfunction or damage promptly",
+          "Provide accurate information necessary for promotional campaigns",
+          "Cooperate with Sweepstouch regarding customer promotions and prize fulfillment",
+          "Ensure that store personnel are informed of appropriate equipment location and procedures",
+          "Maintain a suitable environment for equipment operation",
+          "NOT share, distribute, access, download, copy, or use in any way the customer contact data collected through the Sweepstouch platform, as such data is the exclusive property of Sweepstouch LLC"
+        ]
+      }
+    ]
+  },
+  {
+    "heading": "11. WEEKLY SUBSCRIPTION FEE",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Merchant agrees to pay Sweepstouch:\n{{WEEKLY}} per week"
+      },
+      {
+        "tag": "p",
+        "text": "The Merchant agrees to pay a weekly membership fee of {{WEEKLY}} USD for access to the Sweepstouch services and resources provided under this Agreement."
+      },
+      {
+        "tag": "p",
+        "text": "The {{WEEKLY}} weekly membership includes:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "CRM Access: Access to the Sweepstouch CRM to manage and access relevant customer and campaign information.",
+          "Campaign Dashboard: Access to a dashboard where the Merchant can view campaign data, performance, and statistics.",
+          "Design Team Support: Access to the Sweepstouch design team for promotional and marketing materials.",
+          "VIP Sales Designs: Promotional designs specifically created to support VIP Sales and related campaigns.",
+          "Service Guarantee: Ongoing support and service assistance provided by Sweepstouch as part of the membership.",
+          "Loyalty Program: Access to the Sweepstouch Loyalty Program and its available features."
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "The weekly membership fee covers the services and features listed above. SMS and MMS messaging charges are not included in the {{WEEKLY}} weekly membership fee and will be billed separately according to the applicable messaging rates specified in Section 6 – Messaging Fees."
+      },
+      {
+        "tag": "p",
+        "text": "The {{WEEKLY}} membership fee is billed on a recurring weekly basis for as long as the Merchant’s subscription remains active."
+      },
+      {
+        "tag": "p",
+        "text": "Sweepstouch reserves the right to modify the weekly membership fee by providing the Merchant with a minimum of 30 days’ prior written notice."
+      }
+    ]
+  },
+  {
+    "heading": "12. EQUIPMENT VALUE AND OWNERSHIP",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "All equipment remains the property of Sweepstouch LLC and may not be transferred to another location without Sweepstouch's prior written authorization. In the event of loss, theft, or damage to Sweepstouch equipment caused by the Merchant or their personnel, the Merchant shall be responsible for the replacement cost of such equipment at the values stated above."
+      }
+    ]
+  },
+  {
+    "heading": "13. TERM AND CANCELLATION",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "This Agreement will remain in effect while the Merchant maintains an active Sweepstouch subscription. Either party may request cancellation by providing written notice of at least thirty (30) calendar days to the other party. Notice must be delivered via email to the contact information on record or via certified mail."
+      },
+      {
+        "tag": "p",
+        "text": "Upon termination:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Sweepstouch will coordinate the removal, return, and deinstallation of all Sweepstouch equipment located at the Merchant's premises within a reasonable timeframe",
+          "Any outstanding fees and messaging charges incurred before the effective termination date remain payable by the Merchant",
+          "All access to the Sweepstouch platform will be deactivated on the effective termination date",
+          "The confidentiality and data protection obligations set forth in Section 4 and Section 16 of this Agreement shall survive termination indefinitely"
+        ]
+      }
+    ]
+  },
+  {
+    "heading": "14. CUSTOMER INFORMATION AND CONFIDENTIALITY",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Customer information collected through the Sweepstouch Opt-In system will be handled in accordance with applicable Sweepstouch policies and applicable law. Merchant agrees to:"
+      },
+      {
+        "tag": "ul",
+        "items": [
+          "Maintain strict confidentiality of all information made available through the Sweepstouch platform",
+          "Limit access to authorized personnel only",
+          "Never attempt to copy, export, download, or otherwise extract customer data from the Sweepstouch platform",
+          "Report any suspected unauthorized access to customer data to Sweepstouch immediately"
+        ]
+      },
+      {
+        "tag": "p",
+        "text": "Any breach of this section by the Merchant will be considered a material breach of this Agreement and will entitle Sweepstouch to immediate termination of services and pursuit of all available legal remedies."
+      }
+    ]
+  },
+  {
+    "heading": "15. NON-EXCLUSIVITY",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "This Agreement does not grant exclusivity to either party. Sweepstouch may provide similar services to other merchants. Merchant may use complementary services; however, Merchant may not use competing opt-in or customer messaging platforms that conflict with the data integrity of the Sweepstouch system at the same location without prior written consent from Sweepstouch."
+      }
+    ]
+  },
+  {
+    "heading": "16. LIMITATION OF LIABILITY",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "Sweepstouch's total liability under this Agreement shall not exceed the total fees paid by the Merchant in the three (3) months immediately preceding the event giving rise to the claim. Sweepstouch shall not be liable for indirect, incidental, special, or consequential damages. This limitation does not apply to Sweepstouch's obligations regarding customer data protection as described in Section 4."
+      }
+    ]
+  },
+  {
+    "heading": "17. GOVERNING LAW AND DISPUTE RESOLUTION",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "This Agreement shall be governed by and construed in accordance with the laws of the State of New Jersey, without regard to its conflict of law provisions. Any dispute arising under this Agreement shall first be subject to good-faith negotiation between the parties. If unresolved within thirty (30) days, disputes shall be submitted to binding arbitration in Bergen County, New Jersey, in accordance with the rules of the American Arbitration Association, except that either party may seek injunctive or other equitable relief in any court of competent jurisdiction."
+      }
+    ]
+  },
+  {
+    "heading": "18. ENTIRE AGREEMENT AND AMENDMENTS",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "This Agreement constitutes the entire agreement between the parties with respect to the subject matter hereof and supersedes all prior agreements, understandings, and negotiations. Any amendment to this Agreement must be made in writing and signed by authorized representatives of both parties."
+      }
+    ]
+  },
+  {
+    "heading": "AGREEMENT ACCEPTANCE / ACEPTACIÓN DEL ACUERDO",
+    "blocks": [
+      {
+        "tag": "p",
+        "text": "By signing below, both parties acknowledge that they have read, understood, and agreed to the terms and services described in this Agreement."
+      }
+    ]
+  }
+]
