@@ -5,6 +5,7 @@ import { DEFAULT_INFOBIP_SENDER } from '@/services/store.service';
 import { Box, Theme, ThemeProvider, useMediaQuery } from '@mui/material';
 import dynamic from 'next/dynamic';
 import { useScreenHelp } from '@/slices/screen-help';
+import { useStoreManagementStore } from '@/slices/store_managment';
 import { useEffect, useRef, useState } from 'react';
 import { InactiveStoreDialog } from './InactiveStoreDialog';
 import { guideText, SECTION_GUIDES } from './section-guides';
@@ -36,6 +37,8 @@ const QuickCampaignDialog = dynamic(() => import('./panel/campaigns/QuickCampaig
 
 const StoreManagementPage = () => {
   const lgUp = useMediaQuery((theme: Theme) => theme.breakpoints.up('lg'));
+  // Menú angosto: sólo queda el logo, así que el nombre pasa a la barra.
+  const menuCollapsed = useStoreManagementStore((s) => s.collapsed);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   // El panel ocupa justo lo que queda de pantalla: el menú y la barra se quedan
@@ -115,7 +118,7 @@ const StoreManagementPage = () => {
           flexDirection="column"
         >
           <StoreManagementHeader
-            storeName={store?.name}
+            storeName={lgUp && !menuCollapsed ? undefined : store?.name}
             isCreating={page.isCreating}
             onOpenMenu={lgUp ? undefined : page.toggleSidebar}
             onBack={page.goToStores}
