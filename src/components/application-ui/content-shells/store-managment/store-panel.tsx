@@ -35,6 +35,9 @@ const QuickCampaignDialog = dynamic(() => import('./panel/campaigns/QuickCampaig
   ssr: false,
 });
 
+/** Secciones que son un formulario con su botón de guardar: ahí el bot flotante no sale. */
+const FORM_SECTIONS = ['general-info', 'brand'];
+
 const StoreManagementPage = () => {
   const lgUp = useMediaQuery((theme: Theme) => theme.breakpoints.up('lg'));
   // Menú angosto: sólo queda el logo, así que el nombre pasa a la barra.
@@ -73,14 +76,16 @@ const StoreManagementPage = () => {
   const storeName = store?.name;
   const sectionId = section?.id;
   const sectionLabel = section?.label;
+  const isCreating = page.isCreating;
   useEffect(() => {
     if (!sectionId || !sectionLabel) return undefined;
     setScreen({
       name: `${storeName || 'Tienda'} › ${sectionLabel}`,
       guide: guideText(sectionId),
+      editing: isCreating || FORM_SECTIONS.includes(sectionId),
     });
     return () => setScreen(null);
-  }, [setScreen, storeName, sectionId, sectionLabel]);
+  }, [setScreen, storeName, sectionId, sectionLabel, isCreating]);
 
   return (
     <ThemeProvider theme={calmCaptions}>

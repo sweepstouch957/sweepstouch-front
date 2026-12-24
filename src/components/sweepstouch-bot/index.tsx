@@ -28,6 +28,9 @@ import { BrandMark, NO_MOTION, useBrand } from './brand';
 const loadPanel = () => import('./bot-panel');
 const BotPanel = dynamic(loadPanel, { ssr: false });
 
+/** Rutas de formulario: `/create`, `/edit`, `/new` como carpeta de la URL. */
+const EDIT_ROUTE = /\/(create|edit|new)(\/|$)/;
+
 const ANCHOR = {
   right: 'max(20px, env(safe-area-inset-right, 0px))',
   bottom: 'max(20px, env(safe-area-inset-bottom, 0px))',
@@ -55,13 +58,16 @@ export default function SweepstouchBot({ menuItems }: { menuItems: MenuItem[] })
     () => modules.some((m) => m.pages.some((p) => p.route === chatRoute)),
     [modules, chatRoute]
   );
-  const available = allowed && !pathname.startsWith(chatRoute);
+  const screen = useScreenHelp((s) => s.screen);
+  // Sólo en pantallas de consulta: en las de crear o editar estorba (tapa el botón de
+  // guardar). La pantalla que se publica lo dice ella misma; el resto, por su ruta.
+  const editing = screen ? !!screen.editing : EDIT_ROUTE.test(pathname);
+  const available = allowed && !editing && !pathname.startsWith(chatRoute);
 
   // Los botones de ayuda de las pantallas sólo ofrecen el bot si está a la mano,
   // y pueden abrirlo con la pregunta ya hecha.
   const setBotReady = useScreenHelp((s) => s.setBotReady);
   const question = useScreenHelp((s) => s.question);
-  const screen = useScreenHelp((s) => s.screen);
   useEffect(() => {
     setBotReady(available);
     return () => setBotReady(false);
