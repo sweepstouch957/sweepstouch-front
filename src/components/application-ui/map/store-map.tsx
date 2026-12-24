@@ -1,4 +1,3 @@
-// src/components/stores/StoreMap.tsx
 'use client';
 
 import Map, { Marker, NavigationControl } from 'react-map-gl';
@@ -70,10 +69,11 @@ export default function StoreMap({
       {!hasCoords && (
         // Encima del mapa y arriba: debajo quedaba fuera de la caja (overflow) y nunca se veía.
         // `right` deja libre el control de zoom.
+        // Sin `variant="caption"`: el theme lo pasa a MAYÚSCULAS.
         <Typography
-          variant="caption"
-          color="text.secondary"
           sx={{
+            fontSize: 12.5,
+            color: 'text.secondary',
             position: 'absolute',
             top: 8,
             left: 8,
@@ -86,8 +86,8 @@ export default function StoreMap({
           }}
         >
           {edit
-            ? 'Sin pin. Haz clic en el mapa para ubicar la tienda.'
-            : 'No hay coordenadas guardadas para esta tienda.'}
+            ? 'Esta tienda todavía no tiene ubicación. Toca el mapa para marcar dónde está.'
+            : 'Esta tienda todavía no tiene ubicación en el mapa.'}
         </Typography>
       )}
     </Box>
