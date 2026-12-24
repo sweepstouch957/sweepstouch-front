@@ -66,6 +66,53 @@ export function NoSweepstakeRow({
   );
 }
 
+/* ─── Póster: registro con código y entrada a Mi cuenta ───────────────────── */
+
+/** Fijo por tienda: se arma con el identificador, no hay nada que generar ni guardar. */
+export function PosterRow({
+  slug,
+  link,
+  loading,
+  onDownload,
+}: {
+  slug?: string;
+  link: string;
+  loading: boolean;
+  onDownload: () => void;
+}) {
+  const name = 'Póster';
+  const use = 'Pide el número, lo confirma con un código, registra al cliente y abre Mi cuenta.';
+
+  if (loading || !slug)
+    return (
+      <QrRow
+        name={name}
+        use={use}
+        loading={loading}
+        status={{ label: 'Falta el identificador', tone: 'neutral' }}
+        emptyLink={NO_SLUG}
+      />
+    );
+
+  return (
+    <QrRow
+      name={name}
+      use={use}
+      status={{ label: 'Listo', tone: 'success' }}
+      link={link}
+      qrValue={link}
+      action={
+        <Button
+          onClick={onDownload}
+          sx={rowActionSx}
+        >
+          Descargar QR
+        </Button>
+      }
+    />
+  );
+}
+
 /* ─── Linktree: el link corto permanente ──────────────────────────────────── */
 
 const clicks = (hits: number) => `${hits.toLocaleString('es')} ${hits === 1 ? 'clic' : 'clics'}`;

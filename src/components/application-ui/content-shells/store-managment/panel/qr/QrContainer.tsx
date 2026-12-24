@@ -4,11 +4,12 @@ import { Box, Button, CircularProgress, Stack } from '@mui/material';
 import { QRCodeCanvas } from 'qrcode.react';
 import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { posterUrl } from '@/utils/sweepstouch-urls';
 import { kitButton, PanelCard } from '../../panel-kit';
 import { SectionActions } from '../../SectionFrame';
 import { GeneratedQrRow } from './GeneratedQrRow';
 import { LinktreeAliasCard } from './LinktreeAliasCard';
-import { LinktreeRow, NoSweepstakeRow, RaspaRow } from './OtherQrRows';
+import { LinktreeRow, NoSweepstakeRow, PosterRow, RaspaRow } from './OtherQrRows';
 import { QrPreviewDialog } from './QrPreviewDialog';
 import {
   downloadCanvasPng,
@@ -28,7 +29,7 @@ export interface QrDuetMUIProps {
 
 const NEEDS_SLUG = 'Esta tienda todavía no tiene identificador, así que no se puede crear este código.';
 
-/** Lado del PNG del linktree, en píxeles: grande para imprenta. */
+/** Lado del PNG del póster y del linktree, en píxeles: grande para imprenta. */
 const PRINT_SIZE = 1024;
 
 /** Los navegadores descartan descargas disparadas todas a la vez: van de a una. */
@@ -42,8 +43,10 @@ export default function QrDuetMUI({ storeId }: QrDuetMUIProps) {
   const [previewKind, setPreviewKind] = useState<QrCardKind | null>(null);
   const [downloading, setDownloading] = useState(false);
   const linktreeCanvas = useRef<HTMLCanvasElement>(null);
+  const posterCanvas = useRef<HTMLCanvasElement>(null);
   const {
     slug,
+    storeLoading,
     generic,
     welcome,
     sweepstake,
@@ -64,6 +67,10 @@ export default function QrDuetMUI({ storeId }: QrDuetMUIProps) {
     if (linktreeCanvas.current) downloadCanvasPng(linktreeCanvas.current, `linktree-${slug}.png`);
   };
 
+  const downloadPoster = () => {
+    if (posterCanvas.current) downloadCanvasPng(posterCanvas.current, `poster-${slug}.png`);
+  };
+
   // Sólo lo que está listo para imprimir: un QR desactualizado no se baja en lote.
   const downloads: Array<() => void | Promise<void>> = [];
   (Object.keys(generated) as QrCardKind[]).forEach((kind) => {
@@ -73,6 +80,7 @@ export default function QrDuetMUI({ storeId }: QrDuetMUIProps) {
       downloads.push(() => downloadRemoteFile(image, qrFileName(kind, doc)));
     }
   });
+  if (slug) downloads.push(downloadPoster);
   if (linktree.data) downloads.push(downloadLinktree);
   if (raspa.image) {
     const { image } = raspa;
@@ -164,6 +172,13 @@ export default function QrDuetMUI({ storeId }: QrDuetMUIProps) {
           blockedReason: !slug && !welcome.error ? NEEDS_SLUG : undefined,
         })}
 
+        <PosterRow
+          slug={slug}
+          link={posterUrl(slug)}
+          loading={storeLoading}
+          onDownload={downloadPoster}
+        />
+
         <LinktreeRow
           slug={slug}
           data={linktree.data}
@@ -200,6 +215,18 @@ export default function QrDuetMUI({ storeId }: QrDuetMUIProps) {
       </PanelCard>
 
       <LinktreeAliasCard storeId={storeId} />
+
+      {slug && (
+        <QRCodeCanvas
+          ref={posterCanvas}
+          value={posterUrl(slug)}
+          size={PRINT_SIZE}
+          level="M"
+          marginSize={4}
+          aria-hidden
+          style={{ display: 'none' }}
+        />
+      )}
 
       {/* El QR del link corto se dibuja acá mismo, en grande, sólo para poder bajarlo. */}
       {linktree.data && (

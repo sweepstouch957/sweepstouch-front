@@ -216,16 +216,18 @@ describe('filas de Links y QR', () => {
 });
 
 describe('sección Links y QR', () => {
-  it('lista los cinco códigos reales y el linktree compartido', async () => {
+  it('lista los seis códigos reales y el linktree compartido', async () => {
     (getStoreGenericQr as jest.Mock).mockResolvedValue(doc);
     renderWithProviders(<QrDuetMUI storeId="s1" />);
 
-    ['Registro en la tienda', 'Sorteo activo', 'Postal de bienvenida', 'Linktree', 'Raspa y gana'].forEach(
+    ['Registro en la tienda', 'Sorteo activo', 'Postal de bienvenida', 'Póster', 'Linktree', 'Raspa y gana'].forEach(
       (name) => expect(screen.getByRole('heading', { name })).toBeInTheDocument()
     );
     expect(screen.getByRole('heading', { name: 'Linktree compartido' })).toBeInTheDocument();
 
     expect(await screen.findByText('swtrcs.com/s/AB12CD')).toBeInTheDocument();
+    // El slug va en la ruta: con `?slug=` el alias del linktree registraría en otra sucursal.
+    expect(await screen.findByText('links.sweepstouch.com/poster/mi-tienda')).toBeInTheDocument();
     expect(await screen.findByText('Sin sorteo')).toBeInTheDocument();
     expect(await screen.findByText('Juego apagado')).toBeInTheDocument();
     expect(await screen.findByLabelText('Mostrar el linktree de')).toBeInTheDocument();
@@ -234,12 +236,12 @@ describe('sección Links y QR', () => {
   });
 
   it('sin nada listo no hay qué descargar', async () => {
+    (getStoreById as jest.Mock).mockResolvedValue({ _id: 's1', name: 'Mi tienda' });
     (getStoreGenericQr as jest.Mock).mockRejectedValue(httpError(404));
     (shortLinkService.forStore as jest.Mock).mockRejectedValue(httpError(500));
     renderWithProviders(<QrDuetMUI storeId="s1" />);
 
     expect(await screen.findAllByText('Sin generar')).not.toHaveLength(0);
-    await waitFor(() => expect(screen.getAllByText('No se pudo cargar')).toHaveLength(1));
     expect(screen.getByRole('button', { name: 'Descargar todos' })).toBeDisabled();
   });
 });

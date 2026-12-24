@@ -23,7 +23,7 @@ export interface QrDoc {
 export const QR_CARDS: Record<QrCardKind, { title: string; use: string; filePrefix: string }> = {
   store: {
     title: 'Registro en la tienda',
-    use: 'Para el póster y el mostrador. Lleva al formulario del sorteo.',
+    use: 'Para el mostrador. Lleva al formulario del sorteo.',
     filePrefix: 'store',
   },
   sweepstake: {

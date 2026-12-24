@@ -1,5 +1,6 @@
 'use client';
 
+import { LINK_QR, LinkQrGrid, type LinkQrKind } from '@/components/application-ui/content-shells/qr/LinkQrGrid';
 import {
   generateQr,
   listQrs,
@@ -45,6 +46,8 @@ import {
   Skeleton,
   Snackbar,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -424,11 +427,15 @@ function CreateQrDialog({
 }
 
 /* ─────────────────────────── Page */
+/** Los guardados (tienda y sorteo) vienen del servidor; el resto se arma con cada tienda. */
+type SavedKind = 'all' | 'store' | 'sweepstake';
+const isLinkKind = (k: SavedKind | LinkQrKind): k is LinkQrKind => k in LINK_QR;
+
 export default function QrManagementPage() {
   const theme = useTheme();
   const qc = useQueryClient();
   const [storeFilter, setStoreFilter] = useState<Store | null>(null);
-  const [kind, setKind] = useState<'all' | 'store' | 'sweepstake'>('all');
+  const [kind, setKind] = useState<SavedKind | LinkQrKind>('all');
   const [createOpen, setCreateOpen] = useState(false);
   const [snack, setSnack] = useState<{ open: boolean; msg: string }>({ open: false, msg: '' });
 
@@ -444,7 +451,8 @@ export default function QrManagementPage() {
     refetch,
   } = useQuery({
     queryKey: ['qr-list', storeFilter?._id ?? 'all', kind],
-    queryFn: () => listQrs({ store: storeFilter?._id, kind }),
+    queryFn: () => listQrs({ store: storeFilter?._id, kind: isLinkKind(kind) ? 'all' : kind }),
+    enabled: !isLinkKind(kind),
   });
 
   const items = qrResp?.data ?? [];
@@ -490,7 +498,7 @@ export default function QrManagementPage() {
               Códigos QR
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {isLoading ? 'Cargando...' : `Todos los QR generados · ${headerCount}`}
+              {isLinkKind(kind) ? 'Un código por tienda' : isLoading ? 'Cargando...' : `Tienda y sorteo · ${headerCount}`}
             </Typography>
           </Box>
         </Stack>
@@ -499,7 +507,7 @@ export default function QrManagementPage() {
           <Tooltip title="Refrescar">
             <span>
               <IconButton
-                onClick={() => refetch()}
+                onClick={() => (isLinkKind(kind) ? qc.invalidateQueries({ queryKey: [kind === 'linktree' ? 'linktree-short-links' : 'stores'] }) : refetch())}
                 disabled={isFetching}
                 sx={{ bgcolor: alpha(theme.palette.primary.main, 0.06), '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.12) } }}
               >
@@ -512,6 +520,22 @@ export default function QrManagementPage() {
           </Button>
         </Stack>
       </Stack>
+
+      <Tabs
+        value={kind}
+        onChange={(_, v) => setKind(v)}
+        variant="scrollable"
+        allowScrollButtonsMobile
+        aria-label="Tipo de código QR"
+        sx={{ mb: 2.5, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab value="all" label="Generados" sx={{ textTransform: 'none' }} />
+        <Tab value="store" label="Tienda" sx={{ textTransform: 'none' }} />
+        <Tab value="sweepstake" label="Sorteo" sx={{ textTransform: 'none' }} />
+        {(Object.keys(LINK_QR) as LinkQrKind[]).map((k) => (
+          <Tab key={k} value={k} label={LINK_QR[k].label} sx={{ textTransform: 'none' }} />
+        ))}
+      </Tabs>
 
       {/* Filters */}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} mb={3}>
@@ -545,15 +569,12 @@ export default function QrManagementPage() {
             />
           )}
         />
-        <ToggleButtonGroup exclusive size="small" value={kind} onChange={(_, v) => v && setKind(v)}>
-          <ToggleButton value="all" sx={{ textTransform: 'none', px: 2 }}>Todos</ToggleButton>
-          <ToggleButton value="store" sx={{ textTransform: 'none', px: 2 }}>Tienda</ToggleButton>
-          <ToggleButton value="sweepstake" sx={{ textTransform: 'none', px: 2 }}>Sorteo</ToggleButton>
-        </ToggleButtonGroup>
       </Stack>
 
       {/* Content */}
-      {isError ? (
+      {isLinkKind(kind) ? (
+        <LinkQrGrid key={kind} kind={kind} storeId={storeFilter?._id} />
+      ) : isError ? (
         <Alert severity="error" sx={{ borderRadius: 2 }}>
           No se pudieron cargar los códigos QR.
         </Alert>

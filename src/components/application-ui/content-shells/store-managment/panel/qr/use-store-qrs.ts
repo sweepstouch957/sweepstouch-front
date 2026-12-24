@@ -142,6 +142,7 @@ export function useStoreQrs(storeId: string) {
 
   return {
     slug,
+    storeLoading: store.isLoading,
     generic: {
       doc: generic.data ?? null,
       loading: generic.isLoading,
