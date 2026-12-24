@@ -3,8 +3,8 @@
 /**
  * Pestaña «Próximo»: productos que ya están cargados pero salen en una fecha (vienen de una
  * campaña agendada o de un circular que todavía no arrancó). Se revisan ANTES de que el
- * cliente los vea: una tarjeta por día de salida con sus productos; tocar uno abre su ficha
- * para corregir nombre, precio o foto. Al final, plegado, el comparativo con lo de hoy.
+ * cliente los vea: una tarjeta por día de salida con sus productos; todo se
+ * corrige en la misma tarjeta, sin abrir nada. Al final, plegado, el comparativo con lo de hoy.
  *
  * Contenedor: única pieza que conoce los hooks de datos; las vistas y diálogos reciben props.
  */
@@ -27,7 +27,6 @@ import AddProductDialog from './AddProductDialog';
 import AgentsDialog from './AgentsDialog';
 import ArtPreviewDialog from './ArtPreviewDialog';
 import ConfirmDialog from './ConfirmDialog';
-import ProductDetailDialog from './ProductDetailDialog';
 import UpcomingGroupCard from './UpcomingGroupCard';
 import UpcomingSummary from './UpcomingSummary';
 import { useUpcomingActions } from './use-upcoming-actions';
@@ -53,8 +52,6 @@ export default function UpcomingProductsSection({ storeSlug, storeName }: Props)
   const [preview, setPreview] = useState<string | null>(null);
   const [agentsFor, setAgentsFor] = useState<UpcomingGroup | null>(null);
   const [addFor, setAddFor] = useState<UpcomingGroup | null>(null);
-  // Producto cuya ficha está abierta (por id: así sigue a los datos frescos tras guardar).
-  const [detailId, setDetailId] = useState<string | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
 
   const upcoming = useUpcoming(storeSlug);
@@ -100,19 +97,6 @@ export default function UpcomingProductsSection({ storeSlug, storeName }: Props)
     [groups, needle]
   );
 
-  // La ficha abierta y el grupo del que sale (su arte es el que se recorta al editar). Si el
-  // producto ya no espera fecha (se sacó hoy o se quitó), la ficha se cierra sola.
-  const detail = useMemo(() => {
-    if (!detailId) return null;
-    for (const group of groups) {
-      const product = group.items.find((p) => p._id === detailId);
-      if (product) return { product, group };
-    }
-    return null;
-  }, [groups, detailId]);
-  const openDetail = useCallback((p: StoreProduct) => setDetailId(p._id), []);
-  const closeDetail = useCallback(() => setDetailId(null), []);
-
   // El comparativo sólo tiene sentido si hay algo agendado después de lo de hoy.
   const circulars = useStoreCirculars(storeSlug);
   const hasNext = useMemo(
@@ -120,12 +104,10 @@ export default function UpcomingProductsSection({ storeSlug, storeName }: Props)
     [circulars.flyers, circulars.items]
   );
 
-  const detailGroup = detail?.group;
   const handleEdit = useCallback(
-    (product: StoreProduct) => {
-      if (detailGroup) editMutate({ product, group: detailGroup }, { onSuccess: setEditor });
-    },
-    [editMutate, detailGroup]
+    (product: StoreProduct, group: UpcomingGroup) =>
+      editMutate({ product, group }, { onSuccess: setEditor }),
+    [editMutate]
   );
   const handleOpenArt = useCallback(
     (g: UpcomingGroup) => artMutate(g, { onSuccess: (url) => url && setPreview(url) }),
@@ -153,7 +135,6 @@ export default function UpcomingProductsSection({ storeSlug, storeName }: Props)
   const loading = upcoming.isLoading;
   const editingId = openEditor.isPending ? openEditor.variables?.product._id : undefined;
   const rephotoingId = rephoto.isPending ? rephoto.variables : undefined;
-  const detailProductId = detail?.product._id;
 
   return (
     <Stack gap={2}>
@@ -198,7 +179,13 @@ export default function UpcomingProductsSection({ storeSlug, storeName }: Props)
           group={g}
           artBusy={openArt.isPending}
           agentsBusy={agents.isPending}
-          onOpenProduct={openDetail}
+          editingId={editingId}
+          rephotoingId={rephotoingId}
+          onEdit={handleEdit}
+          onRephoto={handleRephoto}
+          onPatch={handlePatch}
+          onPublishProduct={handlePublishProduct}
+          onCancelProduct={handleCancelProduct}
           onPublishGroup={handlePublishGroup}
           onOpenArt={handleOpenArt}
           onOpenAgents={setAgentsFor}
@@ -222,18 +209,6 @@ export default function UpcomingProductsSection({ storeSlug, storeName }: Props)
           )}
         </>
       )}
-
-      <ProductDetailDialog
-        product={detail?.product ?? null}
-        busy={!!detailProductId && editingId === detailProductId}
-        rephotoing={!!detailProductId && rephotoingId === detailProductId}
-        onClose={closeDetail}
-        onEdit={handleEdit}
-        onRephoto={handleRephoto}
-        onPatch={handlePatch}
-        onPublish={handlePublishProduct}
-        onCancel={handleCancelProduct}
-      />
 
       <ProductEditorDialog
         open={!!editor}

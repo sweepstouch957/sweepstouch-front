@@ -30,6 +30,7 @@ type Props = {
 };
 
 const smallText = { fontSize: 12.5, lineHeight: 1.4 } as const;
+const priceLabel = { fontSize: 12, lineHeight: 1.3, color: 'text.secondary' } as const;
 
 const KIND_TONE: Record<UpcomingKind, 'success' | 'info' | 'neutral'> = {
   new: 'success',
@@ -127,7 +128,15 @@ function UpcomingProductCard({
             Buscando otra foto…
           </Typography>
         )}
-        <Box sx={{ position: 'absolute', top: 8, right: 8 }}>
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            borderRadius: 99,
+            bgcolor: 'background.paper',
+          }}
+        >
           <StatusPill
             tone={KIND_TONE[kind]}
             label={KIND_LABEL[kind]}
@@ -164,12 +173,13 @@ function UpcomingProductCard({
         </Stack>
         <Stack
           direction="row"
-          alignItems="baseline"
+          alignItems="flex-end"
           gap={0.75}
           sx={{ mt: 0.5, minWidth: 0 }}
         >
           {/* El precio mal leído es el reclamo #1: se corrige acá, sin abrir el editor. */}
           <Box sx={{ flex: '1 1 55%', minWidth: 0, color: 'primary.main' }}>
+            <Typography sx={priceLabel}>Oferta</Typography>
             <BlurField
               fullWidth
               value={pend?.price ?? ''}
@@ -186,13 +196,16 @@ function UpcomingProductCard({
             />
           </Box>
           <Box sx={{ flex: '1 1 45%', minWidth: 0 }}>
+            <Typography sx={priceLabel}>Precio regular</Typography>
             <BlurField
               fullWidth
               value={pend?.originalPrice ?? ''}
-              placeholder="regular"
+              placeholder="sin regular"
               ariaLabel={`Precio regular de ${p.name}`}
               inputStyle={{
-                fontSize: 13,
+                fontSize: 16,
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
                 textDecoration: pend?.originalPrice ? 'line-through' : 'none',
               }}
               onSave={(originalPrice, revert) => onPatch(p._id, { originalPrice }, revert)}
@@ -218,7 +231,6 @@ function UpcomingProductCard({
         {changes && (
           <Typography
             color="text.secondary"
-            noWrap
             sx={smallText}
           >
             Hoy cuesta {p.price} → va a costar {pend?.price}
@@ -227,19 +239,11 @@ function UpcomingProductCard({
         {fine && (
           <Typography
             color="warning.main"
-            noWrap
-            title={fine}
             sx={smallText}
           >
             {fine}
           </Typography>
         )}
-        <Typography
-          color="text.secondary"
-          sx={{ ...smallText, mt: 0.75 }}
-        >
-          Toca un dato para cambiarlo: se guarda al salir del campo.
-        </Typography>
         {/* Dos botones con palabras; lo que casi nunca se usa va en "Más". */}
         <Stack
           direction="row"

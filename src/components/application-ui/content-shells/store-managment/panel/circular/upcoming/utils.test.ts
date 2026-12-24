@@ -1,42 +1,31 @@
 /** Textos de «Próximo» y estado de las listas: lo que se lee en cada ficha y cada fila. */
 import type { StoreProduct, UpcomingGroup } from '@/services/circular';
 import { listStatus } from '../lists/constants';
-import { originPhrase, saleTitle, upcomingKind, upcomingLine } from './utils';
+import { originPhrase, saleTitle, upcomingKind } from './utils';
 
 const product = (p: Partial<StoreProduct>) => ({ _id: 'p1', name: 'Arroz', ...p }) as StoreProduct;
 const origin = (c: Partial<NonNullable<UpcomingGroup['circular']>>) =>
   c as UpcomingGroup['circular'];
 
 describe('producto que espera fecha', () => {
-  it('nuevo: tamaño, precio y regular', () => {
-    const p = product({
-      size: 'LB',
-      pending: { from: '2026-12-24', isNew: true, price: '$1.29', originalPrice: '$1.99' },
-    });
-    expect(upcomingKind(p)).toBe('new');
-    expect(upcomingLine(p)).toBe('LB · $1.29 · regular $1.99');
+  const pending = (price: string, extra = {}) => ({ from: '2026-12-24', price, ...extra });
+
+  it('nuevo', () => {
+    expect(upcomingKind(product({ pending: pending('$1.29', { isNew: true }) }))).toBe('new');
   });
 
-  it('cambia de precio: muestra el de antes', () => {
-    const p = product({
-      size: '20 LB',
-      price: '$10.99',
-      pending: { from: '2026-12-24', price: '$9.99' },
-    });
-    expect(upcomingKind(p)).toBe('price');
-    expect(upcomingLine(p)).toBe('20 LB · $9.99, antes $10.99');
+  it('cambia de precio', () => {
+    expect(upcomingKind(product({ price: '$10.99', pending: pending('$9.99') }))).toBe('price');
+    expect(upcomingKind(product({ price: '$4.99/ea', pending: pending('$4.99/lb') }))).toBe('price');
   });
 
   it('mismo precio: ya está en la lista', () => {
-    const p = product({ unit: 'Unidad', price: '4/$5', pending: { from: '2026-12-24', price: '4/$5' } });
-    expect(upcomingKind(p)).toBe('same');
-    expect(upcomingLine(p)).toBe('Unidad · 4/$5');
+    expect(upcomingKind(product({ price: '4/$5', pending: pending('4/$5') }))).toBe('same');
   });
 
-  it('sin precio ni tamaño no queda en blanco', () => {
-    expect(upcomingLine(product({ pending: { from: '2026-12-24', isNew: true } }))).toBe(
-      'Sin precio'
-    );
+  it('sólo cambia la unidad escrita ("$4.99" → "$4.99/lb"): no es cambio de precio', () => {
+    expect(upcomingKind(product({ price: '$4.99', pending: pending('$4.99/lb') }))).toBe('same');
+    expect(upcomingKind(product({ price: '$4.99 / LB', pending: pending('$4.99/lb') }))).toBe('same');
   });
 });
 

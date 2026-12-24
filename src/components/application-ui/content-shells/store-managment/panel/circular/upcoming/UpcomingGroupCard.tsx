@@ -2,24 +2,32 @@
 
 /**
  * Un día de salida, como en el diseño: cuándo sale y de dónde viene, las tres acciones («Ver
- * el flyer», «Revisar otra vez con IA», «Sacarlos hoy») y sus productos en fichas chicas.
+ * el flyer», «Revisar otra vez con IA», «Sacarlos hoy») y sus productos en tarjetas grandes, con
+ * todo a la vista y editable ahí mismo: se revisa de corrido, sin abrir uno por uno.
  */
 import {
   kitButton,
   PanelCard,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { StoreProduct, UpcomingGroup } from '@/services/circular';
-import { Box, Button, Stack, Typography } from '@mui/material';
-import { memo, useState } from 'react';
-import UpcomingProductTile from './UpcomingProductTile';
-import { GROUP_PREVIEW, originPhrase, saleTitle } from './utils';
+import { Box, Button, Stack, Typography, useMediaQuery } from '@mui/material';
+import { memo, useCallback, useState } from 'react';
+import FlyerPane from './FlyerPane';
+import UpcomingProductCard from './UpcomingProductCard';
+import { GROUP_PREVIEW, originPhrase, saleTitle, type UpcomingPatchFn } from './utils';
 
 type Props = {
   group: UpcomingGroup;
   artBusy: boolean;
   agentsBusy: boolean;
-  /** Abrir la ficha de un producto para corregirlo. */
-  onOpenProduct: (product: StoreProduct) => void;
+  /** Producto cuyo editor se está abriendo / cuya foto se está rehaciendo. */
+  editingId?: string;
+  rephotoingId?: string;
+  onEdit: (product: StoreProduct, group: UpcomingGroup) => void;
+  onRephoto: (product: StoreProduct) => void;
+  onPatch: UpcomingPatchFn;
+  onPublishProduct: (product: StoreProduct) => void;
+  onCancelProduct: (product: StoreProduct) => void;
   onPublishGroup: (group: UpcomingGroup) => void;
   onOpenArt: (group: UpcomingGroup) => void;
   onOpenAgents: (group: UpcomingGroup) => void;
@@ -30,7 +38,13 @@ function UpcomingGroupCard({
   group: g,
   artBusy,
   agentsBusy,
-  onOpenProduct,
+  editingId,
+  rephotoingId,
+  onEdit,
+  onRephoto,
+  onPatch,
+  onPublishProduct,
+  onCancelProduct,
   onPublishGroup,
   onOpenArt,
   onOpenAgents,
@@ -38,6 +52,13 @@ function UpcomingGroupCard({
 }: Props) {
   // Un flyer trae 100+ productos por día: se pintan los primeros y el resto a pedido.
   const [expanded, setExpanded] = useState(false);
+  // En pantalla grande el flyer queda al lado de los productos; en chica (o si es un PDF, que
+  // hay que pedirlo) se abre en ventana como siempre. 1400 px: debajo de eso (laptops) el flyer
+  // al lado dejaba una sola tarjeta por fila.
+  const wide = useMediaQuery('(min-width:1400px)');
+  const [flyerOpen, setFlyerOpen] = useState(true);
+  const sideUrl = wide ? g.circular?.flyerUrl || '' : '';
+  const edit = useCallback((p: StoreProduct) => onEdit(p, g), [onEdit, g]);
   const items = expanded ? g.items : g.items.slice(0, GROUP_PREVIEW);
   const hidden = g.items.length - items.length;
   const n = g.items.length;
@@ -45,7 +66,7 @@ function UpcomingGroupCard({
   const piece = g.circular?.fromCampaign ? 'flyer' : 'circular';
 
   return (
-    <PanelCard sx={{ p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
+    <PanelCard sx={{ p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.75, overflow: 'visible' }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25 }}>
         <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
           <Typography
@@ -63,10 +84,10 @@ function UpcomingGroupCard({
           <>
             <Button
               disabled={artBusy}
-              onClick={() => onOpenArt(g)}
+              onClick={() => (sideUrl ? setFlyerOpen((o) => !o) : onOpenArt(g))}
               sx={kitButton.outline}
             >
-              Ver el {piece}
+              {sideUrl && flyerOpen ? 'Ocultar' : 'Ver'} el {piece}
             </Button>
             <Button
               disabled={agentsBusy}
@@ -85,20 +106,31 @@ function UpcomingGroupCard({
         </Button>
       </Box>
 
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.25,
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
-        }}
-      >
-        {items.map((p) => (
-          <UpcomingProductTile
-            key={p._id}
-            product={p}
-            onOpen={onOpenProduct}
-          />
-        ))}
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+        <Box
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            display: 'grid',
+            gap: 1.5,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))',
+          }}
+        >
+          {items.map((p) => (
+            <UpcomingProductCard
+              key={p._id}
+              product={p}
+              busy={editingId === p._id}
+              rephotoing={rephotoingId === p._id}
+              onEdit={edit}
+              onRephoto={onRephoto}
+              onPatch={onPatch}
+              onPublish={onPublishProduct}
+              onCancel={onCancelProduct}
+            />
+          ))}
+        </Box>
+        {sideUrl && flyerOpen && <FlyerPane url={sideUrl} />}
       </Box>
 
       <Stack
@@ -109,7 +141,7 @@ function UpcomingGroupCard({
       >
         <Typography sx={{ flex: '1 1 260px', minWidth: 0, fontSize: 12.5, color: 'text.secondary' }}>
           {hidden > 0 ? `Y ${hidden} producto${hidden !== 1 ? 's' : ''} más. ` : ''}
-          Toca uno para corregir nombre, precio o foto antes de que salga.
+          Toca un dato para cambiarlo: se guarda al salir del campo.
         </Typography>
         {hidden > 0 && (
           <Button

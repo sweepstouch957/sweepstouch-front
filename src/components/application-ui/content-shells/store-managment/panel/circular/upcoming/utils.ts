@@ -99,11 +99,24 @@ export function originPhrase(c: UpcomingGroup['circular']) {
   return title ? `del flyer de la campaña «${title}»` : 'del flyer de la campaña';
 }
 
+/** "$4.99/lb" → monto "$4.99" y unidad "lb"; "2/$5" no tiene unidad (la barra es del combo). */
+const priceParts = (price = '') => {
+  const [amount, unit = ''] = price.replace(/\s+/g, '').toLowerCase().split(/\/(?=[a-z])/);
+  return { amount, unit };
+};
+
+/** Mismo precio aunque a uno le falte la unidad: "$4.99" y "$4.99/lb" no son un cambio. */
+function samePrice(a?: string, b?: string) {
+  const x = priceParts(a);
+  const y = priceParts(b);
+  return x.amount === y.amount && (!x.unit || !y.unit || x.unit === y.unit);
+}
+
 /** Qué le pasa al producto ese día: entra nuevo, cambia de precio o sigue como está. */
 export type UpcomingKind = 'new' | 'price' | 'same';
 export function upcomingKind(p: StoreProduct): UpcomingKind {
   if (p.pending?.isNew) return 'new';
-  return p.price && p.price !== p.pending?.price ? 'price' : 'same';
+  return p.price && !samePrice(p.price, p.pending?.price) ? 'price' : 'same';
 }
 
 export const KIND_LABEL: Record<UpcomingKind, string> = {
@@ -111,17 +124,3 @@ export const KIND_LABEL: Record<UpcomingKind, string> = {
   price: 'Cambia de precio',
   same: 'Ya está en la lista',
 };
-
-/** "LB · $1.29 · regular $1.99" / "20 LB · $9.99, antes $10.99": lo que va a ver el cliente. */
-export function upcomingLine(p: StoreProduct) {
-  const pend = p.pending;
-  const price = pend?.price?.trim() || p.price?.trim() || '';
-  const kind = upcomingKind(p);
-  const priced =
-    kind === 'price' && price
-      ? `${price}, antes ${p.price}`
-      : [price, pend?.originalPrice?.trim() ? `regular ${pend.originalPrice.trim()}` : '']
-          .filter(Boolean)
-          .join(' · ');
-  return [p.size?.trim() || p.unit?.trim() || '', priced].filter(Boolean).join(' · ') || 'Sin precio';
-}
