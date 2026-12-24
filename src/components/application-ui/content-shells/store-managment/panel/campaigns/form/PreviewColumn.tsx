@@ -17,7 +17,8 @@ const PREVIEW_TABS: { value: PreviewTab; label: string }[] = [
 ];
 
 /**
- * Columna derecha: resumen (`children`) + UNA vista previa con pestañas SMS/MMS y RCS. En el
+ * Columna derecha: primero UNA vista previa con pestañas SMS/MMS y RCS (se ve mientras se
+ * escribe, sin bajar) y debajo el resumen (`children`). En el
  * teléfono la vista previa se despliega con un botón para no comerse la pantalla.
  */
 export default function PreviewColumn({
@@ -41,7 +42,6 @@ export default function PreviewColumn({
 
   return (
     <Box sx={{ position: { lg: 'sticky' }, top: { lg: 24 } }}>
-      {children}
       <Button
         fullWidth
         onClick={() => setOpen((v) => !v)}
@@ -106,6 +106,7 @@ export default function PreviewColumn({
           />
         )}
       </Box>
+      <Box sx={{ mt: 2 }}>{children}</Box>
     </Box>
   );
 }

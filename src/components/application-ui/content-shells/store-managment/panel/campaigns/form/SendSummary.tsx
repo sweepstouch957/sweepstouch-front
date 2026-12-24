@@ -56,7 +56,7 @@ export default function SendSummary({
   ];
 
   return (
-    <PanelCard sx={{ p: 2, mb: 2 }}>
+    <PanelCard sx={{ p: 2 }}>
       <Typography
         variant="caption"
         color="text.secondary"
