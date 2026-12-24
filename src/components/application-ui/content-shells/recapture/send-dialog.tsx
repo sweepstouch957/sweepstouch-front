@@ -3,130 +3,192 @@
 /**
  * Agenda la campaña de recaptura: una campaña normal de la tienda INACTIVA (de ahí sale
  * la audiencia) con `recaptureTargetStore`, que deja fuera a quien ya está en la tienda
- * destino. Título, texto, imagen y fecha son libres; el link sugerido es el linktree corto
- * de la tienda activa.
+ * destino. Nombre, mensaje, imagen y fecha son libres; el link sugerido es el linktree
+ * corto de la tienda activa.
  */
-
+import { kitButton } from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import { alertSx } from '@/components/application-ui/content-shells/store-managment/panel/billing/billing-ui';
 import { useConfirm } from '@/components/base/confirm';
-import { campaignClient } from '@/services/campaing.service';
 import type { RecaptureNeighbor, RecaptureRow } from '@/services/recapture.service';
-import { shortLinkService } from '@/services/short-link.service';
-import { uploadCampaignArt } from '@/services/upload.service';
-import AddPhotoAlternateRoundedIcon from '@mui/icons-material/AddPhotoAlternateRounded';
-import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  Alert,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import {
+  campaignDefaults,
+  campaignSchema,
+  friendlyDateTime,
+  suggestedMessage,
+  textMessageParts,
+  type CampaignFormValues,
+} from './campaign-form';
+import { num, numbersOf } from './recapture-model';
+import { dialogPaperSx, dialogTitleSx } from './recapture-ui';
+import { useScheduleRecapture, useStoreShortLink } from './use-recapture';
 
-const num = (n: number) => Number(n || 0).toLocaleString('es');
-const bare = (url: string) => url.replace(/^https?:\/\//, '');
-
-/** Valor para <input type="datetime-local"> en hora local. */
-function localInput(d: Date) {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-export function RecaptureSendDialog({
-  source,
-  target,
-  onClose,
-  onSent,
-}: {
+type Props = {
   source: RecaptureRow['store'];
   target: RecaptureNeighbor;
   onClose: () => void;
   onSent: () => void;
-}) {
+};
+
+/** Se monta sólo mientras está abierto: cada vez arranca con el mensaje de esa pareja de tiendas. */
+export function RecaptureSendDialog({ source, target, onClose, onSent }: Props) {
   const confirm = useConfirm();
-  const [title, setTitle] = useState(`Recaptura: ${source.name} → ${target.name}`);
-  const [content, setContent] = useState('');
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<CampaignFormValues>({
+    resolver: zodResolver(campaignSchema),
+    // La fecha avisa apenas se elige una que ya pasó, sin esperar al botón.
+    mode: 'onChange',
+    defaultValues: campaignDefaults(source, target),
+  });
+  const content = useWatch({ control, name: 'content' });
+
   const [image, setImage] = useState<File | null>(null);
-  const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 15 * 60_000)));
   const preview = useMemo(() => (image ? URL.createObjectURL(image) : ''), [image]);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
-  const link = useQuery({
-    queryKey: ['recapture-link', target.slug],
-    queryFn: () => shortLinkService.forStore(target.slug),
-    staleTime: Infinity,
-    retry: 1,
-  });
+  const link = useStoreShortLink(target.slug);
+  const send = useScheduleRecapture({ sourceId: source.id, targetId: target.id }, onSent);
 
-  // El mensaje se arma una vez, cuando llega el link (o falla y se usa el largo).
+  // El mensaje se arma cuando llega el link (o falla y se usa el largo), y de nuevo si se borra entero.
   useEffect(() => {
     if (content || link.isLoading) return;
-    const url = link.data?.shortUrl ? bare(link.data.shortUrl) : `links.sweepstouch.com/?slug=${target.slug}`;
-    setContent(
-      `${source.name} ya no envia ofertas. Recibe las de ${target.name}${target.address ? ` (${target.address})` : ''}, cerca de ti: ${url}\nReply STOP to cancel`
-    );
-  }, [link.isLoading, link.data, content, source.name, target]);
+    setValue('content', suggestedMessage(source.name, target, link.data?.shortUrl), {
+      shouldValidate: true,
+    });
+  }, [link.isLoading, link.data, content, source.name, target, setValue]);
 
-  const date = new Date(when);
-  const tooSoon = !(date.getTime() > Date.now() + 2 * 60_000);
+  const nobodyLeft = target.recoverable === 0;
 
-  const send = useMutation({
-    mutationFn: async () => {
-      // Con imagen sale como MMS. Sólo la copia liviana: no es un flyer del que leer productos.
-      const art = image ? await uploadCampaignArt(image) : null;
-      return campaignClient.createCampaign(
-        {
-          title: title.trim(),
-          description: 'Recaptura de números de tienda inactiva',
-          content,
-          startDate: date.toISOString(),
-          platform: 'infobip',
-          recaptureTargetStore: target.id,
-          ...(art ? { image: art.url, imagePublicId: art.public_id } : {}),
-        } as any,
-        source.id
-      );
-    },
-    onSuccess: () => {
-      toast.success('Campaña de recaptura agendada');
-      onSent();
-    },
-    onError: (e: any) => toast.error(e?.response?.data?.error || e?.message || 'No se pudo agendar la campaña'),
-  });
-
-  const submit = () =>
+  const askAndSend = (values: CampaignFormValues) =>
     void confirm({
-      title: '¿Agendar la campaña de recaptura?',
+      title: '¿Agendar esta invitación?',
+      description:
+        'Se les manda un mensaje de verdad y tiene costo. Hasta que salga se puede cancelar desde la lista de campañas; después ya no.',
       details: [
-        ['De (inactiva)', source.name],
-        ['Invita a', target.name],
-        ['La reciben', `${num(target.recoverable)} números`],
-        ['Tipo', image ? 'MMS (con imagen)' : 'SMS'],
-        ['Sale', date.toLocaleString('es')],
+        ['Lo reciben', numbersOf(target.recoverable)],
+        ['Eran clientes de', `${source.name} (inactiva)`],
+        ['Se les invita a', target.name],
+        ['Tipo de mensaje', image ? 'Con imagen' : 'Sólo texto'],
+        ['Sale el', friendlyDateTime(new Date(values.when))],
       ],
-      confirmLabel: 'Agendar',
-    }).then((ok) => ok && send.mutate());
+      confirmLabel: 'Sí, agendar',
+      cancelLabel: 'No, revisar',
+      severity: 'primary',
+    }).then((ok) => ok && send.mutate({ values, image }));
+
+  const { ref: titleRef, ...titleField } = register('title');
+  const { ref: whenRef, ...whenField } = register('when');
+
+  const parts = textMessageParts(content.length);
+  // Con imagen no se parte en varios mensajes de texto: sólo importa el largo.
+  const messageSize = image
+    ? `${content.length} letras y espacios`
+    : `${content.length} letras y espacios · cuenta como ${parts} ${
+        parts === 1 ? 'mensaje de texto' : 'mensajes de texto'
+      } por número`;
 
   return (
-    <Dialog open onClose={send.isPending ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ pb: 0.5 }}>Campaña de recaptura</DialogTitle>
+    <Dialog
+      open
+      onClose={send.isPending ? undefined : onClose}
+      fullWidth
+      maxWidth="sm"
+      aria-labelledby="recapture-send-title"
+      PaperProps={{
+        component: 'form',
+        noValidate: true,
+        onSubmit: handleSubmit(askAndSend),
+        sx: dialogPaperSx,
+      }}
+    >
+      <DialogTitle
+        id="recapture-send-title"
+        sx={dialogTitleSx}
+      >
+        Invitación para los números de {source.name}
+      </DialogTitle>
       <DialogContent>
-        <Stack gap={2} sx={{ pt: 1 }}>
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            A los <b>{num(target.recoverable)}</b> números de <b>{source.name}</b> (inactiva) que todavía no están en{' '}
-            <b>{target.name}</b>.{target.alreadyThere > 0 && ` Los ${num(target.alreadyThere)} que ya están no la reciben.`}
+        <Stack gap={2}>
+          <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>
+            Les llega a los <b>{num(target.recoverable)}</b> números de <b>{source.name}</b>{' '}
+            (inactiva) que todavía no son clientes de <b>{target.name}</b>.
+            {target.alreadyThere > 0 &&
+              ` Los ${num(target.alreadyThere)} que ya lo son no la reciben.`}
           </Typography>
-          <TextField label="Título" value={title} onChange={(e) => setTitle(e.target.value)} inputProps={{ maxLength: 120 }} />
+
           <TextField
-            label="Mensaje"
-            multiline
-            minRows={4}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            disabled={link.isLoading}
-            helperText={`${content.length} caracteres${image ? '' : ` · ${Math.max(1, Math.ceil(content.length / 153))} SMS por número`}`}
+            {...titleField}
+            inputRef={titleRef}
+            label="Nombre de la campaña"
+            fullWidth
+            inputProps={{ maxLength: 120 }}
+            error={Boolean(errors.title)}
+            helperText={errors.title?.message || 'Con este nombre aparece en la lista de campañas.'}
           />
-          <Stack direction="row" alignItems="center" gap={1.5}>
-            {preview && (
-              <Box component="img" src={preview} alt="Imagen de la campaña" sx={{ width: 72, height: 96, objectFit: 'cover', borderRadius: 1.5, border: 1, borderColor: 'divider' }} />
+
+          {/* Controlado: el mensaje sugerido llega después de abrir y la caja tiene que crecer con él. */}
+          <Controller
+            name="content"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                name={field.name}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                label="Mensaje que reciben"
+                fullWidth
+                multiline
+                minRows={4}
+                disabled={link.isLoading}
+                error={Boolean(errors.content)}
+                helperText={errors.content?.message || messageSize}
+              />
             )}
-            <Button component="label" variant="outlined" size="small" startIcon={<AddPhotoAlternateRoundedIcon />} disabled={send.isPending}>
-              {image ? 'Cambiar imagen' : 'Agregar imagen (opcional)'}
+          />
+
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25 }}>
+            {preview && (
+              <Box
+                component="img"
+                src={preview}
+                alt="Imagen de la invitación"
+                sx={{
+                  width: 72,
+                  height: 96,
+                  objectFit: 'cover',
+                  borderRadius: '10px',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                }}
+              />
+            )}
+            <Button
+              component="label"
+              disabled={send.isPending}
+              sx={kitButton.outline}
+            >
+              {image ? 'Cambiar la imagen' : 'Agregar una imagen (opcional)'}
               <input
                 hidden
                 type="file"
@@ -138,38 +200,54 @@ export function RecaptureSendDialog({
               />
             </Button>
             {image && (
-              <Button size="small" color="inherit" onClick={() => setImage(null)} disabled={send.isPending}>
-                Quitar
+              <Button
+                disabled={send.isPending}
+                onClick={() => setImage(null)}
+                sx={kitButton.outline}
+              >
+                Quitar la imagen
               </Button>
             )}
-          </Stack>
+          </Box>
+
           <TextField
-            label="Fecha y hora de envío"
+            {...whenField}
+            inputRef={whenRef}
+            label="Día y hora de envío"
             type="datetime-local"
-            value={when}
-            onChange={(e) => setWhen(e.target.value)}
+            fullWidth
             InputLabelProps={{ shrink: true }}
-            error={tooSoon}
-            helperText={tooSoon ? 'Tiene que ser a futuro (al menos unos minutos).' : 'Tu hora local.'}
+            error={Boolean(errors.when)}
+            helperText={errors.when?.message || 'En la hora de tu computadora.'}
           />
-          <Alert severity="info" sx={{ fontSize: 12 }}>
-            Queda como campaña {image ? 'MMS' : 'SMS'} de {source.name}: se ve en el listado de campañas y ahí se puede cancelar antes de
-            que salga.
+
+          <Alert
+            severity="info"
+            sx={alertSx}
+          >
+            Queda como una campaña {image ? 'con imagen' : 'de texto'} de {source.name}. Aparece en
+            la lista de campañas y ahí se puede cancelar antes de que salga.
           </Alert>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} disabled={send.isPending}>
-          Cerrar
+      <DialogActions sx={{ px: 3, pb: 2.5, flexWrap: 'wrap', rowGap: 1 }}>
+        <Button
+          onClick={onClose}
+          disabled={send.isPending}
+          sx={kitButton.outline}
+        >
+          Cancelar
         </Button>
         <Button
-          variant="contained"
-          disableElevation
-          onClick={submit}
-          disabled={send.isPending || tooSoon || !title.trim() || content.trim().length < 10 || target.recoverable === 0}
-          startIcon={send.isPending ? <CircularProgress size={14} color="inherit" /> : undefined}
+          type="submit"
+          disabled={send.isPending || nobodyLeft}
+          sx={kitButton.primary}
         >
-          Agendar para {num(target.recoverable)}
+          {send.isPending
+            ? 'Agendando…'
+            : nobodyLeft
+              ? 'No queda nadie por invitar'
+              : `Agendar para ${numbersOf(target.recoverable)}`}
         </Button>
       </DialogActions>
     </Dialog>

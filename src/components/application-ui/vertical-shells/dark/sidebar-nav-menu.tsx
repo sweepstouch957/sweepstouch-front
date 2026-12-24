@@ -202,7 +202,7 @@ export const SidebarNavMenu: FC<SidebarNavMenuProps> = ({ menuItems = EMPTY_MENU
       q
         ? menuModules(menuItems)
             .flatMap((m) => m.pages)
-            .filter((p) => q.split(/s+/).every((w) => norm(`${p.module} ${p.title} ${p.section}`).includes(w)))
+            .filter((p) => q.split(/\s+/).every((w) => norm(`${p.module} ${p.title} ${p.section}`).includes(w)))
         : [],
     [q, menuItems]
   );

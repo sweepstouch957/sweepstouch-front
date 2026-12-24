@@ -1,17 +1,30 @@
 'use client';
 
 /**
- * Completar los datos de la persona desde la ficha (nombre y correo). El form es dueño
- * de su estado; la ficha sólo recibe el resultado.
+ * Completar los datos de la persona desde la ficha (nombre y correo). El formulario
+ * es dueño de su estado; la ficha sólo recibe el resultado.
  */
 
+import { kitButton } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import { customerClient } from '@/services/customerService';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Stack, TextField } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
+import { z } from 'zod';
 
-type Values = { fullName: string; email: string };
+const schema = z.object({
+  fullName: z.string().min(1, 'Escribe el nombre').min(2, 'Escribe al menos 2 letras'),
+  // El correo es opcional: sólo se revisa cuando se escribió algo.
+  email: z
+    .string()
+    .refine((value) => value === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Ese correo no parece válido'),
+});
+
+type Values = z.infer<typeof schema>;
+
+const fieldSx = { '& .MuiOutlinedInput-root': { borderRadius: '12px', fontSize: 13.5 } } as const;
 
 export function ContactEditForm({
   customerId,
@@ -25,7 +38,10 @@ export function ContactEditForm({
   onSaved: (fullName: string) => void;
   onCancel: () => void;
 }) {
-  const { register, handleSubmit, formState } = useForm<Values>({ defaultValues: { fullName: name, email: '' } });
+  const { register, handleSubmit, formState } = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { fullName: name, email: '' },
+  });
   const save = useMutation({
     mutationFn: (v: Values) =>
       customerClient.updateCustomerInfo(customerId, {
@@ -36,18 +52,17 @@ export function ContactEditForm({
       toast.success('Datos guardados');
       onSaved(v.fullName.trim());
     },
-    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo guardar'),
+    onError: (e: any) =>
+      toast.error(e?.response?.data?.error || 'No se pudo guardar. Inténtalo de nuevo.'),
   });
 
-  const { ref: nameRef, ...nameField } = register('fullName', { required: 'Escribe el nombre', minLength: 2 });
-  const { ref: mailRef, ...mailField } = register('email', {
-    pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Correo inválido' },
-  });
+  const { ref: nameRef, ...nameField } = register('fullName');
+  const { ref: mailRef, ...mailField } = register('email');
 
   return (
     <Stack
       component="form"
-      gap={1}
+      gap={1.25}
       onSubmit={handleSubmit((v) => save.mutate(v))}
     >
       <TextField
@@ -58,6 +73,7 @@ export function ContactEditForm({
         label="Nombre y apellido"
         error={!!formState.errors.fullName}
         helperText={formState.errors.fullName?.message}
+        sx={fieldSx}
       />
       <TextField
         {...mailField}
@@ -67,6 +83,7 @@ export function ContactEditForm({
         label="Correo (opcional)"
         error={!!formState.errors.email}
         helperText={formState.errors.email?.message}
+        sx={fieldSx}
       />
       <Stack
         direction="row"
@@ -74,21 +91,17 @@ export function ContactEditForm({
         justifyContent="flex-end"
       >
         <Button
-          size="small"
           onClick={onCancel}
-          sx={{ textTransform: 'none' }}
+          sx={kitButton.outline}
         >
           Cancelar
         </Button>
         <Button
-          size="small"
           type="submit"
-          variant="contained"
-          disableElevation
           disabled={save.isPending}
-          sx={{ borderRadius: 999, textTransform: 'none', fontWeight: 700 }}
+          sx={{ ...kitButton.outline, borderColor: 'primary.main', color: 'primary.main' }}
         >
-          Guardar
+          {save.isPending ? 'Guardando…' : 'Guardar'}
         </Button>
       </Stack>
     </Stack>

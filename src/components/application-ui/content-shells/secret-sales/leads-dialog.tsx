@@ -1,59 +1,129 @@
 'use client';
 
+import { tableSx } from '@/components/application-ui/content-shells/store-managment/panel/billing/billing-ui';
+import {
+  EmptyBlock,
+  kitButton,
+  PANEL,
+  panelDivider,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import { useSecretSaleLeads } from '@/hooks/fetching/secret-sales/useSecretSales';
-import type { SecretSale } from '@/services/secret-sale.service';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
+import type { SecretSale, SecretSaleLead } from '@/services/secret-sale.service';
 import {
   Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Skeleton,
   Stack,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Typography,
+  useMediaQuery,
+  type Theme,
 } from '@mui/material';
-import { format } from 'date-fns';
-import React from 'react';
-import { formatUsPhone } from './constants';
+import { formatUsPhone, friendlyDateTime, peopleLabel } from './constants';
+import { leadsCsv, leadsFileName } from './leads-csv';
+
+const TITLE_ID = 'secret-sale-leads-title';
 
 interface Props {
-  sale: SecretSale | null;
+  sale: SecretSale;
   onClose: () => void;
 }
 
-/** CSV a mano: son cinco columnas, no vale una dependencia. */
-function toCsv(rows: Record<string, string>[]): string {
-  if (!rows.length) return '';
-  const headers = Object.keys(rows[0]);
-  const escape = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  return [headers.join(','), ...rows.map((r) => headers.map((h) => escape(r[h])).join(','))].join('\n');
+const timesLabel = (count: number) => (count === 1 ? '1 vez' : `${count} veces`);
+
+function LeadsTable({ leads }: { leads: SecretSaleLead[] }) {
+  return (
+    <TableContainer>
+      <Table sx={{ minWidth: 640, ...tableSx }}>
+        <TableHead>
+          <TableRow>
+            <TableCell scope="col">Nombre</TableCell>
+            <TableCell scope="col">Correo</TableCell>
+            <TableCell scope="col">Teléfono</TableCell>
+            <TableCell
+              scope="col"
+              className="num"
+            >
+              Lo abrió
+            </TableCell>
+            <TableCell scope="col">Última vez</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {leads.map((lead) => (
+            <TableRow key={lead._id}>
+              <TableCell
+                component="th"
+                scope="row"
+              >
+                {lead.firstName} {lead.lastName}
+              </TableCell>
+              <TableCell>{lead.email}</TableCell>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatUsPhone(lead.phone)}</TableCell>
+              <TableCell className="num">{timesLabel(lead.unlockCount)}</TableCell>
+              <TableCell className="soft">{friendlyDateTime(lead.lastUnlockAt)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
 }
 
+const lineSx = { fontSize: 12.5, color: 'text.secondary', overflowWrap: 'anywhere' } as const;
+
+function LeadCards({ leads }: { leads: SecretSaleLead[] }) {
+  return (
+    <Box
+      component="ul"
+      sx={{ listStyle: 'none', m: 0, p: 0 }}
+    >
+      {leads.map((lead) => (
+        <Box
+          component="li"
+          key={lead._id}
+          sx={{
+            px: 2.25,
+            py: 1.5,
+            borderBottom: (t: Theme) => `1px solid ${panelDivider(t)}`,
+            '&:last-of-type': { borderBottom: 0 },
+          }}
+        >
+          <Typography sx={{ fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>
+            {lead.firstName} {lead.lastName}
+          </Typography>
+          <Typography sx={lineSx}>{lead.email}</Typography>
+          <Typography sx={lineSx}>{formatUsPhone(lead.phone)}</Typography>
+          <Typography sx={lineSx}>
+            Lo abrió {timesLabel(lead.unlockCount)} · última vez el {friendlyDateTime(lead.lastUnlockAt)}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+/** Quiénes dejaron sus datos para ver un volante. Se monta sólo abierto. */
 export function LeadsDialog({ sale, onClose }: Props) {
-  const { data: leads, isPending } = useSecretSaleLeads(sale?._id ?? null);
+  const { data: leads, isPending } = useSecretSaleLeads(sale._id);
+  const isPhone = useMediaQuery((t: Theme) => t.breakpoints.down('sm'));
+  const Rows = isPhone ? LeadCards : LeadsTable;
 
   const download = () => {
-    const csv = toCsv(
-      (leads ?? []).map((l) => ({
-        Nombre: l.firstName,
-        Apellido: l.lastName,
-        Email: l.email,
-        Teléfono: formatUsPhone(l.phone),
-        Desbloqueos: String(l.unlockCount),
-        Último: format(new Date(l.lastUnlockAt), 'yyyy-MM-dd HH:mm'),
-      }))
+    const url = URL.createObjectURL(
+      new Blob([leadsCsv(leads ?? [])], { type: 'text/csv;charset=utf-8;' })
     );
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `contactos-${sale?.title.replace(/\s+/g, '-').toLowerCase()}.csv`;
+    a.download = leadsFileName(sale.title);
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -61,66 +131,72 @@ export function LeadsDialog({ sale, onClose }: Props) {
   };
 
   return (
-    <Dialog open={!!sale} onClose={onClose} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
-      <DialogTitle sx={{ fontWeight: 700 }}>
-        Contactos — {sale?.title}
-        <Typography variant="body2" color="text.secondary">
-          Quien escaneó el QR y completó el perfil para ver este flyer.
+    <Dialog
+      open
+      onClose={onClose}
+      fullScreen={isPhone}
+      maxWidth="md"
+      fullWidth
+      aria-labelledby={TITLE_ID}
+      PaperProps={{
+        sx: { borderRadius: isPhone ? 0 : `${PANEL.radiusCard}px`, backgroundImage: 'none' },
+      }}
+    >
+      <Box sx={{ px: 2.25, py: 1.75 }}>
+        <Typography
+          id={TITLE_ID}
+          component="h2"
+          sx={{ m: 0, fontSize: 16, fontWeight: 700, lineHeight: 1.3, overflowWrap: 'anywhere' }}
+        >
+          Personas que abrieron «{sale.title}»
         </Typography>
-      </DialogTitle>
+        <Typography sx={{ mt: 0.25, fontSize: 12.5, color: 'text.secondary' }}>
+          {leads?.length ? `${peopleLabel(leads.length)}. ` : ''}
+          Escanearon el código QR de la tienda y dejaron sus datos para ver este volante.
+        </Typography>
+      </Box>
 
-      <DialogContent dividers>
+      <DialogContent
+        dividers
+        sx={{ p: 0 }}
+      >
         {isPending ? (
-          <Stack spacing={1}>
+          <Stack
+            gap={1}
+            sx={{ p: 2 }}
+            aria-busy
+            aria-label="Cargando personas"
+          >
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} variant="rounded" height={44} />
+              <Skeleton
+                key={i}
+                variant="rounded"
+                height={44}
+              />
             ))}
           </Stack>
         ) : !leads?.length ? (
-          <Box sx={{ py: 6, textAlign: 'center' }}>
-            <Typography variant="subtitle1" fontWeight={600}>
-              Todavía no hay contactos
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Aparecen acá apenas alguien escanee el QR y complete su perfil.
-            </Typography>
-          </Box>
+          <EmptyBlock
+            title="Todavía nadie lo ha abierto"
+            hint="Las personas aparecen aquí en cuanto escanean el código QR y dejan sus datos."
+          />
         ) : (
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Nombre</TableCell>
-                <TableCell>Email</TableCell>
-                <TableCell>Teléfono</TableCell>
-                <TableCell align="right">Veces</TableCell>
-                <TableCell align="right">Último</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {leads.map((l) => (
-                <TableRow key={l._id} hover>
-                  <TableCell>{`${l.firstName} ${l.lastName}`}</TableCell>
-                  <TableCell>{l.email}</TableCell>
-                  <TableCell>{formatUsPhone(l.phone)}</TableCell>
-                  <TableCell align="right">{l.unlockCount}</TableCell>
-                  <TableCell align="right">{format(new Date(l.lastUnlockAt), 'dd/MM/yy HH:mm')}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Rows leads={leads} />
         )}
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions sx={{ px: 2.25, py: 1.5, flexWrap: 'wrap', gap: 1 }}>
         <Button
-          startIcon={<DownloadRounded />}
           onClick={download}
           disabled={!leads?.length}
-          sx={{ textTransform: 'none' }}
+          sx={kitButton.outline}
         >
-          Exportar CSV
+          Descargar la lista
         </Button>
-        <Button onClick={onClose} variant="contained" sx={{ textTransform: 'none', borderRadius: 2 }}>
+        <Button
+          onClick={onClose}
+          sx={kitButton.outline}
+        >
           Cerrar
         </Button>
       </DialogActions>

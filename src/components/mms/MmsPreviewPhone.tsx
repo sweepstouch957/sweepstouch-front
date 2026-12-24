@@ -48,6 +48,10 @@ const DEFAULT: MmsTheme = {
   showQr: true,
 };
 
+/** Marco del teléfono de muestra: claro, para que no sea un bloque oscuro en la página. */
+const FRAME = '#E9E9EE';
+const FRAME_DETAIL = '#CDCDD6';
+
 /** Category-based fallback emoji icons */
 const CATEGORY_ICONS: Record<string, string> = {
   meat: '🥩',
@@ -98,22 +102,22 @@ export default function MmsPreviewPhone({
         maxWidth: 320,
         borderRadius: '28px',
         overflow: 'hidden',
-        border: '8px solid #1a1a2e',
-        boxShadow: '0 20px 60px rgba(0,0,0,0.4), 0 0 30px rgba(220,31,38,0.1)',
-        background: '#1a1a2e',
+        border: `8px solid ${FRAME}`,
+        boxShadow: '0 10px 30px rgba(15,23,42,0.10)',
+        background: FRAME,
       }}
     >
       {/* Phone Notch */}
       <Box
         sx={{
           height: 24,
-          background: '#1a1a2e',
+          background: FRAME,
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
         }}
       >
-        <Box sx={{ width: 80, height: 6, borderRadius: 3, background: '#333' }} />
+        <Box sx={{ width: 80, height: 6, borderRadius: 3, background: FRAME_DETAIL }} />
       </Box>
 
       {/* Content */}
@@ -296,7 +300,7 @@ export default function MmsPreviewPhone({
               const visual = getProductVisual(p);
               return (
                 <Box
-                  key={p.name}
+                  key={`${p.name}-${i}`}
                   sx={{
                     display: 'flex',
                     alignItems: 'center',
@@ -492,7 +496,7 @@ export default function MmsPreviewPhone({
       </Box>
 
       {/* Phone Bottom */}
-      <Box sx={{ height: 20, background: '#1a1a2e' }} />
+      <Box sx={{ height: 20, background: FRAME }} />
     </Box>
   );
 }

@@ -1,4 +1,4 @@
-import type { PromoCategory, PromoType } from '@/services/promo.service';
+import type { Promo, PromoType } from '@/services/promo.service';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -9,18 +9,6 @@ export const PROMO_TYPES: { value: PromoType; label: string }[] = [
   { value: 'kiosk', label: 'Kiosk' },
 ];
 
-export const promoTypeLabel = (type?: string) =>
-  PROMO_TYPES.find((t) => t.value === type)?.label ?? type ?? '';
-
-/** Clave de traducción de la categoría. */
-export const CATEGORY_KEY: Record<PromoCategory, string> = {
-  generic: 'Generic',
-  custom: 'Custom',
-};
-
-export const formatPromoDate = (value: string, pattern = 'dd MMM yyyy') =>
-  format(new Date(value), pattern, { locale: es });
-
 /** Dónde se muestra, con las palabras del panel de tienda. */
 export const PLACE_LABEL: Record<string, string> = {
   tablet: 'Tablet',
@@ -29,6 +17,33 @@ export const PLACE_LABEL: Record<string, string> = {
 };
 
 export const placeLabel = (type?: string) => PLACE_LABEL[type ?? ''] ?? type ?? '';
+
+type AdStatusTone = 'success' | 'info' | 'neutral';
+
+/** El estado del anuncio con las palabras del panel y el tono de su píldora. */
+const AD_STATUS: Record<string, { label: string; tone: AdStatusTone }> = {
+  in_progress: { label: 'Activo', tone: 'success' },
+  // Registros viejos guardaron 'active' para lo mismo.
+  active: { label: 'Activo', tone: 'success' },
+  pending: { label: 'Programado', tone: 'info' },
+  completed: { label: 'Terminado', tone: 'neutral' },
+};
+
+export const adStatus = (status: string): { label: string; tone: AdStatusTone } =>
+  AD_STATUS[status] ?? { label: status, tone: 'neutral' };
+
+/**
+ * A qué tienda pertenece el anuncio en el listado general. El anuncio «raíz» de un
+ * sorteo no es de ninguna: es el molde que se copia a todas las tiendas del sorteo.
+ */
+export function adStoreLabel(promo: Pick<Promo, 'genericType' | 'storeId'>): string {
+  if (promo.genericType === 'root') return 'Todas las tiendas del sorteo';
+  return promo.storeId?.name || 'Sin tienda';
+}
+
+/** "1 anuncio", "12 anuncios". */
+export const adCountLabel = (count: number) =>
+  `${count.toLocaleString('es-US')} ${count === 1 ? 'anuncio' : 'anuncios'}`;
 
 /**
  * Vigencia en una frase: "Del 17 al 23 de diciembre". Repite el mes sólo si

@@ -1,269 +1,244 @@
 'use client';
 
+import {
+  EmptyBlock,
+  kitButton,
+  PageHeader,
+  PanelCard,
+  Segmented,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import {
+  PromoPreviewDialog,
+  type PromoPreview,
+} from '@/components/application-ui/tables/promos/promo-preview-dialog';
 import { useConfirm } from '@/components/base/confirm';
-
 import { useSecretSales } from '@/hooks/fetching/secret-sales/useSecretSales';
 import { useStores } from '@/hooks/fetching/stores/useStores';
-import { secretSaleService, type SecretSale } from '@/services/secret-sale.service';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LockOpenRounded from '@mui/icons-material/LockOpenRounded';
-import {
-  Autocomplete,
-  Box,
-  Button,
-  Card,
-  Container,
-  Grid,
-  Skeleton,
-  Stack,
-  Switch,
-  FormControlLabel,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { SecretSale } from '@/services/secret-sale.service';
+import type { Store } from '@/services/store.service';
+import { Autocomplete, Box, Button, Stack, TextField, Tooltip } from '@mui/material';
 import dynamic from 'next/dynamic';
-import React, { useCallback, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
+import React, { useMemo, useState } from 'react';
+import { filterSales, saleCounts, type SaleFilter } from './constants';
 import { QrCard } from './qr-card';
-import { SaleCard } from './sale-card';
-import { saleStatus } from './constants';
-import type { SaleFormValues } from './sale-dialog';
+import { SaleFilters } from './sale-filters';
+import { SaleStats } from './sale-stats';
+import { SalesList } from './sales-list';
+import { useSecretSaleMutations } from './use-secret-sale-mutations';
 
 // Pesan y no se ven en el primer render.
-const SaleDialog = dynamic(() => import('./sale-dialog').then((m) => m.SaleDialog), { loading: () => null });
-const LeadsDialog = dynamic(() => import('./leads-dialog').then((m) => m.LeadsDialog), { loading: () => null });
+const SaleDialog = dynamic(() => import('./sale-dialog').then((m) => m.SaleDialog), {
+  loading: () => null,
+});
+const LeadsDialog = dynamic(() => import('./leads-dialog').then((m) => m.LeadsDialog), {
+  loading: () => null,
+});
+
+type Tab = 'sales' | 'qr';
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'sales', label: 'Volantes' },
+  { value: 'qr', label: 'Código QR de la tienda' },
+];
 
 /**
- * Secret Sales — el flyer que la tienda cambia por un contacto.
+ * Ventas secretas — el volante que la tienda cambia por un contacto.
  *
- * Flujo completo: acá se sube el flyer con su vencimiento y se imprime el QR;
- * quien lo escanea cae en el linktree (`/secret-sales?slug=`), deja nombre,
- * apellido, email y teléfono, y recién ahí ve la pieza. Los contactos vuelven a
- * esta misma pantalla.
+ * Flujo completo: aquí se sube el volante con su vencimiento y se imprime el código
+ * QR; quien lo escanea cae en el linktree (`/secret-sales?slug=`), deja nombre,
+ * apellido, correo y teléfono, y recién ahí ve la pieza. Esas personas vuelven a
+ * esta misma pantalla. Es el único archivo de la carpeta que conoce las consultas.
  */
 export default function SecretSales(): React.JSX.Element {
   const confirm = useConfirm();
-  const qc = useQueryClient();
 
   const { data: stores, isPending: storesPending } = useStores();
   const [storeId, setStoreId] = useState('');
-  const [showExpired, setShowExpired] = useState(true);
+  const [tab, setTab] = useState<Tab>('sales');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<SaleFilter>('all');
+  // Diálogo de crear/editar: cerrado, o abierto con la venta a editar (null = una nueva).
+  const [editor, setEditor] = useState<{ sale: SecretSale | null } | null>(null);
+  const [leadsOf, setLeadsOf] = useState<SecretSale | null>(null);
+  const [preview, setPreview] = useState<PromoPreview | null>(null);
 
   const selectedStore = useMemo(
-    () => (stores || []).find((s: any) => String(s?._id) === storeId) || null,
+    () => (stores || []).find((s) => String(s?._id) === storeId) || null,
     [stores, storeId]
   );
 
-  const { data: sales, isPending } = useSecretSales(storeId, true);
+  const list = useSecretSales(storeId, true);
+  const { save, toggle, remove } = useSecretSaleMutations(storeId);
 
-  const visibleSales = useMemo(() => {
-    const list = sales ?? [];
-    return showExpired ? list : list.filter((s) => saleStatus(s) !== 'expired');
-  }, [sales, showExpired]);
-
-  const activeCount = useMemo(
-    () => (sales ?? []).filter((s) => saleStatus(s) === 'active').length,
-    [sales]
-  );
-  const leadTotal = useMemo(
-    () => (sales ?? []).reduce((acc, s) => acc + (s.leadCount ?? 0), 0),
-    [sales]
+  const sales = list.data;
+  const counts = useMemo(() => (sales ? saleCounts(sales) : undefined), [sales]);
+  const visibleSales = useMemo(
+    () => filterSales(sales ?? [], { search, status }),
+    [sales, search, status]
   );
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<SecretSale | null>(null);
-  const [leadsOf, setLeadsOf] = useState<SecretSale | null>(null);
+  const pickStore = (store: Store | null) => {
+    setStoreId(store ? String(store._id) : '');
+    // Cada tienda empieza con su lista completa: un filtro heredado la dejaría vacía sin explicación.
+    setSearch('');
+    setStatus('all');
+  };
 
-  const invalidate = useCallback(() => {
-    qc.invalidateQueries({ queryKey: ['secret-sales', storeId] });
-  }, [qc, storeId]);
+  const askDelete = (sale: SecretSale) =>
+    void confirm({
+      title: '¿Eliminar esta venta secreta?',
+      description:
+        'Se borra el volante y la lista de personas que lo abrieron queda sin él. No se puede deshacer.',
+      details: [['Venta secreta', sale.title]],
+      severity: 'error',
+      confirmLabel: 'Sí, eliminar',
+      cancelLabel: 'No, conservar',
+    }).then((ok) => ok && remove.mutate(sale));
 
-  const saveMutation = useMutation({
-    mutationFn: (values: SaleFormValues) =>
-      editing
-        ? secretSaleService.update(editing._id, values)
-        : secretSaleService.create({ ...values, storeId }),
-    onSuccess: () => {
-      toast.success(editing ? 'Secret sale actualizada' : 'Secret sale creada');
-      setDialogOpen(false);
-      setEditing(null);
-      invalidate();
-    },
-    onError: (err: any) => toast.error(err?.response?.data?.message || 'No se pudo guardar'),
-  });
-
-  const toggleMutation = useMutation({
-    mutationFn: (sale: SecretSale) => secretSaleService.update(sale._id, { isActive: !sale.isActive }),
-    onSuccess: () => {
-      toast.success('Estado actualizado');
-      invalidate();
-    },
-    onError: () => toast.error('No se pudo cambiar el estado'),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (sale: SecretSale) => secretSaleService.remove(sale._id),
-    onSuccess: () => {
-      toast.success('Secret sale eliminada');
-      invalidate();
-    },
-    onError: () => toast.error('No se pudo eliminar'),
-  });
-
-  const handleDelete = useCallback(
-    (sale: SecretSale) => {
-      // Borra el flyer y sus contactos dejan de tener a qué apuntar: se pregunta.
-      void confirm({
-        title: `¿Eliminar «${sale.title}»?`,
-        description: 'Se borra el flyer y los contactos que dejó dejan de tener a qué apuntar. No se puede deshacer.',
-        severity: 'error',
-        confirmLabel: 'Eliminar',
-      }).then((ok) => ok && deleteMutation.mutate(sale));
-    },
-    [deleteMutation, confirm]
-  );
-
-  const handleEdit = useCallback((sale: SecretSale) => {
-    setEditing(sale);
-    setDialogOpen(true);
-  }, []);
+  const toggleActive = (sale: SecretSale) => {
+    // Reanudar no quita nada a nadie: va directo. Pausar la saca de la vista del cliente: se pregunta.
+    if (!sale.isActive) return toggle.mutate(sale);
+    void confirm({
+      title: '¿Pausar esta venta secreta?',
+      description:
+        'Quien escanee el código QR de la tienda dejará de ver este volante hasta que la reanudes.',
+      details: [['Venta secreta', sale.title]],
+      severity: 'warning',
+      confirmLabel: 'Sí, pausar',
+      cancelLabel: 'No, dejarla',
+    }).then((ok) => ok && toggle.mutate(sale));
+  };
 
   return (
-    <Container maxWidth="xl" sx={{ py: 3 }}>
-      <Stack spacing={3}>
-        {/* ── Selector de tienda + acción ── */}
-        <Card sx={{ p: 2.5, borderRadius: 3 }}>
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={2}
-            alignItems={{ xs: 'stretch', md: 'center' }}
-          >
-            <Autocomplete
-              sx={{ flexGrow: 1, minWidth: 260 }}
-              size="small"
-              options={stores || []}
-              value={selectedStore}
-              loading={storesPending}
-              getOptionLabel={(o: any) => (o?.name || '').toString()}
-              isOptionEqualToValue={(o: any, v: any) => o?._id === v?._id}
-              noOptionsText="Sin coincidencias"
-              loadingText="Cargando tiendas…"
-              onChange={(_, value: any) => setStoreId(value ? String(value._id) : '')}
-              renderInput={(params) => <TextField {...params} label="Tienda" />}
-            />
-
-            <FormControlLabel
-              control={<Switch checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />}
-              label="Ver vencidas"
-            />
-
-            <Button
-              variant="contained"
-              startIcon={<AddRounded />}
-              disabled={!storeId}
-              onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
+    <>
+      <Stack gap={2}>
+        <PageHeader
+          eyebrow="Campañas"
+          title="Ventas secretas"
+          description="El volante de ofertas que el cliente desbloquea al escanear el código QR de la tienda y dejar sus datos."
+          actions={
+            <Box
+              sx={{
+                flex: '1 1 320px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 1.25,
               }}
-              sx={{ textTransform: 'none', borderRadius: 2, px: 3 }}
             >
-              Nueva secret sale
-            </Button>
-          </Stack>
-
-          {storeId ? (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-              {activeCount} vigente{activeCount === 1 ? '' : 's'} · {sales?.length ?? 0} en total ·{' '}
-              {leadTotal} contacto{leadTotal === 1 ? '' : 's'} capturado{leadTotal === 1 ? '' : 's'}
-            </Typography>
-          ) : null}
-        </Card>
+              <Autocomplete<Store>
+                size="small"
+                options={stores || []}
+                value={selectedStore}
+                loading={storesPending}
+                getOptionLabel={(option) => (option?.name || '').toString()}
+                isOptionEqualToValue={(option, value) => option?._id === value?._id}
+                noOptionsText="Ninguna tienda coincide"
+                loadingText="Cargando tiendas…"
+                clearText="Quitar la tienda"
+                openText="Ver las tiendas"
+                closeText="Cerrar la lista"
+                onChange={(_, value) => pickStore(value)}
+                sx={{ flex: '1 1 240px', maxWidth: { sm: 360 } }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Tienda"
+                    placeholder="Escribe el nombre de la tienda"
+                    InputLabelProps={{ ...params.InputLabelProps, shrink: true }}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px', bgcolor: 'background.paper' } }}
+                  />
+                )}
+              />
+              <Tooltip title={storeId ? '' : 'Primero elige una tienda'}>
+                {/* El span recibe el tooltip: un botón deshabilitado no dispara eventos. */}
+                <span>
+                  <Button
+                    disabled={!storeId}
+                    onClick={() => setEditor({ sale: null })}
+                    sx={kitButton.primary}
+                  >
+                    Nueva venta secreta
+                  </Button>
+                </span>
+              </Tooltip>
+            </Box>
+          }
+        />
 
         {!storeId ? (
-          <Card sx={{ p: 6, borderRadius: 3, textAlign: 'center' }}>
-            <LockOpenRounded sx={{ fontSize: 56, color: 'text.disabled' }} />
-            <Typography variant="h6" fontWeight={700} sx={{ mt: 1 }}>
-              Elegí una tienda
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Cada secret sale y su QR pertenecen a una tienda.
-            </Typography>
-          </Card>
+          <PanelCard>
+            <EmptyBlock
+              title="Elige una tienda para empezar"
+              hint="Cada venta secreta y su código QR son de una sola tienda. Búscala arriba por su nombre."
+            />
+          </PanelCard>
         ) : (
-          <Grid container spacing={3}>
-            {/* ── Flyers ── */}
-            <Grid item xs={12} md={8}>
-              {isPending ? (
-                <Grid container spacing={2}>
-                  {[0, 1, 2].map((i) => (
-                    <Grid item xs={12} sm={6} lg={4} key={i}>
-                      <Skeleton variant="rounded" height={420} sx={{ borderRadius: 3 }} />
-                    </Grid>
-                  ))}
-                </Grid>
-              ) : !visibleSales.length ? (
-                <Card sx={{ p: 6, borderRadius: 3, textAlign: 'center' }}>
-                  <Typography variant="h6" fontWeight={700}>
-                    Todavía no hay secret sales
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                    Subí el flyer de esta semana con su fecha de vencimiento. Cuando venza, subís uno
-                    nuevo y el QR impreso sigue sirviendo igual.
-                  </Typography>
-                  <Button
-                    variant="contained"
-                    startIcon={<AddRounded />}
-                    onClick={() => {
-                      setEditing(null);
-                      setDialogOpen(true);
-                    }}
-                    sx={{ textTransform: 'none', borderRadius: 2 }}
-                  >
-                    Crear la primera
-                  </Button>
-                </Card>
-              ) : (
-                <Grid container spacing={2}>
-                  {visibleSales.map((sale) => (
-                    <Grid item xs={12} sm={6} lg={4} key={sale._id}>
-                      <SaleCard
-                        sale={sale}
-                        onEdit={handleEdit}
-                        onDelete={handleDelete}
-                        onToggleActive={(s) => toggleMutation.mutate(s)}
-                        onViewLeads={setLeadsOf}
-                      />
-                    </Grid>
-                  ))}
-                </Grid>
-              )}
-            </Grid>
+          <>
+            <SaleStats counts={counts} />
 
-            {/* ── QR ── */}
-            <Grid item xs={12} md={4}>
-              <Box sx={{ position: { md: 'sticky' }, top: { md: 24 } }}>
-                <QrCard storeId={storeId} storeName={(selectedStore as any)?.name} />
-              </Box>
-            </Grid>
-          </Grid>
+            <Box>
+              <Segmented<Tab>
+                ariaLabel="Qué ver de la tienda"
+                value={tab}
+                onChange={setTab}
+                options={TABS}
+              />
+            </Box>
+
+            {tab === 'sales' ? (
+              <PanelCard aria-label="Lista de ventas secretas">
+                <SaleFilters
+                  search={search}
+                  status={status}
+                  onSearchChange={setSearch}
+                  onStatusChange={setStatus}
+                />
+                <SalesList
+                  sales={visibleSales}
+                  loading={list.isPending}
+                  isError={list.isError}
+                  storeHasNone={!sales?.length}
+                  onRetry={() => void list.refetch()}
+                  onEdit={(sale) => setEditor({ sale })}
+                  onDelete={askDelete}
+                  onToggleActive={toggleActive}
+                  onViewLeads={setLeadsOf}
+                  onPreview={(sale) => setPreview({ url: sale.flyerImage, title: sale.title })}
+                />
+              </PanelCard>
+            ) : (
+              <QrCard
+                storeId={storeId}
+                storeName={selectedStore?.name}
+              />
+            )}
+          </>
         )}
       </Stack>
 
-      {dialogOpen ? (
+      {/* Se montan sólo mientras están abiertos: al cerrar no queda estado viejo. */}
+      {editor && (
         <SaleDialog
-          open={dialogOpen}
-          editing={editing}
-          saving={saveMutation.isPending}
-          onClose={() => {
-            setDialogOpen(false);
-            setEditing(null);
-          }}
-          onSubmit={(values) => saveMutation.mutate(values)}
+          editing={editor.sale}
+          saving={save.isPending}
+          onClose={() => setEditor(null)}
+          onSubmit={(values) =>
+            save.mutate({ values, editing: editor.sale }, { onSuccess: () => setEditor(null) })
+          }
         />
-      ) : null}
-
-      {leadsOf ? <LeadsDialog sale={leadsOf} onClose={() => setLeadsOf(null)} /> : null}
-    </Container>
+      )}
+      {leadsOf && (
+        <LeadsDialog
+          sale={leadsOf}
+          onClose={() => setLeadsOf(null)}
+        />
+      )}
+      <PromoPreviewDialog
+        preview={preview}
+        onClose={() => setPreview(null)}
+      />
+    </>
   );
 }

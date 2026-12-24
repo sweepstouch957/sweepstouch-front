@@ -3,6 +3,7 @@ import {
   AccountBalanceRounded,
   AccountTreeRounded,
   AdsClickOutlined,
+  AutoAwesomeRounded,
   BookOutlined,
   BrushRounded,
   BuildRounded,
@@ -12,7 +13,9 @@ import {
   Diversity3Rounded,
   EventRounded,
   EmailOutlined,
+  GroupAddRounded,
   GroupsRounded,
+  HowToRegRounded,
   BalanceRounded,
   HandymanRounded,
   HomeRounded,
@@ -25,8 +28,10 @@ import {
   LocalPlayRounded,
   MapRounded,
   PendingActionsRounded,
+  PhoneCallbackRounded,
   PointOfSaleRounded,
   QrCode2Rounded,
+  QueryStatsRounded,
   ReceiptLongRounded,
   RuleRounded,
   SearchRounded,
@@ -160,19 +165,20 @@ const storesMenu = (t: (token: string) => string): MenuItem =>
     { title: t('Contratos'), route: routes.admin.management.stores.contracts, icon: <DescriptionRounded /> },
   ]);
 
+// Orden del módulo, de arriba abajo como se trabaja: armar y enviar (listado,
+// solicitudes, generador, opt-in) → seguir lo enviado por RCS (monitoreo, matriz) →
+// piezas de la tienda (anuncios, ventas secretas) → herramientas de audiencia, que
+// son sólo de admin y van al final. Todos con ícono: diez títulos sueltos se
+// reconocen mejor así, y antes sólo los tres últimos lo tenían.
 const campaignsMenu = (t: (token: string) => string): MenuItem =>
   buildMenu(t('Campañas'), <Campaign />, [
-    { title: t('Listado'), route: routes.admin.management.campaings.listing },
+    { title: t('Listado'), route: routes.admin.management.campaings.listing, icon: <ListAltRounded /> },
     // Enviar prueba salió del menú: es una acción sobre campañas, no una sección.
     // Vive en el botón "Enviar prueba" de la portada del listado.
-    { title: t('Solicitudes'), route: routes.admin.management['campaign-requests'].listing, roles: ['admin', 'campaign_manager', 'design', 'general_manager'] },
-    { title: t('Opt-in MMS'), route: routes.admin.management.campaings.optin, roles: ['admin', 'general_manager', 'campaign_manager'] },
-    // Relleno de audiencia: repone lo depurado con clientes indirectos. ESCRIBE clientes → sólo admin.
-    { title: t('Relleno audiencia'), route: routes.admin.management.campaings['audience-experiment'], roles: ['admin'] },
-    // Recaptura: agenda campañas a números de tiendas inactivas → sólo admin.
-    { title: t('Recaptura de números'), route: routes.admin.management.campaings.recapture, roles: ['admin'] },
-    { title: t('Generador MMS'), route: routes.admin.management.campaings.mms, roles: ADMIN_ACCESS_ROLES },
-    { title: t('Monitoreo RCS'), route: routes.admin.dashboards['campaign-analytics'], roles: ADMIN_ACCESS_ROLES },
+    { title: t('Solicitudes'), route: routes.admin.management['campaign-requests'].listing, icon: <PendingActionsRounded />, roles: ['admin', 'campaign_manager', 'design', 'general_manager'] },
+    { title: t('Generador MMS'), route: routes.admin.management.campaings.mms, icon: <AutoAwesomeRounded />, roles: ADMIN_ACCESS_ROLES },
+    { title: t('Mensajes de confirmación'), route: routes.admin.management.campaings.optin, icon: <HowToRegRounded />, roles: ['admin', 'general_manager', 'campaign_manager'] },
+    { title: t('Monitoreo RCS'), route: routes.admin.dashboards['campaign-analytics'], icon: <QueryStatsRounded />, roles: ADMIN_ACCESS_ROLES },
     // Matriz RCS: el árbol de llamadas. Quién compró hoy, en qué tienda, en qué
     // estado quedó su orden y por dónde se le contacta. Mismos roles que el
     // resto de campañas más soporte, que es quien termina llamando.
@@ -188,6 +194,10 @@ const campaignsMenu = (t: (token: string) => string): MenuItem =>
     // Secret Sales: el flyer que se desbloquea escaneando el QR de la tienda.
     // Mismos roles que Ads — es la misma gente que arma las piezas.
     { title: t('Ventas secretas'), route: routes.admin.management.promos['secret-sales'], icon: <LockOpenRounded />, roles: [...ADMIN_ACCESS_ROLES, 'marketing'] },
+    // Relleno de audiencia: repone lo depurado con clientes indirectos. ESCRIBE clientes → sólo admin.
+    { title: t('Relleno audiencia'), route: routes.admin.management.campaings['audience-experiment'], icon: <GroupAddRounded />, roles: ['admin'] },
+    // Recaptura: agenda campañas a números de tiendas inactivas → sólo admin.
+    { title: t('Recaptura de números'), route: routes.admin.management.campaings.recapture, icon: <PhoneCallbackRounded />, roles: ['admin'] },
   ]);
 
 const circularsMenu = (t: (token: string) => string): MenuItem =>

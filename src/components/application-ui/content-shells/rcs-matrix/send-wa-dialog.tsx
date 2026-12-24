@@ -1,240 +1,135 @@
 'use client';
 
-import type { MatrixStore } from '@/services/rcs-matrix.service';
+import { kitButton } from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import { shopperWhatsappService } from '@/services/shopper-whatsapp.service';
 import {
-  phoneKey,
-  shopperWhatsappService,
-  type ShopperSendTarget,
-} from '@/services/shopper-whatsapp.service';
-import {
-  Alert,
   Box,
   Button,
   Checkbox,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControlLabel,
-  MenuItem,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { splitStoreTitle } from './constants';
-import { previewGreeting } from './whatsapp-bot';
+import { previewGreeting, type SendBatch } from './whatsapp-bot';
 
-export type SendDialogState =
-  | { mode: 'bulk'; targets: ShopperSendTarget[]; alreadySent: number }
-  | { mode: 'single'; target?: ShopperSendTarget };
+const people = (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
 
 /**
- * Confirmación del envío del saludo de 3 opciones.
- * - bulk: a las personas que se están viendo en la matriz.
- * - single: a un solo número (de una fila o escrito a mano).
+ * Confirmación antes de enviar el WhatsApp automático (el saludo con 3 opciones).
+ * Dice a cuántas personas les llega y muestra el mensaje tal como sale.
+ * Se monta sólo mientras está abierto: cada envío arranca sin estado viejo.
  */
 export function SendWaDialog({
-  state,
-  stores,
+  batch,
   onClose,
 }: {
-  state: SendDialogState | null;
-  stores: MatrixStore[];
+  batch: SendBatch;
   onClose: () => void;
 }): React.JSX.Element {
   const qc = useQueryClient();
   const [resend, setResend] = useState(false);
-  const [phone, setPhone] = useState('');
-  const [storeSlug, setStoreSlug] = useState('');
-  const [name, setName] = useState('');
-
-  // Al abrir en modo single se precargan los datos de la fila (si vino de una).
-  const [openedFor, setOpenedFor] = useState<SendDialogState | null>(null);
-  if (state !== openedFor) {
-    setOpenedFor(state);
-    setResend(false);
-    if (state?.mode === 'single') {
-      setPhone(state.target?.phone || '');
-      setStoreSlug(state.target?.storeSlug || stores[0]?.slug || '');
-      setName(state.target?.name || '');
-    }
-  }
-
-  const single = state?.mode === 'single';
-  const singleStore = stores.find((s) => s.slug === storeSlug);
-  const targets: ShopperSendTarget[] = !state
-    ? []
-    : state.mode === 'bulk'
-      ? state.targets
-      : [
-          {
-            ...(state.target || {}),
-            phone,
-            name,
-            storeSlug,
-            storeName: state.target?.storeName || splitStoreTitle(singleStore?.name || '').title,
-            storeId: state.target?.storeId || singleStore?.storeId,
-          },
-        ];
-  const validPhone = phoneKey(phone).length === 10;
+  const { targets, alreadySent } = batch;
+  const toSend = resend ? targets.length : targets.length - alreadySent;
+  const first = targets[0];
 
   const send = useMutation({
-    mutationFn: () => shopperWhatsappService.send(targets, single ? true : resend),
+    mutationFn: () => shopperWhatsappService.send(targets, resend),
     onSuccess: (r) => {
       if (!r.ok) {
-        toast.error(r.message || 'No se pudo enviar');
+        toast.error(r.message || 'No se pudo enviar. Inténtalo de nuevo.');
         return;
       }
       toast.success(
         r.total
-          ? `Enviando a ${r.total} persona${r.total === 1 ? '' : 's'}${
-              r.skipped ? ` · ${r.skipped} ya lo tenían` : ''
-            }`
-          : 'Todos ya habían recibido el mensaje'
+          ? `Se está enviando a ${people(r.total)}${r.skipped ? ` · ${r.skipped} ya lo tenían` : ''}`
+          : 'Todas ya habían recibido el mensaje'
       );
-      // El envío va a 1 msg cada 1.5s: se refresca ahora y el intervalo hace el resto.
+      // Sale un mensaje cada 1.5 s: se refresca ahora y el intervalo hace el resto.
       qc.invalidateQueries({ queryKey: ['shopper-status'] });
       onClose();
     },
-    onError: () => toast.error('No se pudo enviar'),
+    onError: () => toast.error('No se pudo enviar. Inténtalo de nuevo.'),
   });
-
-  const bulkCount = state?.mode === 'bulk' ? state.targets.length : 0;
-  const alreadySent = state?.mode === 'bulk' ? state.alreadySent : 0;
-  const toSend = resend ? bulkCount : bulkCount - alreadySent;
-  const first = targets[0];
 
   return (
     <Dialog
-      open={!!state}
+      open
       onClose={onClose}
       maxWidth="sm"
       fullWidth
+      PaperProps={{ sx: { borderRadius: '18px', m: { xs: 1.5, sm: 4 } } }}
     >
-      <DialogTitle sx={{ fontWeight: 800 }}>
-        {single ? 'Enviar WhatsApp a un número' : 'Lanzar WhatsApp del bot'}
-      </DialogTitle>
+      <DialogTitle sx={{ fontSize: 16, fontWeight: 700 }}>Enviar el WhatsApp automático</DialogTitle>
       <DialogContent>
-        <Stack
-          spacing={2}
-          sx={{ pt: 0.5 }}
-        >
-          {single ? (
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={1.5}
-            >
-              <TextField
-                size="small"
-                label="Teléfono"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                error={!!phone && !validPhone}
-                helperText={phone && !validPhone ? '10 dígitos de EE.UU.' : ' '}
-                autoFocus={!state?.target}
-                fullWidth
-              />
-              <TextField
-                size="small"
-                label="Nombre"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                fullWidth
-              />
-              <TextField
-                select
-                size="small"
-                label="Tienda"
-                value={storeSlug}
-                onChange={(e) => setStoreSlug(e.target.value)}
-                fullWidth
-              >
-                {stores.map((s) => (
-                  <MenuItem
-                    key={s.key}
-                    value={s.slug}
-                  >
-                    {splitStoreTitle(s.name).title}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Stack>
-          ) : (
-            <>
-              <Alert
-                severity={toSend ? 'info' : 'warning'}
-                sx={{ borderRadius: 2 }}
-              >
-                {toSend
-                  ? `Se enviará a ${toSend} persona${
-                      toSend === 1 ? '' : 's'
-                    } de las que estás viendo, 1 mensaje cada ~1.5s.`
-                  : 'Todas las personas que estás viendo ya recibieron el mensaje.'}
-                {alreadySent && !resend ? ` ${alreadySent} ya lo recibieron y se saltan.` : ''}
-              </Alert>
-              {alreadySent ? (
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={resend}
-                      onChange={(e) => setResend(e.target.checked)}
-                    />
-                  }
-                  label={`Reenviar también a los ${alreadySent} que ya lo recibieron`}
+        <Stack gap={1.5}>
+          <Typography sx={{ fontSize: 13.5 }}>
+            {toSend
+              ? `Le llegará a ${people(toSend)}. Sale un mensaje cada segundo y medio, más o menos.`
+              : 'Todas estas personas ya recibieron el mensaje.'}
+            {alreadySent && !resend
+              ? ` ${alreadySent === 1 ? '1 ya lo recibió y no se le repite.' : `${alreadySent} ya lo recibieron y no se les repite.`}`
+              : ''}
+          </Typography>
+
+          {alreadySent > 0 && (
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={resend}
+                  onChange={(e) => setResend(e.target.checked)}
                 />
-              ) : null}
-            </>
+              }
+              label={`Enviarlo otra vez también a ${
+                alreadySent === 1 ? 'la persona que ya lo recibió' : `las ${alreadySent} que ya lo recibieron`
+              }`}
+              componentsProps={{ typography: { sx: { fontSize: 13.5 } } }}
+            />
           )}
 
-          <Box
-            sx={{
-              p: 1.5,
-              borderRadius: 2,
-              bgcolor: 'action.hover',
-              whiteSpace: 'pre-line',
-              fontSize: 14,
-              lineHeight: 1.5,
-            }}
-          >
-            {previewGreeting(first?.name || '', first?.storeName || '')}
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              display="block"
-              sx={{ mt: 1 }}
+          <Box>
+            <Typography sx={{ mb: 0.75, fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
+              Así les llega el mensaje (se envía en inglés)
+            </Typography>
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: '12px',
+                bgcolor: 'action.hover',
+                whiteSpace: 'pre-line',
+                fontSize: 13.5,
+                lineHeight: 1.5,
+              }}
             >
-              Ejemplo con la primera persona de la lista. Cada quien recibe su nombre, su tienda y los
-              datos reales de su lista (productos, ahorro, puntos y vencimiento).
+              {previewGreeting(first?.name || '', first?.storeName || '')}
+            </Box>
+            <Typography sx={{ mt: 0.75, fontSize: 12, color: 'text.secondary' }}>
+              Es un ejemplo con la primera persona. Cada quien recibe su nombre, su tienda y los datos
+              reales de su lista: productos, ahorro, puntos y fecha de vencimiento.
             </Typography>
           </Box>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ p: 2 }}>
+      <DialogActions sx={{ px: 3, pb: 2, gap: 0.5 }}>
         <Button
           onClick={onClose}
-          color="inherit"
+          sx={kitButton.outline}
         >
           Cancelar
         </Button>
         <Button
-          variant="contained"
-          color="success"
           onClick={() => send.mutate()}
-          disabled={send.isPending || (single ? !validPhone || !storeSlug : !toSend)}
-          startIcon={
-            send.isPending ? (
-              <CircularProgress
-                size={16}
-                color="inherit"
-              />
-            ) : null
-          }
+          disabled={send.isPending || !toSend}
+          sx={kitButton.primary}
         >
-          {single ? 'Enviar' : `Enviar a ${toSend}`}
+          {send.isPending ? 'Enviando…' : `Enviar a ${people(toSend)}`}
         </Button>
       </DialogActions>
     </Dialog>

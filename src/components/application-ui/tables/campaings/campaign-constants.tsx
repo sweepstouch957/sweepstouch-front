@@ -1,23 +1,27 @@
-/** Etiquetas, colores y formatos del listado de campañas: un solo lugar para tarjeta, tabla y filtros. */
-import type { Campaing, CampaingStatus } from '@/models/campaing';
-import { Chip } from '@mui/material';
-import type { Theme } from '@mui/material/styles';
+/** Etiquetas, opciones de filtro y formatos del listado de campañas: un solo lugar para tabla, tarjetas y filtros. */
+import type { Campaing } from '@/models/campaing';
 import { es } from 'date-fns/locale';
 import { formatInTimeZone } from 'date-fns-tz';
 
-type ChipColor = 'warning' | 'success' | 'info' | 'primary' | 'error' | 'default';
+/** Valor de "sin filtrar" en las pestañas y los selectores (al servidor viaja vacío). */
+export const ANY = 'all';
 
-export const STATUS_CONFIG: Record<string, { label: string; color: ChipColor }> = {
-  scheduled: { label: 'Programada', color: 'warning' },
-  completed: { label: 'Completada', color: 'success' },
-  draft: { label: 'Borrador', color: 'info' },
-  active: { label: 'Activa', color: 'primary' },
-  progress: { label: 'En curso', color: 'primary' },
-  cancelled: { label: 'Cancelada', color: 'error' },
-};
+/** Pestañas por estado del listado general, en el orden en que se leen. */
+export const STATUS_TABS = [
+  { value: ANY, label: 'Todas' },
+  { value: 'scheduled', label: 'Programadas' },
+  { value: 'completed', label: 'Enviadas' },
+  { value: 'draft', label: 'Borradores' },
+  { value: 'active', label: 'En curso' },
+  { value: 'cancelled', label: 'Canceladas' },
+];
 
-/** Estados que ofrece el filtro, en el orden del selector. */
-export const STATUS_FILTER_OPTIONS = ['active', 'completed', 'draft', 'scheduled', 'cancelled'];
+export const TYPE_OPTIONS = [
+  { value: ANY, label: 'Todos' },
+  { value: 'SMS', label: 'Sólo texto (SMS)' },
+  { value: 'MMS', label: 'Con imagen (MMS)' },
+  { value: 'MIXED', label: 'Con tarjetas RCS' },
+];
 
 export const PLATFORM_OPTIONS = [
   { value: 'bandwidth', label: 'Bandwidth' },
@@ -25,36 +29,26 @@ export const PLATFORM_OPTIONS = [
   { value: 'twilio', label: 'Twilio' },
 ];
 
-export const platformColors = (theme: Theme): Record<string, string> => ({
-  bandwidth: theme.palette.info.main,
-  infobip: theme.palette.primary.main,
-  twilio: theme.palette.error.main,
-});
+/** Tramos de entrega que entiende el servidor (`deliveryRate`). */
+export const DELIVERY_OPTIONS = [
+  { value: ANY, label: 'Cualquiera' },
+  { value: '0', label: 'No llegó ninguno (0%)' },
+  { value: 'lt_20', label: 'Menos de 20%' },
+  { value: 'lt_50', label: 'Menos de 50%' },
+  { value: 'gt_50', label: 'Más de 50%' },
+  { value: 'gt_80', label: 'Más de 80%' },
+  { value: '100', label: 'Llegaron todos (100%)' },
+];
 
-export function CampaignStatusChip({ status }: { status: CampaingStatus }) {
-  const cfg = STATUS_CONFIG[status] ?? { label: String(status), color: 'default' as const };
-  return (
-    <Chip
-      size="small"
-      variant="outlined"
-      label={cfg.label}
-      color={cfg.color}
-    />
-  );
-}
+/** Nombre del proveedor que envió la campaña, tal como se escribe. */
+export const platformLabel = (platform?: string) =>
+  PLATFORM_OPTIONS.find((o) => o.value === platform)?.label ?? platform ?? '';
 
 /** % entregado sobre la audiencia. */
 export const deliveryPctOf = (campaign: Pick<Campaing, 'sent' | 'audience'>) => {
   const audience = campaign?.audience ?? 0;
   return audience > 0 ? Math.round(((campaign?.sent ?? 0) / audience) * 100) : 0;
 };
-
-export const getRateColor = (theme: Theme, rate: number) =>
-  rate >= 90
-    ? theme.palette.success.main
-    : rate >= 75
-      ? theme.palette.warning.main
-      : theme.palette.error.main;
 
 const NY = 'America/New_York';
 
@@ -71,8 +65,8 @@ export const nyStart = (startDate?: Date | string | null, dayFormat = 'dd/MM/yy'
     : null;
 
 /**
- * "Sale" en el panel de una tienda: día en español ("Jue 24 dic") y hora ("10:00 am"), los dos
- * en hora de Nueva York. El año sólo aparece si no es el año en curso.
+ * "Sale" en palabras: día en español ("Jue 24 dic") y hora ("10:00 am"), los dos en hora de
+ * Nueva York. El año sólo aparece si no es el año en curso.
  */
 export const nySale = (startDate?: Date | string | null, now: Date = new Date()) => {
   if (!startDate) return null;
@@ -86,7 +80,7 @@ export const nySale = (startDate?: Date | string | null, now: Date = new Date())
   };
 };
 
-/** Estado en palabras del diseño del panel de tienda y el tono de su píldora. */
+/** Estado en palabras simples y el tono de su píldora (kit `StatusPill`). */
 export const STORE_STATUS: Record<
   string,
   { label: string; tone: 'neutral' | 'success' | 'warning' | 'error' | 'info' }

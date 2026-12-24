@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import toast from 'react-hot-toast';
 import { renderWithProviders } from 'src/test-utils/render';
-import { promoDateRange } from './constants';
+import { adStatus, adStoreLabel, promoDateRange } from './constants';
 import { PromoDashboard } from './panel';
 import { adOrigin } from './store-ad-row';
 import { rotatingLabel } from './store-ads-panel';
@@ -147,14 +147,42 @@ describe('anuncios de la tienda', () => {
   });
 });
 
+/** Pantalla ancha (tabla) o de teléfono (tarjetas). */
+function setWide(matches: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches,
+    media: query,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+    addListener: jest.fn(),
+    removeListener: jest.fn(),
+  })) as any;
+}
+
 describe('anuncios de todas las tiendas', () => {
-  it('sin tienda sigue siendo la administración general, no la sección de tienda', async () => {
-    service.getAllPromosWithPagination.mockImplementation(async () => page([ad], 7));
+  const storeAd = { ...ad, storeId: { _id: 's9', name: 'Super Fresh Market', image: '' } };
+
+  beforeEach(() => {
+    setWide(false);
+    service.getAllPromosWithPagination.mockImplementation(async (params: any = {}) => {
+      if (params.limit === 1) return page([], params.status ? 1 : 7);
+      return params.status === 'pending' ? page([], 0) : page([storeAd], 7);
+    });
+  });
+
+  it('sin tienda es la pantalla Anuncios de todas las tiendas, no la sección de tienda', async () => {
     renderWithProviders(<PromoDashboard />);
 
-    expect(await screen.findByText('Ads Management')).toBeInTheDocument();
-    expect((await screen.findAllByText('Oferta de pavo')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: 'Anuncios' })).toBeInTheDocument();
+    expect(await screen.findByText('Oferta de pavo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Super Fresh Market' })).toHaveAttribute(
+      'href',
+      '/admin/management/stores/edit/s9'
+    );
+    expect(screen.getByText(/^Del 1 al 31 de diciembre/)).toBeInTheDocument();
+    expect(screen.getByText('Activo')).toBeInTheDocument();
     expect(screen.queryByText('Ahora en la tablet')).not.toBeInTheDocument();
+    expect(screen.queryByText(/in_progress|Ads Management|Generic/)).not.toBeInTheDocument();
     // La administración general no arranca filtrada por estado.
     expect(service.getAllPromosWithPagination).toHaveBeenCalledWith(
       expect.objectContaining({ page: 1, limit: 10, storeId: undefined })
@@ -162,6 +190,71 @@ describe('anuncios de todas las tiendas', () => {
     expect(service.getAllPromosWithPagination).not.toHaveBeenCalledWith(
       expect.objectContaining({ status: 'in_progress' })
     );
+  });
+
+  it('una sola acción principal: «Nuevo anuncio» abre el formulario vacío y «Editar» el del anuncio', async () => {
+    renderWithProviders(<PromoDashboard />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo anuncio' }));
+    expect(screen.getByText('dialogo:nuevo')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Oferta de pavo' }));
+    expect(screen.getByText('dialogo:Oferta de pavo')).toBeInTheDocument();
+  });
+
+  it('en pantalla ancha la misma lista sale como tabla', async () => {
+    setWide(true);
+    renderWithProviders(<PromoDashboard />);
+
+    expect(await screen.findByRole('columnheader', { name: 'Dónde se muestra' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /Oferta de pavo/ })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Tablet' })).toBeInTheDocument();
+  });
+
+  it('el filtro por estado lo resuelve el servidor y vuelve a la primera página', async () => {
+    renderWithProviders(<PromoDashboard />);
+    await screen.findByText('Oferta de pavo');
+
+    const states = screen.getByRole('group', { name: 'Filtrar por estado' });
+    await userEvent.click(within(states).getByRole('button', { name: 'Programados' }));
+
+    expect(await screen.findByText('Ningún anuncio coincide')).toBeInTheDocument();
+    expect(service.getAllPromosWithPagination).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'pending', page: 1, limit: 10, storeId: undefined })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+    expect(await screen.findByText('Oferta de pavo')).toBeInTheDocument();
+  });
+
+  it('la búsqueda por título espera a que se deje de escribir y manda `q`', async () => {
+    renderWithProviders(<PromoDashboard />);
+    await screen.findByText('Oferta de pavo');
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar anuncio' }), 'pavo');
+
+    await waitFor(() =>
+      expect(service.getAllPromosWithPagination).toHaveBeenCalledWith(
+        expect.objectContaining({ q: 'pavo', page: 1, limit: 10 })
+      )
+    );
+    expect(service.getAllPromosWithPagination).not.toHaveBeenCalledWith(
+      expect.objectContaining({ q: 'pav' })
+    );
+  });
+
+  it('eliminar pregunta antes, dice qué anuncio y de qué tienda, y borra sólo al confirmar', async () => {
+    service.deletePromo.mockResolvedValue({ data: {} } as any);
+    renderWithProviders(<PromoDashboard />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar Oferta de pavo' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('¿Eliminar este anuncio?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Super Fresh Market')).toBeInTheDocument();
+    expect(service.deletePromo).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sí, eliminar' }));
+
+    await waitFor(() => expect(service.deletePromo).toHaveBeenCalledWith('p1'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Ad deleted'));
   });
 });
 
@@ -187,6 +280,18 @@ describe('textos de un anuncio', () => {
     expect(adOrigin({ category: 'generic', sweepstakeId: { _id: 'w', name: 'TV semanal' } })).toBe(
       'De sorteo · TV semanal'
     );
+  });
+
+  it('el estado y la tienda se dicen con palabras, también lo que no se conoce', () => {
+    expect(adStatus('in_progress')).toEqual({ label: 'Activo', tone: 'success' });
+    expect(adStatus('active').label).toBe('Activo');
+    expect(adStatus('pending').label).toBe('Programado');
+    expect(adStatus('completed')).toEqual({ label: 'Terminado', tone: 'neutral' });
+    expect(adStatus('raro')).toEqual({ label: 'raro', tone: 'neutral' });
+
+    expect(adStoreLabel({ storeId: { _id: 's', name: 'La Placita', image: '' } })).toBe('La Placita');
+    expect(adStoreLabel({ genericType: 'root' })).toBe('Todas las tiendas del sorteo');
+    expect(adStoreLabel({})).toBe('Sin tienda');
   });
 
   it('el resumen de la tablet habla en singular, plural y cero', () => {

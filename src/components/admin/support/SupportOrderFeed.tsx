@@ -35,27 +35,26 @@ const EVENT_LABEL: Record<string, string> = {
 };
 
 /**
- * Chrome de la CONSOLA. No son tokens del theme a propósito: este widget imita
- * una terminal y se mantiene oscuro en light y dark mode (igual que un editor de
- * código embebido). Se centralizan acá para que no haya hex sueltos en el JSX.
+ * Colores de la consola en vivo. Fondo claro como el resto del panel 3.0 (nada de
+ * fondos oscuros); se centralizan acá para que no haya hex sueltos en el JSX.
  */
 const TERM = {
-  bg: '#0b1020',
-  headerBg: '#0e1530',
-  border: 'rgba(255,255,255,0.08)',
-  headerBorder: 'rgba(255,255,255,0.06)',
-  text: '#e2e8f0',
-  muted: '#cbd5e1',
-  dim: '#94a3b8',
+  bg: '#ffffff',
+  headerBg: '#f8fafc',
+  border: 'rgba(15,23,42,0.10)',
+  headerBorder: 'rgba(15,23,42,0.08)',
+  text: '#1e293b',
+  muted: '#475569',
+  dim: '#64748b',
   faint: '#64748b',
-  timestamp: '#475569',
-  accent: '#7dd3fc',
-  online: '#22c55e',
-  priority: '#f9a8d4',
+  timestamp: '#64748b',
+  accent: '#0369a1',
+  online: '#15803d',
+  priority: '#be185d',
   priorityLine: '#ec4899',
-  priorityBg: 'rgba(236,72,153,0.10)',
-  priorityBgActive: 'rgba(236,72,153,0.25)',
-  priorityBgHover: 'rgba(236,72,153,0.15)',
+  priorityBg: 'rgba(236,72,153,0.08)',
+  priorityBgActive: 'rgba(236,72,153,0.18)',
+  priorityBgHover: 'rgba(236,72,153,0.12)',
   priorityBorder: 'rgba(236,72,153,0.4)',
 } as const;
 
@@ -177,7 +176,9 @@ export default function SupportOrderFeed() {
           }}
         />
         <Tooltip title="Limpiar">
-          <IconButton size="small" onClick={() => setEvents([])} sx={{ color: TERM.dim }}>
+          <IconButton size="small"
+onClick={() => setEvents([])}
+sx={{ color: TERM.dim }}>
             <DeleteSweepIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>

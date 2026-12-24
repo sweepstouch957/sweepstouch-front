@@ -1,23 +1,19 @@
 'use client';
 
 import { Container } from '@mui/material';
-import ApplicationUiTablesInvoices from 'src/components/application-ui/tables/campaings/campaings';
+import CampaignsGrid from 'src/components/application-ui/tables/campaings/campaings';
 import { useCustomization } from 'src/hooks/use-customization';
 
-const CampaignsPage = () => {
+/** Listado general de campañas (todas las tiendas). */
+export default function CampaignsPage() {
   const customization = useCustomization();
 
   return (
-    <>
-      <Container
-        sx={{ py: { xs: 1, sm: 2 } }}
-        maxWidth={customization.stretch ? false : 'xl'}
-      >
-        {/* Si tu tabla necesita los datos, pásalos aquí */}
-        <ApplicationUiTablesInvoices />
-      </Container>
-    </>
+    <Container
+      maxWidth={customization.stretch ? false : 'xl'}
+      sx={{ pt: { xs: 1, sm: 1.5 }, pb: { xs: 2, sm: 3 } }}
+    >
+      <CampaignsGrid />
+    </Container>
   );
-};
-
-export default CampaignsPage;
+}
