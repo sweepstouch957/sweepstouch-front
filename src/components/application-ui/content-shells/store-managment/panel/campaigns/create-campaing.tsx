@@ -162,6 +162,7 @@ export default function CreateCampaignForm({
     <FormProvider {...form}>
       <form onSubmit={handleSubmit(submit, onInvalid)}>
         <SenderBanner
+          storeName={store.name}
           phoneNumber={phoneNumber}
           shortCode={store.shortCode}
           missing={isPhoneMissing}

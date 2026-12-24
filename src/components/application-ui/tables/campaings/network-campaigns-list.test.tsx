@@ -56,8 +56,8 @@ describe('listado general de campañas', () => {
   it('tabla con tienda y proveedor, estados en palabras y números de la fila', () => {
     renderList();
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
-      'Campaña',
       'Tienda',
+      'Campaña',
       'Estado',
       'Sale',
       'Proveedor',

@@ -56,8 +56,8 @@ function SkeletonRows({ columns }: { columns: number }) {
 }
 
 /**
- * Listado general en pantallas anchas: Campaña (título, tipo y acciones) · Tienda · Estado ·
- * Sale · Proveedor · Audiencia · Entrega · Costo. La fila entera abre los resultados.
+ * Listado general en pantallas anchas: Tienda (primero: es lo que se busca) · Campaña (título,
+ * tipo y acciones) · Estado · Sale · Proveedor · Audiencia · Entrega · Costo. La fila entera abre los resultados.
  */
 export default function CampaignsTable({
   campaigns,
@@ -81,20 +81,20 @@ export default function CampaignsTable({
       >
         <TableHead>
           <TableRow>
-            <TableCell
-              scope="col"
-              sx={{ width: showStore ? '27%' : '36%' }}
-            >
-              Campaña
-            </TableCell>
             {showStore && (
               <TableCell
                 scope="col"
-                sx={{ width: '16%' }}
+                sx={{ width: '25%' }}
               >
                 Tienda
               </TableCell>
             )}
+            <TableCell
+              scope="col"
+              sx={{ width: showStore ? '21%' : '36%' }}
+            >
+              Campaña
+            </TableCell>
             <TableCell
               scope="col"
               sx={{ width: '10%' }}
@@ -103,20 +103,20 @@ export default function CampaignsTable({
             </TableCell>
             <TableCell
               scope="col"
-              sx={{ width: '13%' }}
+              sx={{ width: showStore ? '12%' : '13%' }}
             >
               Sale
             </TableCell>
             <TableCell
               scope="col"
-              sx={{ width: '9%' }}
+              sx={{ width: showStore ? '8%' : '9%' }}
             >
               Proveedor
             </TableCell>
             <TableCell
               scope="col"
               className="num"
-              sx={{ width: '9%' }}
+              sx={{ width: showStore ? '8%' : '9%' }}
             >
               Audiencia
             </TableCell>
@@ -151,6 +151,12 @@ export default function CampaignsTable({
                   onClick={() => onStats(campaign._id)}
                   sx={{ cursor: 'pointer' }}
                 >
+                  {showStore && (
+                    <TableCell>
+                      <StoreLink campaign={campaign} />
+                    </TableCell>
+                  )}
+
                   <TableCell
                     component="th"
                     scope="row"
@@ -170,9 +176,8 @@ export default function CampaignsTable({
                       sx={{
                         mt: 0.25,
                         display: 'flex',
-                        flexWrap: 'wrap',
                         alignItems: 'center',
-                        columnGap: 0.5,
+                        columnGap: 0.75,
                       }}
                     >
                       <TypeTag
@@ -187,12 +192,6 @@ export default function CampaignsTable({
                       />
                     </Box>
                   </TableCell>
-
-                  {showStore && (
-                    <TableCell>
-                      <StoreLink campaign={campaign} />
-                    </TableCell>
-                  )}
 
                   <TableCell>
                     <CampaignStatusPill status={campaign.status} />

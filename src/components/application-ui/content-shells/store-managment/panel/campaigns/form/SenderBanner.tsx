@@ -6,16 +6,19 @@ import { alpha, Box, Typography } from '@mui/material';
 import { PanelCard, StatusPill } from '../../../panel-kit';
 
 /**
- * Franja de arriba: desde qué número sale la campaña. Decirlo acá evita la pregunta de
+ * Franja de arriba: para qué tienda es la campaña y desde qué número sale. Decirlo acá evita la pregunta de
  * siempre antes de mandar a toda la base. El short code se prende en Store Info.
  */
 export default function SenderBanner({
+  storeName,
   phoneNumber,
   shortCode,
   missing,
   provider,
   campaignType,
 }: {
+  /** Para qué tienda es la campaña: lo primero que hay que ver antes de mandar. */
+  storeName?: string;
   phoneNumber: string;
   shortCode: boolean;
   /** La tienda no tiene número asignado: no se puede enviar. */
@@ -61,9 +64,12 @@ export default function SenderBanner({
       </Box>
       <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
         <Typography
-          sx={{ fontSize: 14.5, fontWeight: 700 }}
-          noWrap
+          title={storeName}
+          sx={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.3, overflowWrap: 'anywhere' }}
         >
+          {storeName || 'Tienda'}
+        </Typography>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, color: missing ? 'error.main' : 'text.primary' }}>
           {missing
             ? 'La tienda no tiene número asignado'
             : `Sale por ${shortCode ? `${SHORT_CODE} · short code` : phoneNumber}`}

@@ -10,7 +10,7 @@ Registro del rediseño del panel administrativo al estilo "3.0". Dice qué panta
 |---|---|---|
 | Panel de tienda (Store Info) | 13 secciones | En producción |
 | Tiendas | Mapa, Marcas, Citas y agenda, Contratos | En producción |
-| Campañas | 10 páginas | Listo, por subir |
+| Campañas | 10 páginas | En producción |
 | Resto del panel | — | Sin empezar |
 
 ## Las reglas del 3.0
@@ -56,6 +56,7 @@ Ruta: `/admin/management/stores/edit/[id]?tag=<sección>`. Fue el primer módulo
 - **Circular y listas:** cinco pestañas (Hoy · Próximo · Subir · Clientes · Ajustes).
 - **Cupones y referidos** quedaron en una sola sección; QuickBooks pasó a ser una pestaña de Facturación. Los enlaces viejos siguen funcionando.
 - **Clientes:** primero los que reciben campañas y los más nuevos (el servidor acepta `sort=recent`).
+- **Circular y listas → Próximo:** cada producto es una tarjeta grande con foto, oferta y precio regular a la vista, y se corrige ahí mismo. La ficha chica que había que abrir una por una se quitó por pedido de quien revisa los productos. En pantallas de 1400 px o más el flyer queda al lado. "$4.99" → "$4.99/lb" ya no cuenta como cambio de precio.
 - **Aviso de cambios sin guardar** al cambiar de sección.
 - **Guías "¿Cómo se usa?"** por sección, y el bot (Sweepstouch Bot) conoce la sección abierta para explicarla.
 - **El botón flotante del bot** ya no aparece en pantallas de crear o editar (crear campaña, constructor RCS, Perfil, Marca y colores, y rutas `/create`, `/edit`, `/new`), donde tapaba el botón de guardar.
@@ -134,6 +135,12 @@ Los permisos por rol no cambiaron.
 - Anuncios: el diálogo de carga masiva por imagen sólo cambió de textos y estilo.
 - Monitoreo RCS, pestaña "En vivo": la consola de pedidos pasó de fondo oscuro tipo terminal a fondo claro. Es la misma del tablero de Soporte, que también cambia.
 - Menú lateral y vista previa del saludo de WhatsApp: se corrigió una búsqueda que partía el texto por la letra "s" en vez de por espacios.
+
+**Ajustes del 24 de diciembre, tras verlo en producción**
+
+- Listado: la tienda es la primera columna, con logo y nombre completo (hasta dos líneas). Antes iba segunda y cortada.
+- Listado: las acciones de cada fila (ver, editar, eliminar) son iconos con su nombre al pasar el mouse, en la misma línea del tipo de mensaje.
+- Crear campaña: la franja de arriba dice primero el nombre de la tienda y debajo "Sale por" con el número.
 
 **Comparte código con el panel de tienda.** El listado de campañas y el diálogo "Enviar prueba" del MMS son los mismos de la sección Campañas de cada tienda, así que sus mejoras (estados de carga y error, barra de progreso, "Más filtros" con etiqueta) se ven en los dos lados.
 

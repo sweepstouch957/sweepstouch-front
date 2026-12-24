@@ -3,9 +3,12 @@
 /** Piezas que comparten la tabla (escritorio) y las tarjetas (teléfono) del listado general. */
 import type { Campaing } from '@/models/campaing';
 import type { RcsCampaignSummary } from '@/services/campaing.service';
-import { Avatar, Box, Button, Stack } from '@mui/material';
-import type { MouseEvent } from 'react';
-import { rowActionSx } from '../../content-shells/store-managment/panel/billing/billing-ui';
+import BarChartRounded from '@mui/icons-material/BarChartRounded';
+import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import { Avatar, Box, IconButton, Stack, Tooltip } from '@mui/material';
+import type { MouseEvent, ReactNode } from 'react';
 import { StatusPill } from '../../content-shells/store-managment/panel-kit';
 import { nySale, openStore, STORE_STATUS } from './campaign-constants';
 import { typeLabel } from './StoreCampaignsTable';
@@ -86,8 +89,9 @@ export function StoreLink({ campaign }: { campaign: Campaing }) {
         bgcolor: 'transparent',
         color: 'text.primary',
         fontFamily: 'inherit',
-        fontSize: 13.5,
-        fontWeight: 600,
+        fontSize: 14,
+        fontWeight: 700,
+        lineHeight: 1.3,
         textAlign: 'left',
         cursor: 'pointer',
         '&:hover': { color: 'primary.main' },
@@ -99,9 +103,9 @@ export function StoreLink({ campaign }: { campaign: Campaing }) {
         src={campaign.store?.image}
         alt=""
         sx={{
-          width: 28,
-          height: 28,
-          borderRadius: '8px',
+          width: 34,
+          height: 34,
+          borderRadius: '9px',
           border: '1px solid',
           borderColor: 'divider',
           flexShrink: 0,
@@ -109,7 +113,14 @@ export function StoreLink({ campaign }: { campaign: Campaing }) {
       />
       <Box
         component="span"
-        sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        sx={{
+          minWidth: 0,
+          overflow: 'hidden',
+          display: '-webkit-box',
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical',
+          overflowWrap: 'anywhere',
+        }}
       >
         {name}
       </Box>
@@ -117,9 +128,51 @@ export function StoreLink({ campaign }: { campaign: Campaing }) {
   );
 }
 
+const actionSx = {
+  width: 30,
+  height: 30,
+  borderRadius: '8px',
+  color: 'primary.main',
+  '& svg': { fontSize: 18 },
+} as const;
+
+/** Un botón de sólo icono: la palabra sale al pasar el mouse y la leen los lectores de pantalla. */
+function IconAction({
+  label,
+  hint,
+  onClick,
+  danger = false,
+  children,
+}: {
+  label: string;
+  hint: string;
+  onClick: () => void;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip
+      title={hint}
+      arrow
+    >
+      <IconButton
+        aria-label={label}
+        onClick={onClick}
+        sx={
+          danger
+            ? { ...actionSx, color: 'text.secondary', '&:hover': { color: 'error.main' } }
+            : actionSx
+        }
+      >
+        {children}
+      </IconButton>
+    </Tooltip>
+  );
+}
+
 /**
- * Acciones de una campaña, con texto. Ver siempre; editar mientras no se haya enviado;
- * eliminar sólo si sigue programada.
+ * Acciones de una campaña, en iconos (pedido del dueño: más compacto). Ver siempre; editar
+ * mientras no se haya enviado; eliminar sólo si sigue programada.
  */
 export function CampaignActions({
   campaign,
@@ -129,37 +182,38 @@ export function CampaignActions({
 }: CampaignRowHandlers & { campaign: Campaing }) {
   const title = titleOf(campaign);
   const sent = campaign.status === 'completed';
+  const see = sent ? 'Ver resultados' : 'Ver detalle';
   return (
     <Stack
       direction="row"
-      flexWrap="wrap"
+      gap={0.25}
       onClick={stopRowClick}
     >
-      <Button
+      <IconAction
+        label={`${see} de ${title}`}
+        hint={see}
         onClick={() => onStats(campaign._id)}
-        aria-label={`${sent ? 'Ver resultados' : 'Ver detalle'} de ${title}`}
-        sx={rowActionSx}
       >
-        {sent ? 'Ver resultados' : 'Ver detalle'}
-      </Button>
+        {sent ? <BarChartRounded /> : <VisibilityOutlined />}
+      </IconAction>
       {!sent && (
-        <Button
+        <IconAction
+          label={`Editar ${title}`}
+          hint="Editar"
           onClick={() => onEdit(campaign._id)}
-          aria-label={`Editar ${title}`}
-          sx={rowActionSx}
         >
-          Editar
-        </Button>
+          <EditOutlined />
+        </IconAction>
       )}
       {campaign.status === 'scheduled' && (
-        <Button
-          color="inherit"
+        <IconAction
+          label={`Eliminar ${title}`}
+          hint="Eliminar"
           onClick={() => onDelete(campaign)}
-          aria-label={`Eliminar ${title}`}
-          sx={{ ...rowActionSx, color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+          danger
         >
-          Eliminar
-        </Button>
+          <DeleteOutlineRounded />
+        </IconAction>
       )}
     </Stack>
   );

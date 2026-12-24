@@ -62,7 +62,7 @@ function Metric({ label, value, hint }: { label: string; value: string; hint?: s
   );
 }
 
-/** Una campaña en el teléfono: título y estado, tienda, cuándo sale, sus tres números y qué hacer. */
+/** Una campaña en el teléfono: tienda, título y estado, cuándo sale, sus tres números y qué hacer. */
 function CampaignCard({ campaign, showStore, rcs, onStats, onEdit, onDelete }: CampaignCardProps) {
   const numbers = rowNumbers(campaign);
   const provider = platformLabel(campaign.platform);
@@ -72,7 +72,12 @@ function CampaignCard({ campaign, showStore, rcs, onStats, onEdit, onDelete }: C
       component="article"
       sx={cardSx}
     >
-      <Box sx={{ gridArea: 'head', display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+      <Box sx={{ gridArea: 'head', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1 }}>
+        {showStore && (
+          <Box sx={{ flex: '1 1 100%', minWidth: 0 }}>
+            <StoreLink campaign={campaign} />
+          </Box>
+        )}
         <Typography
           component="h3"
           sx={{
@@ -91,7 +96,6 @@ function CampaignCard({ campaign, showStore, rcs, onStats, onEdit, onDelete }: C
       </Box>
 
       <Box sx={{ gridArea: 'meta', display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
-        {showStore && <StoreLink campaign={campaign} />}
         <Typography sx={lineSx}>Sale: {saleLabel(campaign.startDate)}</Typography>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75 }}>
           <TypeTag
