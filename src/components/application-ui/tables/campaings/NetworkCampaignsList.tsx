@@ -4,11 +4,7 @@ import ConfirmDialog from '@/components/base/confirm-dialog';
 import type { Campaing } from '@/models/campaing';
 import { Box, useMediaQuery, type Theme } from '@mui/material';
 import { useCallback, useState } from 'react';
-import {
-  EmptyBlock,
-  PanelCard,
-  panelDivider,
-} from '../../content-shells/store-managment/panel-kit';
+import { EmptyBlock, PanelCard } from '../../content-shells/store-managment/panel-kit';
 import { editHref, statsHref } from './campaign-constants';
 import CampaignCard, { SkeletonCampaignCard } from './CampaignCard';
 import { saleLabel, titleOf } from './CampaignRowParts';
@@ -30,8 +26,13 @@ interface Props {
   forceCards?: boolean;
 }
 
+/** Tarjetas sueltas sobre el fondo de la página: una por renglón en teléfono, dos en tableta. */
 const cardListSx = {
-  '& > * + *': { borderTop: (t: Theme) => `1px solid ${panelDivider(t)}` },
+  p: { xs: 1.25, sm: 2 },
+  display: 'grid',
+  gap: { xs: 1.25, sm: 2 },
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+  bgcolor: 'background.default',
 } as const;
 
 /**

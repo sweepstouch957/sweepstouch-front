@@ -12,6 +12,13 @@ export const pageCount = (total: number, limit: number) =>
 export const pageSizes = (limit: number) =>
   PAGE_SIZES.includes(limit) ? PAGE_SIZES : [...PAGE_SIZES, limit].sort((a, b) => a - b);
 
+/** En el teléfono los dos botones se reparten el ancho. */
+const stepSx = {
+  ...kitButton.outline,
+  flex: { xs: '1 1 0', sm: '0 0 auto' },
+  minHeight: { xs: 44, sm: 40 },
+} as const;
+
 interface Props {
   page: number;
   limit: number;
@@ -37,7 +44,7 @@ export default function CampaignsPager({ page, limit, total, onPageChange, onLim
         borderTop: (t: Theme) => `1px solid ${panelDivider(t)}`,
       }}
     >
-      <Typography sx={{ flex: '1 1 120px', fontSize: 12.5, color: 'text.secondary' }}>
+      <Typography sx={{ flex: { xs: '1 1 100%', sm: '1 1 120px' }, textAlign: { xs: 'center', sm: 'left' }, fontSize: 12.5, color: 'text.secondary' }}>
         Página {page} de {pages}
       </Typography>
       <TextField
@@ -46,7 +53,7 @@ export default function CampaignsPager({ page, limit, total, onPageChange, onLim
         label="Por página"
         value={limit}
         onChange={(e) => onLimitChange(Number(e.target.value))}
-        sx={{ width: 104, '& .MuiOutlinedInput-root': { height: 40, borderRadius: '12px', fontSize: 13 } }}
+        sx={{ display: { xs: 'none', sm: 'inline-flex' }, width: 104, '& .MuiOutlinedInput-root': { height: 40, borderRadius: '12px', fontSize: 13 } }}
       >
         {pageSizes(limit).map((size) => (
           <MenuItem
@@ -61,14 +68,14 @@ export default function CampaignsPager({ page, limit, total, onPageChange, onLim
       <Button
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
-        sx={kitButton.outline}
+        sx={stepSx}
       >
         Anterior
       </Button>
       <Button
         disabled={page >= pages}
         onClick={() => onPageChange(page + 1)}
-        sx={kitButton.outline}
+        sx={stepSx}
       >
         Siguiente
       </Button>

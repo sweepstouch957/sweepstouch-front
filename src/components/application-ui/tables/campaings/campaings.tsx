@@ -28,9 +28,26 @@ function NetworkHeader() {
     <PageHeader
       eyebrow="Campañas"
       title="Todas las campañas"
-      description="Los mensajes que se mandan a los clientes de todas las tiendas: qué está por salir, qué ya se envió, a cuántos llegó y cuánto costó."
+      description={
+        // En el teléfono sobra: empuja la lista hacia abajo.
+        <Box
+          component="span"
+          sx={{ display: { xs: 'none', sm: 'inline' } }}
+        >
+          Los mensajes que se mandan a los clientes de todas las tiendas: qué está por salir, qué ya
+          se envió, a cuántos llegó y cuánto costó.
+        </Box>
+      }
       actions={
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        <Box
+          sx={{
+            display: { xs: 'grid', sm: 'flex' },
+            gridTemplateColumns: '1fr 1fr',
+            flexWrap: 'wrap',
+            gap: 1,
+            width: { xs: '100%', sm: 'auto' },
+          }}
+        >
           <ExportButton
             eventName="campaigns:export"
             emitOnly
@@ -51,7 +68,13 @@ function NetworkHeader() {
             component={Link}
             href="/admin/management/campaings/create"
             startIcon={<AddRoundedIcon />}
-            sx={kitButton.primary}
+            // Teléfono: arriba y a todo el ancho, es lo que más se usa.
+            sx={{
+              ...kitButton.primary,
+              order: { xs: -1, sm: 0 },
+              gridColumn: '1 / -1',
+              minHeight: { xs: 46, sm: 40 },
+            }}
           >
             Nueva campaña
           </Button>

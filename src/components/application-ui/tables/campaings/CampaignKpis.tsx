@@ -20,6 +20,21 @@ const linkBtn = {
   '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
 } as const;
 
+/** Teléfono: los números en UNA fila que se desliza (se asoma el siguiente), no apilados. */
+const swipeRowSx = {
+  '& > div': {
+    gridAutoFlow: { xs: 'column', sm: 'row' },
+    gridTemplateColumns: { xs: 'none', sm: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))' },
+    gridAutoColumns: { xs: '42%', sm: 'auto' },
+    gap: { xs: 1, sm: 1.5 },
+    overflowX: { xs: 'auto', sm: 'visible' },
+    scrollSnapType: { xs: 'x proximity', sm: 'none' },
+    scrollbarWidth: 'none',
+    '&::-webkit-scrollbar': { display: 'none' },
+    '& > *': { scrollSnapAlign: 'start' },
+  },
+} as const;
+
 const tileTone = (kpi: CampaignKpi) =>
   kpi.tone === 'error' || kpi.tone === 'warning' || kpi.tone === 'success' ? kpi.tone : 'neutral';
 
@@ -71,17 +86,19 @@ export function CampaignKpis({ stats, loading, scope, month }: Props) {
       component="section"
       aria-label="Resumen de mensajes"
     >
-      <StatRow>
-        {main.map((kpi) => (
-          <StatTile
-            key={kpi.id}
-            label={kpi.short || kpi.label}
-            value={mainLoading ? '—' : kpi.value}
-            hint={mainLoading ? ' ' : kpi.hint}
-            tone={kpi.id === 'rate' ? tileTone(kpi) : 'neutral'}
-          />
-        ))}
-      </StatRow>
+      <Box sx={swipeRowSx}>
+        <StatRow>
+          {main.map((kpi) => (
+            <StatTile
+              key={kpi.id}
+              label={kpi.short || kpi.label}
+              value={mainLoading ? '—' : kpi.value}
+              hint={mainLoading ? ' ' : kpi.hint}
+              tone={kpi.id === 'rate' ? tileTone(kpi) : 'neutral'}
+            />
+          ))}
+        </StatRow>
+      </Box>
 
       <Stack
         direction="row"

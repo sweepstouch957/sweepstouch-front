@@ -91,12 +91,27 @@ function ListFilterBar({ filters, setFilters, storeId, total }: BarProps) {
   return (
     <Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25, px: 2, py: 1.5 }}>
-        <Segmented
-          ariaLabel="Campañas por estado"
-          value={filters.status || ANY}
-          onChange={(next) => patch({ status: next === ANY ? '' : next })}
-          options={STATUS_TABS}
-        />
+        {/* En el teléfono las pestañas van en un renglón que se desliza con el dedo. */}
+        <Box
+          sx={{
+            flex: { xs: '1 1 100%', sm: '0 1 auto' },
+            minWidth: 0,
+            overflowX: { xs: 'auto', sm: 'visible' },
+            scrollbarWidth: 'none',
+            '&::-webkit-scrollbar': { display: 'none' },
+            '& > [role="group"]': {
+              flexWrap: { xs: 'nowrap', sm: 'wrap' },
+              maxWidth: { xs: 'none', sm: '100%' },
+            },
+          }}
+        >
+          <Segmented
+            ariaLabel="Campañas por estado"
+            value={filters.status || ANY}
+            onChange={(next) => patch({ status: next === ANY ? '' : next })}
+            options={STATUS_TABS}
+          />
+        </Box>
         <InputBase
           type="search"
           value={query}
@@ -104,14 +119,15 @@ function ListFilterBar({ filters, setFilters, storeId, total }: BarProps) {
           placeholder="Buscar por título…"
           inputProps={{ 'aria-label': 'Buscar campaña por título' }}
           sx={{
-            flex: '1 1 200px',
+            flex: { xs: '1 1 100%', sm: '1 1 200px' },
             minWidth: 0,
-            height: 40,
+            height: { xs: 44, sm: 40 },
             px: 1.75,
             borderRadius: '12px',
             border: '1px solid',
             borderColor: 'divider',
-            fontSize: 13.5,
+            // 16px en el teléfono: con menos, el iPhone hace zoom al tocar el campo.
+            fontSize: { xs: 16, sm: 13.5 },
             '&.Mui-focused': { borderColor: 'primary.main' },
           }}
         />
