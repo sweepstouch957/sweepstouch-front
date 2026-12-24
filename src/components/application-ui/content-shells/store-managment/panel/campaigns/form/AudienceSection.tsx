@@ -49,9 +49,8 @@ export default function AudienceSection({
           title="Toda la base activa"
         >
           <Typography
-            variant="h5"
-            fontWeight={800}
             component="span"
+            sx={{ fontSize: 18, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
           >
             {totalAudience.toLocaleString()}
           </Typography>{' '}

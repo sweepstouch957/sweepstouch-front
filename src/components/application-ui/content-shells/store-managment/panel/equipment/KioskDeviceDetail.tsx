@@ -1,146 +1,124 @@
 'use client';
 
 import * as React from 'react';
-import {
-  alpha, Box, Chip, CircularProgress, Collapse, Grid, LinearProgress, Stack, Typography, useTheme,
-} from '@mui/material';
-import {
-  CheckCircle, ErrorOutline, FiberManualRecord, History, PhoneAndroid, SettingsRemote,
-  SmartScreen, Wifi, WifiOff,
-} from '@mui/icons-material';
+import { alpha, Box, CircularProgress, Collapse, Stack, Typography } from '@mui/material';
+import { CheckCircle, ErrorOutline } from '@mui/icons-material';
 import type { DeviceActionName, KioskDevice } from '@/services/kiosk.service';
-import { tint, tintBorder } from '@/theme/semantic';
+import { PanelCard, StatusPill } from '../../panel-kit';
 import {
-  ADVANCED_ACTIONS, BatteryIcon, QUICK_ACTIONS, batteryColor, cajaLabel, formatClock, hasWifi,
+  ADVANCED_ACTIONS, QUICK_ACTIONS, REBOOT_ACTION, SCREENSHOT_ACTION, batteryText, cajaLabel,
+  capturedLabel, formatClock, hasWifi, lastSeenLabel, screenText,
   type ActionDef, type ActivityEntry, type ScreenshotState,
 } from './kiosk-constants';
-import { ActionPill, SectionToggle } from './kiosk-parts';
+import { ActionButton, ToggleRow } from './kiosk-parts';
 import { TabletFramePreview } from './TabletFramePreview';
 
-/* ─── Device Stats Grid ───────────────────────────────────────────────────── */
-function DeviceStatsGrid({ device }: { device: KioskDevice }) {
-  const t = useTheme();
-  const bColor = batteryColor(t, device.batteryLevel, device.isCharging);
-  const wifi = hasWifi(device);
-  const offColor = t.palette.text.disabled;
+const twoColumns = { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 } as const;
 
-  const stats = [
-    {
-      icon: <Box sx={{ color: bColor, display: 'flex' }}><BatteryIcon level={device.batteryLevel}
-charging={device.isCharging}
-size={14} /></Box>,
-      label: 'Batería',
-      value: `${device.batteryLevel}%${device.isCharging ? ' ⚡' : ''}`,
-      color: bColor,
-    },
-    {
-      icon: <SmartScreen sx={{ fontSize: 14, color: device.screenOn ? t.palette.info.main : offColor }} />,
-      label: 'Pantalla',
-      value: device.screenOn ? 'Encendida' : 'Apagada',
-      color: device.screenOn ? t.palette.info.main : offColor,
-    },
-    {
-      icon: wifi ? <Wifi sx={{ fontSize: 14, color: 'info.main' }} /> : <WifiOff sx={{ fontSize: 14, color: offColor }} />,
-      label: 'WiFi',
-      value: wifi ? device.wiFiNetwork : 'Sin WiFi',
-      color: wifi ? t.palette.info.main : offColor,
-    },
-    {
-      icon: <SmartScreen sx={{ fontSize: 14, color: 'primary.main' }} />,
-      label: 'App kiosko',
-      value: `v${device.kioskVersion || '—'}`,
-      color: t.palette.primary.main,
-    },
-    {
-      icon: <PhoneAndroid sx={{ fontSize: 14, color: 'info.main' }} />,
-      label: 'Android',
-      value: device.androidVersion || '—',
-      color: t.palette.info.main,
-    },
-    {
-      icon: <FiberManualRecord sx={{ fontSize: 9, color: 'text.secondary' }} />,
-      label: 'N.º de serie',
-      value: device.serial || (device.imei ? String(device.imei).slice(0, 12) + '…' : '—'),
-      color: t.palette.text.secondary,
-    },
+/** Los datos de la tablet en una rejilla de dos columnas separada por líneas. */
+function DeviceFacts({ device }: { device: KioskDevice }) {
+  const facts: [string, string][] = [
+    ['Batería', batteryText(device)],
+    ['Pantalla', screenText(device)],
+    ['WiFi', hasWifi(device) ? device.wiFiNetwork : 'Sin WiFi'],
+    ['Versión de la app', device.kioskVersion || 'Sin dato'],
+    ['Android', device.androidVersion || 'Sin dato'],
+    ['Última conexión', lastSeenLabel(device.lastSeen)],
   ];
-
   return (
-    <Grid container
-spacing={1}>
-      {stats.map((s, i) => (
-        <Grid item
-xs={6}
-key={i}>
-          <Box sx={{
-            p: 1.25, borderRadius: 2,
-            border: `1px solid ${t.palette.divider}`,
-            background: alpha(t.palette.text.primary, 0.025),
-          }}>
-            <Stack direction="row"
-alignItems="center"
-spacing={0.5}
-mb={0.35}>
-              {s.icon}
-              <Typography sx={{ fontSize: '0.58rem', color: t.palette.text.disabled, fontWeight: 700, letterSpacing: '0.06em' }}>
-                {s.label.toUpperCase()}
-              </Typography>
-            </Stack>
-            <Typography noWrap
-sx={{ fontSize: '0.73rem', fontWeight: 700, color: s.color }}>
-              {s.value}
-            </Typography>
-          </Box>
-        </Grid>
+    <Box
+      component="dl"
+      sx={{
+        ...twoColumns,
+        gap: '1px',
+        m: 0,
+        border: '1px solid',
+        borderColor: 'divider',
+        borderRadius: '12px',
+        overflow: 'hidden',
+        bgcolor: 'divider',
+      }}
+    >
+      {facts.map(([label, value]) => (
+        <Box
+          key={label}
+          sx={{ bgcolor: 'background.paper', px: 1.5, py: 1.1, minWidth: 0 }}
+        >
+          <Typography
+            component="dt"
+            sx={{ fontSize: 12, color: 'text.secondary' }}
+          >
+            {label}
+          </Typography>
+          <Typography
+            component="dd"
+            noWrap
+            title={value}
+            sx={{ m: 0, fontSize: 13.5, fontWeight: 700 }}
+          >
+            {value}
+          </Typography>
+        </Box>
       ))}
-    </Grid>
+    </Box>
   );
 }
 
-/* ─── Activity Log ────────────────────────────────────────────────────────── */
-function ActivityLogPanel({ entries }: { entries: ActivityEntry[] }) {
-  const t = useTheme();
+/** Las órdenes enviadas a esta tablet desde que se abrió la página, con su resultado. */
+function ActivityLog({ entries }: { entries: ActivityEntry[] }) {
   if (entries.length === 0) {
     return (
-      <Box sx={{ py: 2.5, textAlign: 'center' }}>
-        <History sx={{ fontSize: 20, color: t.palette.text.disabled, mb: 0.5 }} />
-        <Typography sx={{ fontSize: '0.7rem', color: t.palette.text.disabled }}>
-          Sin acciones recientes
-        </Typography>
-      </Box>
+      <Typography sx={{ py: 1, fontSize: 12.5, color: 'text.secondary' }}>
+        Todavía no le mandaste ninguna orden.
+      </Typography>
     );
   }
-
   return (
-    <Stack spacing={0.5}
-sx={{ maxHeight: 200, overflowY: 'auto' }}>
-      {entries.map((e) => (
-        <Box key={e.id}
-sx={{
-          display: 'flex', alignItems: 'center', gap: 1,
-          px: 1.25, py: 0.75, borderRadius: 1.5,
-          background: alpha(t.palette.text.primary, 0.02),
-          border: `1px solid ${t.palette.divider}`,
-          transition: 'background 0.1s',
-        }}>
-          {e.status === 'pending' && <CircularProgress size={12}
-sx={{ color: 'info.main', flexShrink: 0 }} />}
-          {e.status === 'success' && <CheckCircle sx={{ fontSize: 14, color: 'success.main', flexShrink: 0 }} />}
-          {e.status === 'error'   && <ErrorOutline sx={{ fontSize: 14, color: 'error.main', flexShrink: 0 }} />}
-
-          <Box flex={1}
-minWidth={0}>
-            <Typography noWrap
-sx={{ fontSize: '0.68rem', fontWeight: 600, color: t.palette.text.secondary }}>
-              {e.label}
+    <Stack
+      component="ul"
+      sx={{ m: 0, p: 0, listStyle: 'none', maxHeight: 200, overflowY: 'auto' }}
+    >
+      {entries.map((entry) => (
+        <Box
+          component="li"
+          key={entry.id}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            py: 0.75,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            '&:first-of-type': { borderTop: 0 },
+          }}
+        >
+          {entry.status === 'pending' && (
+            <CircularProgress
+              size={14}
+              sx={{ flexShrink: 0 }}
+            />
+          )}
+          {entry.status === 'success' && (
+            <CheckCircle sx={{ fontSize: 16, color: 'success.main', flexShrink: 0 }} />
+          )}
+          {entry.status === 'error' && (
+            <ErrorOutline sx={{ fontSize: 16, color: 'error.main', flexShrink: 0 }} />
+          )}
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography
+              noWrap
+              sx={{ fontSize: 13, fontWeight: 600 }}
+            >
+              {entry.label}
             </Typography>
-            {e.errorMsg && (
-              <Typography sx={{ fontSize: '0.58rem', color: 'error.main' }}>{e.errorMsg}</Typography>
+            {entry.errorMsg && (
+              <Typography sx={{ fontSize: 12, color: 'error.main' }}>{entry.errorMsg}</Typography>
             )}
           </Box>
-
-          <Typography sx={{ fontSize: '0.58rem', color: t.palette.text.disabled, flexShrink: 0, fontFamily: 'monospace' }}>
-            {formatClock(e.timestamp, true)}
+          <Typography
+            sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}
+          >
+            {formatClock(entry.timestamp, true)}
           </Typography>
         </Box>
       ))}
@@ -148,221 +126,140 @@ sx={{ fontSize: '0.68rem', fontWeight: 600, color: t.palette.text.secondary }}>
   );
 }
 
-/* ─── Device Detail View ──────────────────────────────────────────────────── */
-export function KioskDeviceDetail({ device, onAction, loadingAction, activityLog, screenshot, onClearScreenshot, onImgError }: {
+/**
+ * Detalle de la tablet elegida: su pantalla, sus datos y las órdenes que se le
+ * pueden mandar. Presentacional: el shell confirma y ejecuta cada orden.
+ */
+export function KioskDeviceDetail({ device, onAction, loadingAction, activityLog, screenshot, onImgError }: {
   device: KioskDevice;
   onAction: (identifier: string, action: ActionDef) => void;
   loadingAction: DeviceActionName | null;
   activityLog: ActivityEntry[];
   screenshot?: ScreenshotState;
-  onClearScreenshot?: () => void;
   onImgError?: () => void;
 }) {
-  const t = useTheme();
   const [showAdvanced, setShowAdvanced] = React.useState(false);
-  const [showLog, setShowLog] = React.useState(true);
-  const bColor = batteryColor(t, device.batteryLevel, device.isCharging);
+  const [showLog, setShowLog] = React.useState(false);
+  const busy = loadingAction !== null;
+  const capturing = screenshot?.status === 'capturing';
+  const model = [device.model, device.serial && `Serie ${device.serial}`].filter(Boolean).join(' · ');
+
+  const button = (def: ActionDef, fullWidth = false) => (
+    <ActionButton
+      key={def.action}
+      def={def}
+      fullWidth={fullWidth}
+      loading={loadingAction === def.action}
+      disabled={busy}
+      onClick={() => onAction(device.identifier, def)}
+    />
+  );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-
-      {/* Device header */}
-      <Box sx={{
-        p: 2, borderRadius: 2.5,
-        border: `1px solid ${t.palette.divider}`,
-        background: alpha(t.palette.text.primary, 0.025),
-        backgroundImage: device.online
-          ? `radial-gradient(ellipse at top right, ${tint(t, 'success', 0.04)} 0%, transparent 60%)`
-          : 'none',
-      }}>
-        <Stack direction="row"
-alignItems="center"
-spacing={1.5}>
-          <Box sx={{
-            width: 44, height: 44, borderRadius: 2, flexShrink: 0,
-            background: device.online
-              ? `linear-gradient(135deg, ${tint(t, 'success', 0.18)}, ${tint(t, 'info', 0.1)})`
-              : alpha(t.palette.text.primary, 0.06),
-            border: `1.5px solid ${device.online ? tintBorder(t, 'success', 0.3) : t.palette.divider}`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: device.online ? t.palette.success.main : t.palette.text.secondary,
-          }}>
-            <PhoneAndroid sx={{ fontSize: 24 }} />
-          </Box>
-          <Box flex={1}
-minWidth={0}>
-            <Typography variant="subtitle1"
-fontWeight={800}
-noWrap
-sx={{ letterSpacing: '-0.02em', color: t.palette.text.primary }}>
-              {cajaLabel(device.name)}
-            </Typography>
-            <Typography noWrap
-title={device.name}
-sx={{ fontSize: '0.72rem', color: t.palette.text.secondary }}>
-              {[device.model, device.brand, device.serial && `S/N ${device.serial}`].filter(Boolean).join(' · ')}
-            </Typography>
-            <Typography noWrap
-title={device.name}
-sx={{ fontSize: '0.62rem', color: t.palette.text.disabled, fontFamily: 'monospace' }}>
-              {device.name}
-            </Typography>
-          </Box>
-          <Chip
-            label={device.online ? '● En línea' : '○ Sin conexión'}
-            size="small"
-            sx={{
-              height: 24, fontSize: '0.68rem', fontWeight: 700, flexShrink: 0,
-              bgcolor: device.online ? tint(t, 'success', 0.1) : alpha(t.palette.text.primary, 0.06),
-              color: device.online ? t.palette.success.main : t.palette.text.secondary,
-              border: `1px solid ${device.online ? tintBorder(t, 'success', 0.3) : t.palette.divider}`,
-            }}
-          />
-        </Stack>
-      </Box>
-
-      {/* Tablet preview + stats two-column */}
-      <Grid container
-spacing={2}
-alignItems="flex-start">
-        <Grid item
-xs={12}
-sm={5}>
-          <Box sx={{
-            borderRadius: 2.5,
-            border: `1px solid ${t.palette.divider}`,
-            background: t.palette.mode === 'dark'
-              ? 'radial-gradient(ellipse at center, rgba(15,23,42,0.8) 0%, rgba(8,12,24,0.95) 100%)'
-              : alpha(t.palette.common.black, 0.03),
-          }}>
-            <TabletFramePreview device={device}
-screenshot={screenshot}
-onClearScreenshot={onClearScreenshot}
-onImgError={onImgError} />
-          </Box>
-          {/* El dibujo de la tablet no es su pantalla: que no se confunda con una captura. */}
-          {(!screenshot || screenshot.status === 'idle') && (
-            <Typography sx={{ fontSize: '0.62rem', color: t.palette.text.disabled, textAlign: 'center', mt: 0.75 }}>
-              Vista simulada. Usa «Captura» para ver la pantalla real.
-            </Typography>
-          )}
-        </Grid>
-
-        <Grid item
-xs={12}
-sm={7}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: { xs: 0, sm: 0.5 } }}>
-            {/* Stats */}
-            <Box sx={{ p: 1.75, borderRadius: 2.5, border: `1px solid ${t.palette.divider}`, background: alpha(t.palette.text.primary, 0.025) }}>
-              <Typography sx={{ fontSize: '0.6rem', fontWeight: 700, color: t.palette.text.secondary, letterSpacing: '0.08em', mb: 1.25 }}>
-                ESTADO DEL DISPOSITIVO
-              </Typography>
-              <DeviceStatsGrid device={device} />
-            </Box>
-
-            {/* Battery bar */}
-            <Box sx={{ p: 1.75, borderRadius: 2.5, border: `1px solid ${t.palette.divider}`, background: alpha(t.palette.text.primary, 0.025) }}>
-              <Stack direction="row"
-justifyContent="space-between"
-alignItems="center"
-mb={1}>
-                <Stack direction="row"
-alignItems="center"
-spacing={0.5}>
-                  <Box sx={{ color: bColor, display: 'flex', alignItems: 'center' }}>
-                    <BatteryIcon level={device.batteryLevel}
-charging={device.isCharging}
-size={13} />
-                  </Box>
-                  <Typography sx={{ fontSize: '0.62rem', color: t.palette.text.secondary, fontWeight: 600 }}>
-                    Nivel de batería{device.isCharging ? ' · cargando' : ''}
-                  </Typography>
-                </Stack>
-                <Typography sx={{ fontSize: '0.72rem', color: bColor, fontWeight: 800, fontFamily: 'monospace' }}>
-                  {device.batteryLevel}%
-                </Typography>
-              </Stack>
-              <LinearProgress
-                variant="determinate"
-                value={device.batteryLevel}
-                sx={{
-                  height: 7, borderRadius: 4,
-                  bgcolor: alpha(bColor, 0.1),
-                  '& .MuiLinearProgress-bar': {
-                    bgcolor: bColor, borderRadius: 4,
-                    transition: 'width 1.2s cubic-bezier(0.4,0,0.2,1)',
-                  },
-                }}
-              />
-            </Box>
-          </Box>
-        </Grid>
-      </Grid>
-
-      {/* Quick Actions */}
-      <Box sx={{ borderRadius: 2.5, border: `1px solid ${t.palette.divider}`, overflow: 'hidden' }}>
-        <Box sx={{ px: 1.75, pt: 1.5, pb: 1.25, background: alpha(t.palette.text.primary, 0.025) }}>
-          <Typography sx={{ fontSize: '0.6rem', fontWeight: 700, color: t.palette.text.secondary, letterSpacing: '0.08em', mb: 1.25 }}>
-            ACCIONES RÁPIDAS
+    <PanelCard
+      component="aside"
+      aria-label={`Detalle de ${cajaLabel(device.name)}`}
+      sx={{ p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.75 }}
+    >
+      <Stack
+        direction="row"
+        alignItems="center"
+        gap={1.25}
+      >
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography
+            component="h2"
+            noWrap
+            sx={{ m: 0, fontSize: 15, fontWeight: 700 }}
+          >
+            {cajaLabel(device.name)}
           </Typography>
-          <Stack direction="row"
-flexWrap="wrap"
-gap={0.75}>
-            {QUICK_ACTIONS.map((a) => (
-              <ActionPill
-                key={a.action}
-def={a}
-                loading={loadingAction === a.action}
-                disabled={loadingAction !== null || (a.action === 'screenshot' && screenshot?.status === 'capturing')}
-                onClick={() => onAction(device.identifier, a)}
-              />
-            ))}
-          </Stack>
+          <Typography
+            noWrap
+            title={device.name}
+            sx={{ fontSize: 12.5, color: 'text.secondary' }}
+          >
+            {model || device.name}
+          </Typography>
         </Box>
-      </Box>
+        <StatusPill
+          label={device.online ? 'En línea' : 'Sin conexión'}
+          tone={device.online ? 'success' : 'error'}
+        />
+      </Stack>
 
-      {/* Advanced Actions */}
-      <Box sx={{ borderRadius: 2.5, border: `1px solid ${t.palette.divider}`, overflow: 'hidden' }}>
-        <SectionToggle
-          label="ACCIONES AVANZADAS"
-          icon={<SettingsRemote sx={{ fontSize: 14 }} />}
+      <TabletFramePreview
+        device={device}
+        screenshot={screenshot}
+        onImgError={onImgError}
+      />
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        gap={1.25}
+      >
+        <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+          {screenshot?.status === 'ready' ? capturedLabel(screenshot.capturedAt) : 'Sin captura a la vista'}
+        </Typography>
+        <ActionButton
+          def={SCREENSHOT_ACTION}
+          loading={loadingAction === 'screenshot' || capturing}
+          disabled={busy || capturing}
+          onClick={() => onAction(device.identifier, SCREENSHOT_ACTION)}
+        />
+      </Stack>
+
+      <DeviceFacts device={device} />
+
+      <Box sx={twoColumns}>{QUICK_ACTIONS.map((def) => button(def))}</Box>
+
+      <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: 1 }}>
+        <ToggleRow
+          label="Soporte avanzado"
           open={showAdvanced}
-          onToggle={() => setShowAdvanced(p => !p)}
+          onToggle={() => setShowAdvanced((open) => !open)}
         />
-        <Collapse in={showAdvanced}>
-          <Box sx={{ px: 1.75, pb: 1.5, pt: 1.25, background: alpha(t.palette.common.black, t.palette.mode === 'dark' ? 0.2 : 0.03), borderTop: `1px solid ${t.palette.divider}` }}>
-            <Stack direction="row"
-flexWrap="wrap"
-gap={0.75}>
-              {ADVANCED_ACTIONS.map((a) => (
-                <ActionPill
-                  key={a.action}
-def={a}
-                  loading={loadingAction === a.action}
-                  disabled={loadingAction !== null}
-                  onClick={() => onAction(device.identifier, a)}
-                />
-              ))}
-            </Stack>
-          </Box>
+        <Collapse
+          in={showAdvanced}
+          unmountOnExit
+        >
+          <Stack
+            gap={1}
+            sx={{ mt: 0.75 }}
+          >
+            <Box sx={twoColumns}>{ADVANCED_ACTIONS.map((def) => button(def))}</Box>
+            {button(REBOOT_ACTION, true)}
+            <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.5 }}>
+              Reiniciar la tablet la deja fuera unos 2 minutos. Siempre pide confirmación.
+            </Typography>
+          </Stack>
         </Collapse>
       </Box>
 
-      {/* Activity Log */}
-      <Box sx={{ borderRadius: 2.5, border: `1px solid ${t.palette.divider}`, overflow: 'hidden' }}>
-        <SectionToggle
-          label="REGISTRO DE ACCIONES"
-          icon={<History sx={{ fontSize: 14 }} />}
+      <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: 1 }}>
+        <ToggleRow
+          label="Órdenes enviadas"
+          count={activityLog.length}
           open={showLog}
-          onToggle={() => setShowLog(p => !p)}
-          badge={activityLog.length}
+          onToggle={() => setShowLog((open) => !open)}
         />
-        <Collapse in={showLog}>
-          <Box sx={{ px: 1.5, pb: 1.5, pt: 1, background: alpha(t.palette.common.black, t.palette.mode === 'dark' ? 0.2 : 0.03), borderTop: `1px solid ${t.palette.divider}` }}>
-            <ActivityLogPanel entries={activityLog} />
+        <Collapse
+          in={showLog}
+          unmountOnExit
+        >
+          <Box
+            sx={{
+              mt: 0.5,
+              px: 1.5,
+              borderRadius: '12px',
+              bgcolor: (t) => alpha(t.palette.text.primary, 0.03),
+            }}
+          >
+            <ActivityLog entries={activityLog} />
           </Box>
         </Collapse>
       </Box>
-    </Box>
+    </PanelCard>
   );
 }

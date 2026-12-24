@@ -62,7 +62,7 @@ const MODES: {
     title: 'Opción C: Dejar activos sólo los del archivo',
     help: (
       <>
-        Activa los teléfonos del archivo e <strong>INACTIVA A TODOS LOS DEMÁS</strong> clientes de
+        Activa los teléfonos del archivo e <strong>inactiva a todos los demás</strong> clientes de
         esta tienda. Quien respondió STOP no se activa.
       </>
     ),

@@ -1,10 +1,10 @@
 'use client';
 
 import { useKioskDevices } from '@/hooks/fetching/kiosk/useKioskDevices';
-import { campaignClient } from '@/services/campaing.service';
+import { campaignClient, type FilterStatsResponse } from '@/services/campaing.service';
 import type { Store } from '@/services/store.service';
 import { useQuery } from '@tanstack/react-query';
-import { MERCHANT_ORIGIN, merchantSwitchUrl } from 'src/utils/sweepstouch-urls';
+import { format, subDays } from 'date-fns';
 import MerchantAccessCard from './MerchantAccessCard';
 import { buildProfileValues } from './profile-form';
 import { ProfileKpis, StoreHealthCard, type ProfileSummaryData } from './ProfileSummary';
@@ -15,11 +15,27 @@ import { useSaveStoreProfile } from './use-save-store-profile';
 /** Campañas que ya salieron: completadas o en curso. Borradores, agendadas y canceladas no. */
 const SENT_STATUSES = ['completed', 'active'];
 
+const FIVE_MINUTES = 1000 * 60 * 5;
+
+/** Cuántas campañas ya salieron; `null` mientras no hay respuesta. */
+const sentCount = (stats: FilterStatsResponse | undefined): number | null =>
+  stats ? SENT_STATUSES.reduce((sum, status) => sum + (stats.byStatus?.[status] ?? 0), 0) : null;
+
 /**
  * Perfil de la tienda (`?tag=general-info`). Contenedor: junta los datos del
  * servidor y se los pasa al formulario y a las tarjetas, que sólo pintan.
  */
-export default function StoreProfilePanel({ store }: { store: Store }) {
+export default function StoreProfilePanel({
+  store,
+  onGoToSection,
+}: {
+  store: Store;
+  /**
+   * Abre otra sección del panel (`equipment`, `campaigns`). Con ella, los
+   * pendientes de "Salud de la tienda" llevan a donde se resuelven.
+   */
+  onGoToSection?: (id: string) => void;
+}) {
   const storeId = String(store._id);
   const saveProfile = useSaveStoreProfile(storeId);
   const merchantAccess = useMerchantAccess(store);
@@ -28,47 +44,51 @@ export default function StoreProfilePanel({ store }: { store: Store }) {
   const campaignStats = useQuery({
     queryKey: ['store-campaign-stats', store._id],
     enabled: Boolean(store._id),
-    staleTime: 1000 * 60 * 5,
+    staleTime: FIVE_MINUTES,
     queryFn: () => campaignClient.getFilterStats({ storeId }),
+  });
+
+  // Las de los últimos 7 días, para saber si la tienda está recibiendo campañas.
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const weekAgo = format(subDays(new Date(), 6), 'yyyy-MM-dd');
+  const weekStats = useQuery({
+    queryKey: ['store-campaign-stats', store._id, 'week', weekAgo],
+    enabled: Boolean(store._id),
+    staleTime: FIVE_MINUTES,
+    queryFn: () => campaignClient.getFilterStats({ storeId, startDate: weekAgo, endDate: today }),
   });
 
   // La misma consulta (y caché) que el menú lateral y "Tablets y equipos": un solo conteo.
   const kioskDevices = useKioskDevices(store.id || '');
+  const devices = kioskDevices.data;
 
   const saved = buildProfileValues(store);
-  const stats = campaignStats.data;
   const summary: ProfileSummaryData = {
     audience: store.customerCount ?? 0,
-    campaignsSent: campaignStats.isLoading
-      ? null
-      : SENT_STATUSES.reduce((sum, status) => sum + (stats?.byStatus?.[status] ?? 0), 0),
-    audienceReached: stats?.messages ? (stats.messages.totalAudience ?? 0) : null,
-    tablets: kioskDevices.isLoading
-      ? null
-      : kioskDevices.data?.length || store.equipment?.length || 0,
-    membershipType: saved.membershipType,
+    campaignsSent: sentCount(campaignStats.data),
+    campaignsThisWeek: sentCount(weekStats.data),
+    tablets: devices
+      ? { online: devices.filter((device) => device.online).length, total: devices.length }
+      : null,
     startContractDate: saved.startContractDate,
-    status: saved.status,
     contracts: saved.contracts.length,
     contacts: saved.contactInfo.length,
   };
-
-  const merchantCode = merchantAccess.credentials.accessCode;
 
   return (
     <StoreProfileForm
       store={store}
       saving={saveProfile.isPending}
       onSubmit={saveProfile.mutateAsync}
-      merchantUrl={merchantCode ? merchantSwitchUrl(merchantCode) : MERCHANT_ORIGIN}
       kpis={<ProfileKpis data={summary} />}
-      merchantAccess={
-        <MerchantAccessCard
-          access={merchantAccess}
-          slug={saved.slug}
+      merchantAccess={<MerchantAccessCard access={merchantAccess} />}
+      renderHealth={(goToTab) => (
+        <StoreHealthCard
+          data={summary}
+          onGoToTab={goToTab}
+          onGoToSection={onGoToSection}
         />
-      }
-      health={<StoreHealthCard data={summary} />}
+      )}
     />
   );
 }

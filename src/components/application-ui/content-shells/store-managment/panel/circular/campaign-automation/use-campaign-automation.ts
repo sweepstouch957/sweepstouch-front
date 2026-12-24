@@ -106,9 +106,9 @@ export function useReadArtByHand(storeSlug: string) {
     onSuccess: (d) => {
       toast.success(
         d.mode === 'background'
-          ? `Los robots están leyendo el arte de la campaña${
+          ? `La IA está leyendo el arte de la campaña${
               d.publish ? '' : ' (queda en un borrador)'
-            }. Sigue el avance en Agentes IA.`
+            }. Sigue el avance en Ajustes → Avanzado.`
           : d.mode === 'added'
           ? d.added
             ? `${d.added} productos nuevos sumados desde la campaña (de ${d.found} encontrados)`

@@ -29,7 +29,7 @@ export function DeleteProductDialog({
       maxWidth="xs"
       fullWidth
     >
-      <DialogTitle>¿Eliminar del catálogo?</DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>¿Eliminar de la lista?</DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"

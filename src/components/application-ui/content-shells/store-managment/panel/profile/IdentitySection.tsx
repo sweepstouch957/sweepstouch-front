@@ -1,93 +1,119 @@
 'use client';
 
-import BadgeRounded from '@mui/icons-material/BadgeRounded';
-import Facebook from '@mui/icons-material/Facebook';
-import Instagram from '@mui/icons-material/Instagram';
-import LanguageRounded from '@mui/icons-material/LanguageRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
-import { alpha, Box, Button, CircularProgress, Stack, TextField, useTheme } from '@mui/material';
+import { Box, Button, CircularProgress, Stack } from '@mui/material';
 import React from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { linktreeUrl } from 'src/utils/sweepstouch-urls';
-import { Field, FieldGrid, PanelCard, SectionHeader, StatusPill } from '../../panel-kit';
-import {
-  BUSINESS_TYPE_LABEL,
-  STATUS_META,
-  STATUS_REASON_KEY,
-  statusMeta,
-  type StoreStatus,
-} from './constants';
+import { BUSINESS_TYPE_LABEL, SECTION_TITLE } from './constants';
 import { calendarDateLabel } from './dates';
-import {
-  ControlledTextCell,
-  DataField,
-  SelectCell,
-  TextCell,
-  type SectionProps,
-} from './form-fields';
+import { CardActions, DataRow, SelectCell, TextCell, type SectionProps } from './form-fields';
+import { cardButton, ProfileCard, Rows } from './profile-card';
 import type { ProfileFormValues } from './profile-form';
 import { useUploadStoreImage } from './use-profile-uploads';
 
-const STATUS_OPTIONS: Record<string, string> = Object.fromEntries(
-  Object.entries(STATUS_META).map(([value, meta]) => [value, meta.label])
-);
+type ImageField = 'image' | 'storePhoto';
 
-const SOCIAL_LINKS = [
-  { key: 'facebook', label: 'Facebook', placeholder: 'facebook.com/tu-tienda' },
-  { key: 'instagram', label: 'Instagram', placeholder: 'instagram.com/tu-tienda' },
-  { key: 'website', label: 'Sitio web', placeholder: 'tu-tienda.com' },
-] as const;
+const thumbSx = (contain?: boolean) => ({
+  display: 'block',
+  width: contain ? 44 : 76,
+  height: 44,
+  objectFit: contain ? 'contain' : 'cover',
+  borderRadius: '8px',
+  border: '1px solid',
+  borderColor: 'divider',
+  bgcolor: 'background.paper',
+});
 
-/** Foto de la fachada: se sube al elegirla y viaja con el siguiente "Guardar". */
-function StorePhotoInput() {
+/** La imagen guardada, en miniatura: un clic la abre a tamaño real. */
+function ImageThumb({ src, alt, contain }: { src: string; alt: string; contain?: boolean }) {
+  return (
+    <Box
+      component="a"
+      href={src}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Abrir la imagen"
+      sx={{ display: 'inline-block' }}
+    >
+      <Box
+        component="img"
+        src={src}
+        alt={alt}
+        sx={thumbSx(contain)}
+      />
+    </Box>
+  );
+}
+
+/** Una imagen de la tienda: se sube al elegirla y viaja con el siguiente "Guardar". */
+function ImageInput({
+  name,
+  folder,
+  alt,
+  contain,
+}: {
+  name: ImageField;
+  folder: 'store-images' | 'store-photos';
+  alt: string;
+  /** Logo: se ve entero, sin recortar, y no se puede dejar vacío. */
+  contain?: boolean;
+}) {
   const { control, setValue } = useFormContext<ProfileFormValues>();
-  const photo = useWatch({ control, name: 'storePhoto' });
-  const upload = useUploadStoreImage('store-photos');
+  const current = useWatch({ control, name });
+  const upload = useUploadStoreImage(folder);
 
   const handlePick = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     upload.mutate(file, {
-      onSuccess: (url) => setValue('storePhoto', url, { shouldDirty: true }),
+      onSuccess: (url) => setValue(name, url, { shouldDirty: true }),
     });
   };
 
   return (
     <Stack
       direction="row"
-      spacing={1.5}
+      flexWrap="wrap"
+      useFlexGap
+      gap={1}
       alignItems="center"
+      justifyContent="flex-end"
     >
-      {photo && (
+      {current && (
         <Box
           component="img"
-          src={photo}
-          alt="Foto de la tienda"
-          sx={{ width: 96, height: 64, objectFit: 'cover', borderRadius: 1 }}
+          src={current}
+          alt={alt}
+          sx={thumbSx(contain)}
         />
       )}
       <Button
         component="label"
-        size="small"
-        variant="outlined"
         disabled={upload.isPending}
-        startIcon={upload.isPending ? <CircularProgress size={14} /> : <StorefrontRounded />}
+        startIcon={
+          upload.isPending ? (
+            <CircularProgress
+              size={13}
+              color="inherit"
+            />
+          ) : undefined
+        }
+        sx={cardButton.outline}
       >
-        {photo ? 'Cambiar foto' : 'Subir foto'}
+        {upload.isPending ? 'Subiendo…' : current ? 'Cambiar imagen' : 'Subir imagen'}
         <input
           hidden
           type="file"
           accept="image/*"
+          aria-label={alt}
           onChange={handlePick}
         />
       </Button>
-      {photo && (
+      {current && !contain && (
         <Button
-          size="small"
           color="error"
-          onClick={() => setValue('storePhoto', '', { shouldDirty: true })}
+          onClick={() => setValue(name, '', { shouldDirty: true })}
+          sx={{ minHeight: 34, textTransform: 'none', fontSize: 13, fontWeight: 600 }}
         >
           Quitar
         </Button>
@@ -96,186 +122,27 @@ function StorePhotoInput() {
   );
 }
 
-/** El motivo vive pegado al estado que lo explica, y escribe en la clave de ese estado. */
-function StatusReasonInput() {
-  const { control } = useFormContext<ProfileFormValues>();
-  const status = useWatch({ control, name: 'status' });
-  const reasonKey = STATUS_REASON_KEY[status];
-  if (!reasonKey) return null;
-
+/** Identidad: cómo se llama la tienda y cómo se la contacta. */
+export default function IdentitySection({ saved, editing, actions }: SectionProps) {
   return (
-    <DataField
-      editing
-      label={`Motivo · ${statusMeta(status).label}`}
-      span={2}
-      input={
-        <TextCell
-          // Cada estado tiene su propio campo: al cambiar de estado se monta el suyo.
-          key={reasonKey}
-          name={reasonKey}
-          placeholder="Remodelación, deuda pendiente, cierre…"
-        />
-      }
-    />
-  );
-}
-
-function SocialLinksInputs() {
-  const { register } = useFormContext<ProfileFormValues>();
-  return (
-    <Stack
-      spacing={1}
-      sx={{ mt: 0.5 }}
+    <ProfileCard
+      title={SECTION_TITLE.identidad}
+      hint="Nombre y contacto de la tienda."
+      action={<CardActions {...actions} />}
     >
-      {SOCIAL_LINKS.map(({ key, label, placeholder }) => {
-        const { ref, ...field } = register(`socialLinks.${key}`);
-        return (
-          <TextField
-            key={key}
-            size="small"
-            fullWidth
-            label={label}
-            placeholder={placeholder}
-            inputRef={ref}
-            {...field}
-            // No controlado: la etiqueta no se entera del valor, así que va siempre arriba.
-            InputLabelProps={{ shrink: true }}
-          />
-        );
-      })}
-    </Stack>
-  );
-}
-
-/** Los enlaces que la tienda enseña al cliente. Los que faltan se ven, en
-    punteado: un hueco visible se llena; uno invisible no existe. */
-function PublicLinks({ saved, onEdit }: { saved: ProfileFormValues; onEdit: () => void }) {
-  const theme = useTheme();
-  const links = [
-    {
-      key: 'linktree',
-      label: 'Linktree',
-      href: linktreeUrl(saved.slug),
-      icon: <LinkRounded sx={{ fontSize: 15, color: 'success.main' }} />,
-    },
-    {
-      key: 'facebook',
-      label: 'Facebook',
-      href: saved.socialLinks.facebook,
-      icon: <Facebook sx={{ fontSize: 15, color: 'info.main' }} />,
-    },
-    {
-      key: 'instagram',
-      label: 'Instagram',
-      href: saved.socialLinks.instagram,
-      icon: <Instagram sx={{ fontSize: 15, color: 'secondary.main' }} />,
-    },
-    {
-      key: 'website',
-      label: 'Sitio web',
-      href: saved.socialLinks.website,
-      icon: <LanguageRounded sx={{ fontSize: 15, color: 'text.disabled' }} />,
-    },
-  ];
-  const chipSx = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 0.75,
-    height: 28,
-    px: 1.4,
-    borderRadius: '9px',
-    fontSize: 12,
-    fontWeight: 650,
-  };
-
-  return (
-    <Stack
-      direction="row"
-      gap={0.9}
-      useFlexGap
-      flexWrap="wrap"
-      sx={{ mt: 0.25 }}
-    >
-      {links.map((link) =>
-        link.href ? (
-          <Box
-            key={link.key}
-            component="a"
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            sx={{
-              ...chipSx,
-              bgcolor: alpha(theme.palette.text.primary, 0.05),
-              color: 'text.secondary',
-              textDecoration: 'none',
-              '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.09) },
-            }}
-          >
-            {link.icon}
-            {link.label}
-          </Box>
-        ) : (
-          <Box
-            key={link.key}
-            role="button"
-            tabIndex={0}
-            onClick={onEdit}
-            onKeyDown={(event: React.KeyboardEvent) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onEdit();
-              }
-            }}
-            sx={{
-              ...chipSx,
-              border: `1px dashed ${theme.palette.divider}`,
-              color: 'text.disabled',
-              cursor: 'pointer',
-              '&:hover': { color: 'text.secondary' },
-            }}
-          >
-            + {link.label}
-          </Box>
-        )
-      )}
-    </Stack>
-  );
-}
-
-/** Identidad, imagen y enlaces: lo que ve el cliente. */
-export default function IdentitySection({
-  saved,
-  editing,
-  action,
-  onEdit,
-}: SectionProps & { onEdit: () => void }) {
-  const status = statusMeta(saved.status);
-  const reasonKey = STATUS_REASON_KEY[saved.status as StoreStatus];
-  const savedReason = reasonKey ? saved[reasonKey] : '';
-
-  return (
-    <PanelCard>
-      <SectionHeader
-        icon={<BadgeRounded sx={{ fontSize: 18, color: 'primary.main' }} />}
-        title="Identidad, imagen y enlaces"
-        hint="Lo que ve el cliente"
-        action={action}
-      />
-      <FieldGrid min={190}>
-        <DataField
+      <Rows>
+        <DataRow
           editing={editing}
           label="Nombre comercial"
           value={saved.name}
-          span={2}
           input={
-            <ControlledTextCell
+            <TextCell
               name="name"
               placeholder="Nombre de la tienda"
             />
           }
         />
-        <DataField
+        <DataRow
           editing={editing}
           label="Teléfono"
           value={saved.phoneNumber}
@@ -286,7 +153,7 @@ export default function IdentitySection({
             />
           }
         />
-        <DataField
+        <DataRow
           editing={editing}
           label="Email"
           value={saved.email}
@@ -298,37 +165,7 @@ export default function IdentitySection({
             />
           }
         />
-        <DataField
-          editing={editing}
-          label="Foto de la tienda física"
-          span={2}
-          empty="Sin foto"
-          value={
-            saved.storePhoto ? (
-              <Box
-                component="img"
-                src={saved.storePhoto}
-                alt="Foto de la tienda"
-                sx={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 1.5 }}
-              />
-            ) : undefined
-          }
-          input={<StorePhotoInput />}
-        />
-        <DataField
-          editing={editing}
-          label="Slug"
-          value={saved.slug}
-          mono
-          input={
-            <TextCell
-              name="slug"
-              mono
-              placeholder="mi-tienda"
-            />
-          }
-        />
-        <DataField
+        <DataRow
           editing={editing}
           label="Rubro"
           value={BUSINESS_TYPE_LABEL[saved.businessType] ?? 'Sin clasificar'}
@@ -339,24 +176,9 @@ export default function IdentitySection({
             />
           }
         />
-        <Field label="Estado">
-          {editing ? (
-            <SelectCell
-              name="status"
-              options={STATUS_OPTIONS}
-            />
-          ) : (
-            <Box sx={{ mt: 0.25 }}>
-              <StatusPill
-                label={status.label.toUpperCase()}
-                tone={status.tone}
-              />
-            </Box>
-          )}
-        </Field>
-        <DataField
+        <DataRow
           editing={editing}
-          label="Aniversario de la tienda"
+          label="Aniversario"
           value={saved.aniversaryStore ? calendarDateLabel(saved.aniversaryStore) : ''}
           empty="Sin definir"
           input={
@@ -368,31 +190,48 @@ export default function IdentitySection({
             />
           }
         />
-        {editing ? (
-          <StatusReasonInput />
-        ) : (
-          savedReason && (
-            <Field
-              label={`Motivo · ${status.label}`}
-              value={savedReason}
-              span={2}
+        {/* Imagen DE ESTA TIENDA (`store.image`): no toca el logo de la marca (sección Marca). */}
+        <DataRow
+          editing={editing}
+          label="Logo de la tienda"
+          empty="Sin logo"
+          input={
+            <ImageInput
+              name="image"
+              folder="store-images"
+              alt="Logo de la tienda"
+              contain
             />
-          )
-        )}
-        <Field
-          label="Enlaces públicos"
-          span={2}
+          }
         >
-          {editing ? (
-            <SocialLinksInputs />
-          ) : (
-            <PublicLinks
-              saved={saved}
-              onEdit={onEdit}
+          {saved.image ? (
+            <ImageThumb
+              src={saved.image}
+              alt="Logo de la tienda"
+              contain
             />
-          )}
-        </Field>
-      </FieldGrid>
-    </PanelCard>
+          ) : undefined}
+        </DataRow>
+        <DataRow
+          editing={editing}
+          label="Foto de la tienda"
+          empty="Sin foto"
+          input={
+            <ImageInput
+              name="storePhoto"
+              folder="store-photos"
+              alt="Foto de la tienda"
+            />
+          }
+        >
+          {saved.storePhoto ? (
+            <ImageThumb
+              src={saved.storePhoto}
+              alt="Foto de la tienda"
+            />
+          ) : undefined}
+        </DataRow>
+      </Rows>
+    </ProfileCard>
   );
 }

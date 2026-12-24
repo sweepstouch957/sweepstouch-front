@@ -171,7 +171,7 @@ export function usePipelineSync(data: Pipeline | null, storeSlug: string, enable
       else
         toast.success(
           data.accuracy != null
-            ? `Circular listo. Efectividad de la lectura: ${data.accuracy}%`
+            ? `Circular listo. La IA leyó bien el ${data.accuracy}%`
             : 'Circular listo.',
           { duration: 7000 }
         );
@@ -214,15 +214,15 @@ export function useExtractProducts(storeSlug: string) {
         qc.invalidateQueries({ queryKey: circularKeys.pipeline(id) });
         toast.success(
           d?.maxProducts
-            ? `Yuno está leyendo los primeros ${d.maxProducts} productos en segundo plano. Sigue el avance en Agentes IA.`
-            : 'Yuno está leyendo TODO el circular en segundo plano, página por página. Sigue el avance en Agentes IA; la lista se va llenando sola.',
+            ? `La IA está leyendo los primeros ${d.maxProducts} productos. Puedes seguir trabajando: esta pantalla avisa cuando termine.`
+            : 'La IA está leyendo todo el circular, página por página. Puedes seguir trabajando: la lista se va llenando sola.',
           { duration: 9000 }
         );
       } else {
         toast.success(
-          `IA: ${
+          `La IA leyó ${
             d?.circular?.products?.length ?? 0
-          } productos extraídos. Las imágenes se limpian en segundo plano.`
+          } productos. Las fotos se terminan de limpiar solas.`
         );
       }
       refresh();

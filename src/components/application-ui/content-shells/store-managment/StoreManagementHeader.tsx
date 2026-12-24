@@ -1,225 +1,146 @@
 'use client';
 
+import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
-import AddCircleOutlineRoundedIcon from '@mui/icons-material/AddCircleOutlineRounded';
-import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded';
-import FlashOnRoundedIcon from '@mui/icons-material/FlashOnRounded';
-import ForumRoundedIcon from '@mui/icons-material/ForumRounded';
-import MailOutlineRoundedIcon from '@mui/icons-material/MailOutlineRounded';
-import { Box, Breadcrumbs, Button, IconButton, Link, Stack, Typography } from '@mui/material';
+import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
+import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import type { FC } from 'react';
-import { RouterLink } from 'src/components/base/router-link';
+import { kitButton } from './panel-kit';
 
 interface Props {
   storeName?: string;
-  /** Nombre de la sección tal como se lee en el rail. */
-  sectionLabel?: string;
-  /** Modo dentro de la sección ("Nueva campaña"), si hay. */
-  actionLabel?: string;
-  storesHref: string;
-  /** La barra de acciones de Campañas sólo va en Campañas. */
-  showCampaignActions: boolean;
-  /** Dentro de un formulario de creación sólo se ofrece volver a la lista. */
+  /** Dentro de un formulario de creación se ofrece volver a la lista. */
   isCreating: boolean;
-  /** Mientras la tienda carga no se sabe si puede crear campañas. */
-  actionsDisabled: boolean;
+  /** En pantallas chicas el menú de secciones es un cajón: este botón lo abre. */
+  onOpenMenu?: () => void;
   onBack: () => void;
   onViewCampaigns: () => void;
-  onCreateCampaign: () => void;
-  onCreateRcs: () => void;
-  onQuickOpen: () => void;
-  onOpenMmsGenerator: () => void;
   /** Abre la guía de la sección. Sin guía, el botón no aparece. */
   onOpenGuide?: () => void;
+  onOpenKiosk: () => void;
+  onOpenMerchant: () => void;
+  /** Por qué no se puede abrir Merchant; vacío si se puede. */
+  merchantBlocked?: string;
 }
 
+const NEW_TAB = <OpenInNewRoundedIcon sx={{ fontSize: '16px !important' }} />;
+
+/** Texto que se toca, sin caja: en esta barra nada compite con el botón de la sección. */
+const quietSx = {
+  ...kitButton.outline,
+  minHeight: 36,
+  px: 1,
+  border: 'none',
+  bgcolor: 'transparent',
+  color: 'text.secondary',
+} as const;
+
+const exitSx = { ...kitButton.outline, minHeight: 36 } as const;
+
+/**
+ * Barra superior del panel de tienda (Store Info 3.0): volver al listado, qué tienda
+ * es y las salidas a Kiosko y Merchant. Una sola fila tranquila: el título de la
+ * sección y su botón principal (el único rosado) viven en la cabecera de la sección.
+ */
 export const StoreManagementHeader: FC<Props> = ({
   storeName,
-  sectionLabel,
-  actionLabel,
-  storesHref,
-  showCampaignActions,
   isCreating,
-  actionsDisabled,
+  onOpenMenu,
   onBack,
   onViewCampaigns,
-  onCreateCampaign,
-  onCreateRcs,
-  onQuickOpen,
-  onOpenMmsGenerator,
   onOpenGuide,
+  onOpenKiosk,
+  onOpenMerchant,
+  merchantBlocked,
 }) => (
   <Box
-    px={{ xs: 2, md: 4 }}
-    py={1.25}
-    display="flex"
-    alignItems="center"
-    justifyContent="space-between"
-    flexWrap="wrap"
-    gap={2}
-    sx={{ borderBottom: (t) => `1px solid ${t.palette.divider}`, mb: 1 }}
+    component="header"
+    sx={{
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: 1.25,
+      px: { xs: 2, md: 4 },
+      py: 0.75,
+      bgcolor: 'background.paper',
+      borderBottom: '1px solid',
+      borderColor: 'divider',
+    }}
   >
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={1.5}
-      minWidth={0}
-    >
+    {onOpenMenu && (
       <IconButton
-        onClick={onBack}
-        size="small"
-        color="primary"
-        aria-label="Volver a tiendas"
-        sx={{
-          border: (t) => `1px solid ${t.palette.divider}`,
-          borderRadius: 1.5,
-          flexShrink: 0,
-        }}
+        onClick={onOpenMenu}
+        aria-label="Abrir menú de secciones"
+        sx={{ ...kitButton.outline, px: 0, width: 40 }}
       >
-        <ArrowBackIosNewRoundedIcon sx={{ fontSize: 14 }} />
+        <MenuRoundedIcon />
       </IconButton>
-
-      <Breadcrumbs
-        aria-label="Ruta"
-        sx={{
-          '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
-          '& .MuiBreadcrumbs-li': {
-            overflow: 'hidden',
-            maxWidth: { xs: 100, sm: 180, md: 'none' },
-          },
-        }}
-      >
-        <Link
-          component={RouterLink}
-          href={storesHref}
-          // Misma salida que la flecha: pregunta si hay cambios sin guardar.
-          onClick={(event) => {
-            event.preventDefault();
-            onBack();
-          }}
-          color="text.secondary"
-          variant="body2"
-          underline="hover"
-          noWrap
-        >
-          Tiendas
-        </Link>
-        <Typography
-          color="text.primary"
-          variant="body2"
-          fontWeight={500}
-          noWrap
-          sx={{ maxWidth: { xs: 120, sm: 220, md: 400 } }}
-        >
-          {storeName}
-        </Typography>
-        {sectionLabel && (
-          <Typography
-            color="primary"
-            variant="body2"
-            fontWeight={600}
-            noWrap
-          >
-            {sectionLabel}
-          </Typography>
-        )}
-        {actionLabel && (
-          <Typography
-            color="text.primary"
-            variant="body2"
-            noWrap
-          >
-            {actionLabel}
-          </Typography>
-        )}
-      </Breadcrumbs>
-    </Stack>
-
-    <Stack
-      direction="row"
-      spacing={1.5}
-      flexShrink={0}
-      alignItems="center"
-    >
-      {onOpenGuide && (
-        <Button
-          size="small"
-          color="inherit"
-          startIcon={<HelpOutlineRoundedIcon fontSize="small" />}
-          onClick={onOpenGuide}
-          sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}
-        >
-          ¿Cómo se usa?
-        </Button>
-      )}
-    {showCampaignActions && (
-      <Stack
-        direction="row"
-        spacing={1.5}
-        flexShrink={0}
-      >
-        {isCreating ? (
-          <Button
-            variant="contained"
-            color="secondary"
-            onClick={onViewCampaigns}
-            size="small"
-          >
-            Ver campañas
-          </Button>
-        ) : (
-          <>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<FlashOnRoundedIcon fontSize="small" />}
-              onClick={onQuickOpen}
-              disabled={actionsDisabled}
-              aria-label="Crear campaña rápida"
-              sx={{ borderStyle: 'dashed', px: 2 }}
-            >
-              Rápida
-            </Button>
-
-            <Button
-              variant="contained"
-              color="primary"
-              size="small"
-              startIcon={<ForumRoundedIcon fontSize="small" />}
-              onClick={onCreateRcs}
-              disabled={actionsDisabled}
-              aria-label="Crear campaña RCS"
-              sx={{ px: 2 }}
-            >
-              RCS
-            </Button>
-
-            <Button
-              variant="outlined"
-              color="secondary"
-              size="small"
-              startIcon={<MailOutlineRoundedIcon fontSize="small" />}
-              onClick={onOpenMmsGenerator}
-              disabled={actionsDisabled}
-              sx={{ px: 2 }}
-            >
-              Generador MMS
-            </Button>
-
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<AddCircleOutlineRoundedIcon fontSize="small" />}
-              onClick={onCreateCampaign}
-              disabled={actionsDisabled}
-              sx={{ px: 2 }}
-            >
-              Crear campaña
-            </Button>
-          </>
-        )}
-      </Stack>
     )}
-    </Stack>
+
+    <Button
+      onClick={onBack}
+      aria-label="Volver a tiendas"
+      startIcon={<ChevronLeftRoundedIcon />}
+      sx={quietSx}
+    >
+      Tiendas
+    </Button>
+
+    <Typography
+      noWrap
+      title={storeName}
+      sx={{
+        flex: '1 1 160px',
+        minWidth: 0,
+        pl: 1.5,
+        borderLeft: '1px solid',
+        borderColor: 'divider',
+        fontSize: 14,
+        fontWeight: 700,
+      }}
+    >
+      {storeName}
+    </Typography>
+
+    {isCreating && (
+      <Button
+        onClick={onViewCampaigns}
+        sx={exitSx}
+      >
+        Ver campañas
+      </Button>
+    )}
+
+    {onOpenGuide && (
+      <Button
+        onClick={onOpenGuide}
+        startIcon={<HelpOutlineRoundedIcon />}
+        sx={quietSx}
+      >
+        ¿Cómo se usa?
+      </Button>
+    )}
+
+    <Button
+      onClick={onOpenKiosk}
+      endIcon={NEW_TAB}
+      sx={exitSx}
+    >
+      Abrir Kiosko
+    </Button>
+
+    <Tooltip title={merchantBlocked || ''}>
+      <span>
+        <Button
+          onClick={onOpenMerchant}
+          disabled={!!merchantBlocked}
+          endIcon={NEW_TAB}
+          sx={exitSx}
+        >
+          Abrir Merchant
+        </Button>
+      </span>
+    </Tooltip>
   </Box>
 );

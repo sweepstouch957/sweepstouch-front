@@ -20,6 +20,7 @@ import {
   type PaperProps,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
+import { kitButton, PANEL, panelBorder } from '../../panel-kit';
 
 export type MoreMenuItem = {
   label: string;
@@ -47,14 +48,11 @@ export function MoreMenu({
   return (
     <>
       <Button
-        size="small"
-        variant="outlined"
-        color="inherit"
         startIcon={<MoreHorizRoundedIcon />}
         onClick={(e) => setAnchor(e.currentTarget)}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
-        sx={{ color: 'text.secondary', borderColor: 'divider' }}
+        sx={kitButton.outline}
       >
         {label}
       </Button>
@@ -78,10 +76,13 @@ export function MoreMenu({
               primary={it.label}
               secondary={it.hint}
               primaryTypographyProps={{
+                fontSize: 13.5,
                 fontWeight: 600,
                 color: it.danger ? 'error.main' : 'text.primary',
               }}
-              secondaryTypographyProps={{ sx: { textTransform: 'none', letterSpacing: 0 } }}
+              secondaryTypographyProps={{
+                sx: { fontSize: 12.5, textTransform: 'none', letterSpacing: 0 },
+              }}
             />
           </MenuItem>
         ))}
@@ -134,17 +135,13 @@ export function SectionHeader({
         </Box>
         <Box sx={{ minWidth: 0 }}>
           <Typography
-            variant="h6"
-            fontWeight={800}
-            lineHeight={1.3}
+            component="h2"
+            sx={{ m: 0, fontSize: 14.5, fontWeight: 700, lineHeight: 1.3 }}
           >
             {title}
           </Typography>
           {description && (
-            <Typography
-              variant="body2"
-              color="text.secondary"
-            >
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary', lineHeight: 1.45 }}>
               {description}
             </Typography>
           )}
@@ -168,8 +165,13 @@ export function SectionHeader({
 export function Surface({ sx, children, ...rest }: PaperProps) {
   return (
     <Paper
-      variant="outlined"
-      sx={{ p: { xs: 2, md: 2.5 }, borderRadius: 3, ...sx }}
+      elevation={0}
+      sx={{
+        p: { xs: 2, md: 2.25 },
+        borderRadius: `${PANEL.radiusCard}px`,
+        border: (t) => panelBorder(t),
+        ...sx,
+      }}
       {...rest}
     >
       {children}
@@ -208,5 +210,77 @@ export function Label({ children }: { children: ReactNode }) {
     >
       {children}
     </Typography>
+  );
+}
+
+/**
+ * Bloque plegado del diseño: un botón ancho con título y una línea que dice qué hay dentro.
+ * El contenido lo pinta quien lo usa, debajo, cuando `open` es verdadero.
+ */
+export function FoldButton({
+  title,
+  hint,
+  open,
+  onClick,
+}: {
+  title: string;
+  hint?: string;
+  open: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Box
+      component="button"
+      type="button"
+      aria-expanded={open}
+      onClick={onClick}
+      sx={{
+        minHeight: 56,
+        width: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.5,
+        textAlign: 'left',
+        px: 2.25,
+        py: 1.25,
+        borderRadius: `${PANEL.radiusKpi}px`,
+        border: '1px solid',
+        borderColor: open ? 'primary.main' : 'divider',
+        bgcolor: 'background.paper',
+        color: 'text.primary',
+        fontFamily: 'inherit',
+        cursor: 'pointer',
+        transition: 'border-color .15s',
+        '&:hover': { borderColor: open ? 'primary.main' : 'text.disabled' },
+        '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+        '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+      }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ fontSize: 14, fontWeight: 700 }}>{title}</Box>
+        {hint && <Box sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.25 }}>{hint}</Box>}
+      </Box>
+      <Box
+        aria-hidden
+        sx={{ fontSize: 12.5, fontWeight: 700, color: open ? 'primary.main' : 'text.secondary' }}
+      >
+        {open ? 'Cerrar' : 'Abrir'}
+      </Box>
+    </Box>
+  );
+}
+
+/** Rejilla de bloques plegados: dos por fila en escritorio, uno en teléfono. */
+export function FoldGrid({ children }: { children: ReactNode }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
+        gap: 1.5,
+      }}
+    >
+      {children}
+    </Box>
   );
 }

@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * Botón "Tutorial" de la cabecera + modal de ayudas: a la izquierda las tareas, a la derecha
+ * Botón «Cómo se hace» de la cabecera + ventana de ayudas: a la izquierda las tareas, a la derecha
  * los pasos (y el video de la guía cuando exista). Abre en la guía de la pestaña actual.
  */
+import { kitButton } from '../../../panel-kit';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
 import {
@@ -34,20 +35,11 @@ export default function TutorialButton({ tab }: { tab: PanelTab }) {
   return (
     <>
       <Button
-        variant="text"
-        size="small"
-        color="inherit"
         startIcon={<HelpOutlineRoundedIcon />}
         onClick={() => setOpenId(tutorialFor(tab).id)}
-        sx={{
-          textTransform: 'none',
-          fontWeight: 700,
-          borderRadius: 999,
-          whiteSpace: 'nowrap',
-          color: 'text.secondary',
-        }}
+        sx={kitButton.outline}
       >
-        Tutorial
+        Cómo se hace
       </Button>
 
       <Dialog
@@ -57,10 +49,7 @@ export default function TutorialButton({ tab }: { tab: PanelTab }) {
         fullWidth
         fullScreen={fullScreen}
       >
-        <DialogTitle
-          fontWeight={800}
-          sx={{ pr: 6 }}
-        >
+        <DialogTitle sx={{ pr: 6, fontSize: 15, fontWeight: 700 }}>
           ¿Cómo se hace?
           <IconButton
             aria-label="Cerrar"
@@ -98,7 +87,8 @@ export default function TutorialButton({ tab }: { tab: PanelTab }) {
                   <ListItemText
                     primary={t.title}
                     primaryTypographyProps={{
-                      fontWeight: t.id === openId ? 800 : 500,
+                      fontSize: 13,
+                      fontWeight: t.id === openId ? 700 : 500,
                       noWrap: fullScreen,
                     }}
                   />
@@ -109,15 +99,12 @@ export default function TutorialButton({ tab }: { tab: PanelTab }) {
             {guide && (
               <Box sx={{ flex: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
                 <Typography
-                  variant="h5"
-                  fontWeight={800}
+                  component="h3"
+                  sx={{ m: 0, fontSize: 15, fontWeight: 700 }}
                 >
                   {guide.title}
                 </Typography>
-                <Typography
-                  color="text.secondary"
-                  sx={{ mb: 2 }}
-                >
+                <Typography sx={{ mt: 0.5, mb: 2, fontSize: 13, color: 'text.secondary' }}>
                   {guide.goal}
                 </Typography>
                 {guide.video && (
@@ -128,7 +115,7 @@ export default function TutorialButton({ tab }: { tab: PanelTab }) {
                     controls
                     playsInline
                     preload="metadata"
-                    sx={{ width: '100%', borderRadius: 2, mb: 2, bgcolor: 'black' }}
+                    sx={{ width: '100%', borderRadius: 2, mb: 2, bgcolor: 'action.hover' }}
                   />
                 )}
                 <Stack
@@ -146,25 +133,23 @@ export default function TutorialButton({ tab }: { tab: PanelTab }) {
                       <Box
                         aria-hidden
                         sx={{
-                          flex: '0 0 32px',
-                          height: 32,
+                          flex: '0 0 26px',
+                          height: 26,
+                          fontSize: 12.5,
                           borderRadius: '50%',
                           bgcolor: 'primary.main',
                           color: 'primary.contrastText',
                           display: 'grid',
                           placeItems: 'center',
-                          fontWeight: 800,
+                          fontWeight: 700,
                         }}
                       >
                         {i + 1}
                       </Box>
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 16 }}>{s.do}</Typography>
+                        <Typography sx={{ fontSize: 13.5 }}>{s.do}</Typography>
                         {s.why && (
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                          >
+                          <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
                             {s.why}
                           </Typography>
                         )}

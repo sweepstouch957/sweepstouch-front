@@ -5,6 +5,7 @@
  * se aplicó hace poco. Presentacional: los datos y las acciones llegan del contenedor.
  */
 import {
+  kitButton,
   KpiCard,
   KpiRow,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
@@ -61,19 +62,17 @@ export default function ReviewSection({
           >
             {safeOpen > 0 && (
               <Button
-                size="small"
-                variant="outlined"
                 disabled={applySafePending}
                 onClick={() => onApplySafe()}
+                sx={kitButton.outline}
               >
                 Aplicar {safeOpen} precios seguros
               </Button>
             )}
             <Button
-              size="small"
-              variant="contained"
               disabled={running || runPending}
               onClick={() => onRun()}
+              sx={kitButton.primary}
             >
               {running ? 'Revisando…' : 'Revisar ahora'}
             </Button>

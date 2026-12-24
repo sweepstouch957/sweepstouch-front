@@ -5,13 +5,16 @@
  * sólo lo que el cliente sí compró (casillas), se corre la vigencia a la fecha que haga
  * falta y se reabre una mal validada.
  */
+import {
+  kitButton,
+  StatusPill,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { AdminShoppingList } from '@/services/shopping-lists.service';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import {
   Box,
   Button,
   Checkbox,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -24,7 +27,8 @@ import {
 import { useMemo, useState } from 'react';
 import { useForm, useWatch, type Control } from 'react-hook-form';
 import { parsePriceNum } from '../domain/prices';
-import { fmtDate, money, statusChip } from '../shared';
+import { fmtDate, money } from '../shared';
+import { listStatus } from './constants';
 import { expiryText } from './ListRow';
 
 type Item = AdminShoppingList['items'][number];
@@ -62,9 +66,8 @@ function ExpirySubmit({
   return (
     <Button
       type="submit"
-      variant="outlined"
       disabled={!expiry || expiry === saved || saving}
-      sx={{ mt: 0.25, flexShrink: 0 }}
+      sx={{ ...kitButton.outline, flexShrink: 0 }}
     >
       {saving ? 'Guardando…' : 'Guardar'}
     </Button>
@@ -188,10 +191,7 @@ function ItemRow({
           {it.name}
         </Typography>
         {(it.category || it.unit) && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-          >
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
             {[it.category, it.unit].filter(Boolean).join(' · ')}
           </Typography>
         )}
@@ -246,6 +246,7 @@ function ListDetail({
   const total = items.reduce((sum, it) => sum + parsePriceNum(it.price) * (it.quantity || 1), 0);
   const allPicked = picked.size === names.length;
   const pickedRows = items.filter((it) => picked.has(it.name)).length;
+  const status = listStatus(list);
 
   return (
     <>
@@ -258,9 +259,8 @@ function ListDetail({
         >
           <Box minWidth={0}>
             <Typography
-              fontWeight={800}
-              fontSize={18}
               noWrap
+              sx={{ fontSize: 15, fontWeight: 700 }}
             >
               {list.customerName || 'Sin nombre'}
             </Typography>
@@ -272,9 +272,9 @@ function ListDetail({
               <span style={{ fontFamily: 'monospace' }}>{list.qrCode}</span>
             </Typography>
           </Box>
-          <Chip
-            size="small"
-            {...statusChip(list.status)}
+          <StatusPill
+            label={status.label}
+            tone={status.tone}
           />
         </Stack>
       </DialogTitle>
@@ -290,10 +290,7 @@ function ListDetail({
           sx={{ px: 2.5, py: 2 }}
         >
           <Box flex={1}>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-            >
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.secondary' }}>
               Creada
             </Typography>
             <Typography variant="body2">{fmtDate(list.createdAt)}</Typography>
@@ -304,7 +301,7 @@ function ListDetail({
                 fontWeight={600}
                 sx={{ mt: 0.5 }}
               >
-                Validada el {fmtDate(list.validatedAt)} · +{list.pointsAwarded || 0} pts
+                Validada el {fmtDate(list.validatedAt)} · ganó {list.pointsAwarded || 0} puntos
               </Typography>
             )}
           </Box>
@@ -364,34 +361,32 @@ function ListDetail({
         )}
       </DialogContent>
 
-      <DialogActions>
+      <DialogActions sx={{ px: 2.5, py: 1.5, gap: 0.5 }}>
         <Button
           onClick={onClose}
-          color="inherit"
-          sx={{ mr: 'auto' }}
+          sx={{ ...kitButton.outline, mr: 'auto' }}
         >
           Cerrar
         </Button>
         {validated ? (
           <Button
-            color="warning"
             onClick={() => onReopen(list)}
+            sx={kitButton.outline}
           >
             Reabrir
           </Button>
         ) : (
           <>
             <Button
-              color="inherit"
               onClick={() => onExtend(list)}
+              sx={kitButton.outline}
             >
               +24 h
             </Button>
             <Button
-              variant="contained"
-              disableElevation
               disabled={!picked.size}
               onClick={() => onValidate(list, allPicked ? undefined : [...picked])}
+              sx={kitButton.primary}
             >
               {allPicked ? 'Validar todo' : `Validar ${pickedRows} de ${items.length}`}
             </Button>

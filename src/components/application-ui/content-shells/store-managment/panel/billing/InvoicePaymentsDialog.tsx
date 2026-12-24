@@ -98,7 +98,7 @@ aria-label="Cerrar">
             alignItems={{ xs: 'flex-start', md: 'center' }}
           >
             <Box>
-              <Typography variant="h6">Factura {number}</Typography>
+              <Typography sx={{ fontSize: 15, fontWeight: 700 }}>Factura {number}</Typography>
               <Typography variant="body2"
 color="text.secondary">
                 {formatDate(invoice.createdAt)}

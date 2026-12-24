@@ -5,19 +5,6 @@ import { fmtDate } from '../shared';
 
 export type Ruling = NonNullable<CatalogSummary['ruling']>;
 
-/** "12 del flyer · 3 a mano": de dónde salen los visibles. */
-export function sourceSummary(src: CatalogSummary['bySource']) {
-  return [
-    src.flyer ? `${src.flyer} del flyer` : '',
-    src.circular ? `${src.circular} del circular` : '',
-    src.manual ? `${src.manual} a mano` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-export const rulingKind = (r: Ruling | null) => (r?.kind === 'circular' ? 'circular' : 'flyer');
-
 /** Hoy en NY (YYYY-MM-DD): el caso típico es "el flyer dice hasta hoy y ya no sale nada". */
 export const todayInNY = () => dayInNY(Date.now());
 
@@ -33,4 +20,37 @@ export function jobMessage(j: CampaignImportJob) {
   return `"${
     j.title || 'La campaña'
   }" espera: la IA se quedó sin cuota, se reintenta sola a las ${at}`;
+}
+
+const NY = 'America/New_York';
+const partsOf = (iso: string) => {
+  const parts = new Intl.DateTimeFormat('es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: NY,
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return { weekday: get('weekday'), day: get('day'), month: get('month') };
+};
+
+/** "17 al 23 de diciembre" (o "28 de diciembre al 3 de enero"), en la hora de la tienda. */
+export function rangeLabel(start: string, end: string) {
+  const a = partsOf(start);
+  const b = partsOf(end);
+  return a.month === b.month
+    ? `${a.day} al ${b.day} de ${b.month}`
+    : `${a.day} de ${a.month} al ${b.day} de ${b.month}`;
+}
+
+/** "jueves 24": el día en que entra lo que sigue. */
+export function dayLabel(iso: string) {
+  const d = partsOf(iso);
+  return `${d.weekday} ${d.day}`;
+}
+
+/** Título de la tarjeta de arriba: qué pieza manda hoy y sus fechas. */
+export function rulingTitle(r: Ruling | null) {
+  if (!r) return 'Hoy no hay circular ni flyer';
+  return `${r.kind === 'flyer' ? 'Flyer' : 'Circular'} del ${rangeLabel(r.startDate, r.endDate)}`;
 }

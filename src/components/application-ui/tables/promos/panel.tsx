@@ -29,6 +29,7 @@ import { BulkByImageDialog } from '../../dialogs/promo/bulk-by-image-dialog';
 import { CreateOrEditPromoModal } from '../../dialogs/promo/promoDialog';
 import { PromoFiltersBar } from './promo-filters';
 import { PromoResults } from './results';
+import { StoreAdsPanel } from './store-ads-panel';
 import { useAdsT } from './use-ads-t';
 import { usePromosDashboard } from './use-promos-dashboard';
 
@@ -165,12 +166,12 @@ const ListSkeleton = () => (
   </Card>
 );
 
-/** Anuncios de una tienda (`storeId`) o de todas: sólo arma la pantalla; los datos viven en el hook. */
-export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
+/** Anuncios de todas las tiendas: sólo arma la pantalla; los datos viven en el hook. */
+const AdsManagement = () => {
   const customization = useCustomization();
   const t = useAdsT();
   const theme = useTheme();
-  const ads = usePromosDashboard(storeId);
+  const ads = usePromosDashboard();
   const { data: sweepstakes, isLoading: loadingSweepstakes } = useSweepstakes();
 
   // Diálogo de crear/editar: cerrado, o abierto con el anuncio a editar (sin él, uno nuevo).
@@ -219,12 +220,8 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
       >
         <PageHeading
           sx={{ px: 0 }}
-          title={t(storeId ? 'Store Ads' : 'Ads Management')}
-          description={t(
-            storeId
-              ? 'Active promotions for this store'
-              : 'Manage and monitor all your ads and promotions'
-          )}
+          title={t('Ads Management')}
+          description={t('Manage and monitor all your ads and promotions')}
           actions={
             <Button
               variant="contained"
@@ -268,8 +265,7 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
         <PromoFiltersBar
           value={ads.filters}
           onChange={ads.setFilters}
-          // La acción masiva toca todas las tiendas: dentro de una tienda no se ofrece.
-          onBulkByImage={storeId ? undefined : setBulkImage}
+          onBulkByImage={setBulkImage}
           resultCount={ads.isPending || ads.isError ? undefined : ads.total}
         />
 
@@ -293,7 +289,6 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
             onChangeLimit={ads.setLimit}
             onEdit={(promo) => setEditor({ promo })}
             onDelete={setPendingDelete}
-            idStore={storeId}
           />
         )}
       </Container>
@@ -308,7 +303,6 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
           saving={ads.save.isPending}
           sweepstakes={sweepstakes || []}
           loadingSweepstakes={loadingSweepstakes}
-          storeId={storeId}
           promo={editor.promo}
         />
       )}
@@ -331,3 +325,10 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
     </>
   );
 };
+
+/**
+ * Anuncios. Con `storeId` es la sección «Publicidad» del panel de tienda (su
+ * propio diseño); sin él, la administración general de todas las tiendas.
+ */
+export const PromoDashboard = ({ storeId }: PromoDashboardProps) =>
+  storeId ? <StoreAdsPanel storeId={storeId} /> : <AdsManagement />;

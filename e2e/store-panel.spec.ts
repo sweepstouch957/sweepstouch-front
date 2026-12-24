@@ -1,11 +1,10 @@
 import { expect, storeUrl, test } from './fixtures';
 
 test.describe('shell del panel de tienda', () => {
-  test('sin ?tag abre el perfil y la ruta usa nombres, no slugs', async ({ page, writes }) => {
+  test('sin ?tag abre el perfil y el título usa nombres, no slugs', async ({ page, writes }) => {
     await page.goto(storeUrl());
-    const crumbs = page.getByLabel('Ruta');
-    await expect(crumbs.getByText('Perfil de la tienda')).toBeVisible();
-    await expect(crumbs.getByText('general-info')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible();
+    await expect(page.getByText('general-info')).toHaveCount(0);
     expect(writes).toEqual([]);
   });
 
@@ -20,10 +19,10 @@ test.describe('shell del panel de tienda', () => {
     await page.goto(storeUrl());
     await page.getByRole('link', { name: /Campañas/ }).click();
     await expect(page).toHaveURL(/tag=campaigns/);
-    await expect(page.getByLabel('Ruta').getByText('Campañas')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Campañas' })).toBeVisible();
     // Recargar conserva la sección: la URL es la única fuente.
     await page.reload();
-    await expect(page.getByLabel('Ruta').getByText('Campañas')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Campañas' })).toBeVisible();
     expect(writes).toEqual([]);
   });
 

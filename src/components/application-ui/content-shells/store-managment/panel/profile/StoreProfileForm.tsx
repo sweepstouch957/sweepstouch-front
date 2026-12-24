@@ -3,21 +3,22 @@
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import type { Store, UpdateStoreBody } from '@/services/store.service';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Box, Grid, Stack } from '@mui/material';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Box, Stack } from '@mui/material';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { FormProvider, useForm, type FieldErrors } from 'react-hook-form';
 import toast from 'react-hot-toast';
-import { PanelCard } from '../../panel-kit';
-import type { SectionId } from './constants';
+import { Segmented } from '../../panel-kit';
+import { PROFILE_TABS, SECTION_TITLE, type ProfileTab, type SectionId } from './constants';
 import ContactsSection from './ContactsSection';
 import ContractsSection from './ContractsSection';
-import { SectionActions, type SectionProps } from './form-fields';
+import type { SectionProps } from './form-fields';
 import IdentitySection from './IdentitySection';
 import KioskSection from './KioskSection';
 import LocationSection from './LocationSection';
 import MessagingSection from './MessagingSection';
 import PausesSection from './PausesSection';
 import PlanSection from './PlanSection';
+import { CardGrid } from './profile-card';
 import {
   buildProfilePatch,
   buildProfileValues,
@@ -25,8 +26,10 @@ import {
   profileSchema,
   type ProfileFormValues,
 } from './profile-form';
-import ProfileHero from './ProfileHero';
+import ProfileActions from './ProfileActions';
+import PublicLinksSection from './PublicLinksSection';
 import SensitiveChangeDialog from './SensitiveChangeDialog';
+import SensitiveSection from './SensitiveSection';
 
 /** La tarjeta abierta y la tienda tal como estaba al abrirla (contra eso se compara). */
 type EditSession = { id: SectionId; baseline: Store };
@@ -38,27 +41,30 @@ const firstErrorMessage = (errors: FieldErrors<ProfileFormValues>): string => {
 
 /**
  * El formulario del perfil: un solo `useForm` para todas las tarjetas, que se
- * editan de a una. No sabe de red: recibe la tienda y entrega el PATCH.
+ * editan de a una. Las pestañas sólo deciden qué tarjetas se ven. No sabe de
+ * red: recibe la tienda y entrega el PATCH.
  */
 export default function StoreProfileForm({
   store,
   saving,
   onSubmit,
-  merchantUrl,
   kpis,
   merchantAccess,
-  health,
+  renderHealth,
 }: {
   store: Store;
   saving: boolean;
   /** Guarda el PATCH y devuelve la tienda guardada. Si falla, rechaza (el aviso ya salió). */
   onSubmit: (patch: UpdateStoreBody) => Promise<Store>;
-  merchantUrl: string;
-  kpis: ReactNode;
-  merchantAccess: ReactNode;
-  health: ReactNode;
+  /** Los números de la pestaña Resumen. */
+  kpis?: ReactNode;
+  /** La tarjeta "Acceso del merchant" (pestaña Accesos y envío). */
+  merchantAccess?: ReactNode;
+  /** "Salud de la tienda": recibe cómo abrir una pestaña para resolver un pendiente. */
+  renderHealth?: (goToTab: (tab: ProfileTab) => void) => ReactNode;
 }) {
   const saved = useMemo(() => buildProfileValues(store), [store]);
+  const [tab, setTab] = useState<ProfileTab>('resumen');
   const [session, setSession] = useState<EditSession | null>(null);
   const [pendingPatch, setPendingPatch] = useState<UpdateStoreBody | null>(null);
 
@@ -69,12 +75,38 @@ export default function StoreProfileForm({
     values: session ? undefined : saved,
     resolver: zodResolver(profileSchema, undefined, { raw: true }),
   });
-  useUnsavedChanges(form.formState.isDirty);
+  const { isDirty } = form.formState;
+  useUnsavedChanges(isDirty);
 
   const close = (values: ProfileFormValues) => {
     form.reset(values);
     setSession(null);
     setPendingPatch(null);
+  };
+
+  /**
+   * Cambiar de pestaña desmonta la tarjeta abierta. Si tiene algo escrito, no se
+   * cambia: se avisa. Si sólo se abrió sin tocar nada, se cierra y se sigue.
+   */
+  const goToTab = (next: ProfileTab) => {
+    if (next === tab) return true;
+    if (session) {
+      if (isDirty) {
+        toast.error(
+          `Guarda o cancela los cambios de "${SECTION_TITLE[session.id]}" antes de cambiar de pestaña.`
+        );
+        return false;
+      }
+      close(saved);
+    }
+    setTab(next);
+    return true;
+  };
+
+  /** Desde "Salud de la tienda": abre la pestaña y baja hasta ella, para que se vea que algo pasó. */
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const showTab = (next: ProfileTab) => {
+    if (goToTab(next)) tabsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
 
   const save = async (patch: UpdateStoreBody) => {
@@ -111,92 +143,77 @@ export default function StoreProfileForm({
   const sectionProps = (id: SectionId): SectionProps => ({
     saved,
     editing: session?.id === id,
-    action: (
-      <SectionActions
-        editing={session?.id === id}
-        locked={session !== null && session.id !== id}
-        saving={saving}
-        onEdit={() => setSession({ id, baseline: store })}
-        onCancel={() => close(saved)}
-        onSave={submit}
-      />
-    ),
+    actions: {
+      editing: session?.id === id,
+      locked: session !== null && session.id !== id,
+      saving,
+      onEdit: () => setSession((current) => current ?? { id, baseline: store }),
+      onCancel: () => close(saved),
+      onSave: submit,
+    },
   });
-
-  const identity = sectionProps('identidad');
 
   return (
     <FormProvider {...form}>
       {/* Sin <form>: se guarda con el botón de la tarjeta abierta, y así ningún
           botón de adentro (subir foto, copiar, abrir enlace) dispara un envío. */}
-      <Box>
-        {/* Portada: la cara de "Identidad", por eso comparte su edición. */}
-        <PanelCard
-          hero
-          sx={{ mb: 1.5 }}
-        >
-          <ProfileHero
-            store={store}
-            merchantUrl={merchantUrl}
-            {...identity}
+      <Stack gap={2}>
+        <ProfileActions
+          name={saved.name}
+          address={saved.address}
+          slug={saved.slug}
+        />
+
+        {/* Primero lo que hay que atender; después, la ficha por pestañas. */}
+        {renderHealth?.(showTab)}
+
+        <Box ref={tabsRef}>
+          <Segmented
+            value={tab}
+            onChange={goToTab}
+            options={PROFILE_TABS}
+            ariaLabel="Partes del perfil"
           />
-        </PanelCard>
-
-        <Box sx={{ mb: 1.5 }}>{kpis}</Box>
-
-        <Grid
-          container
-          spacing={1.5}
-        >
-          {/* Columna principal: la ficha de la tienda */}
-          <Grid
-            item
-            xs={12}
-            md={7}
-          >
-            <Stack spacing={1.5}>
-              <IdentitySection
-                {...identity}
-                onEdit={() => setSession((current) => current ?? { id: 'identidad', baseline: store })}
-              />
-              <LocationSection {...sectionProps('ubicacion')} />
-              <PlanSection {...sectionProps('plan')} />
-              <MessagingSection
-                store={store}
-                {...sectionProps('mensajeria')}
-              />
-            </Stack>
-          </Grid>
-
-          {/* Columna lateral: herramientas y contexto */}
-          <Grid
-            item
-            xs={12}
-            md={5}
-          >
-            <Stack spacing={1.5}>
-              {merchantAccess}
-              <KioskSection {...sectionProps('kiosko')} />
-              {health}
-              <ContactsSection {...sectionProps('contactos')} />
-            </Stack>
-          </Grid>
-        </Grid>
-
-        {/* Archivo de la relación: historial, no configuración, así que cierra la página. */}
-        <Box
-          sx={{
-            mt: 1.5,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(272px, 1fr))',
-            gap: 1.5,
-            alignItems: 'start',
-          }}
-        >
-          <ContractsSection {...sectionProps('contratos')} />
-          <PausesSection {...sectionProps('pausas')} />
         </Box>
-      </Box>
+
+        {tab === 'resumen' && (
+          <>
+            {kpis}
+            <CardGrid>
+              <ContactsSection {...sectionProps('contactos')} />
+              <PublicLinksSection {...sectionProps('enlaces')} />
+            </CardGrid>
+          </>
+        )}
+
+        {tab === 'datos' && (
+          <CardGrid>
+            <IdentitySection {...sectionProps('identidad')} />
+            <LocationSection {...sectionProps('ubicacion')} />
+            <SensitiveSection {...sectionProps('zona')} />
+          </CardGrid>
+        )}
+
+        {tab === 'comercial' && (
+          <CardGrid>
+            <PlanSection {...sectionProps('plan')} />
+            <ContractsSection {...sectionProps('contratos')} />
+            <PausesSection {...sectionProps('pausas')} />
+          </CardGrid>
+        )}
+
+        {tab === 'accesos' && (
+          <CardGrid>
+            {merchantAccess}
+            <MessagingSection
+              store={store}
+              {...sectionProps('mensajeria')}
+            />
+            {/* El diseño no la trae: es el acceso de la tablet de piso, así que va con los accesos. */}
+            <KioskSection {...sectionProps('kiosko')} />
+          </CardGrid>
+        )}
+      </Stack>
 
       <SensitiveChangeDialog
         patch={pendingPatch}

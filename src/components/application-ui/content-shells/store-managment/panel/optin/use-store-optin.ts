@@ -1,21 +1,40 @@
 import { campaignClient } from '@/services/campaing.service';
+import type { Store } from '@/services/store.service';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { endOfDay, endOfMonth, format, startOfMonth, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useCallback, useMemo, useState } from 'react';
 
-/** Precio con el que se estima el costo (el del MMS de confirmación). */
+/** Lo que recibe el cliente al registrarse. */
+export type OptinMode = NonNullable<Store['optinConfirmation']>;
+
+/** Precio del mensaje con imagen: con él se estimó siempre el costo del opt-in. */
 export const OPTIN_PRICE = 0.0585;
+
+/** Tarifa estándar por registro de cada opción (la misma de Facturación). */
+export const OPTIN_PRICES: Record<OptinMode, number> = { mms: OPTIN_PRICE, sms: 0.019, none: 0 };
+
+/**
+ * Precio con el que se estima el costo. Con «Nada» no se manda nada nuevo; si el
+ * período trae mensajes, salieron con la opción de antes y se estiman como imagen.
+ */
+export const costPriceFor = (mode: OptinMode) => OPTIN_PRICES[mode] || OPTIN_PRICE;
 
 /** Alto de una barra en % del máximo, con un mínimo visible y sin pasar nunca del 100%. */
 export const barHeight = (value: number, max: number, minVisible: number) =>
   value > 0 && max > 0 ? Math.min(100, Math.max((value / max) * 100, minVisible)) : 0;
 
+/** Altos de una barra apilada (sin mensaje sobre con mensaje): juntas nunca pasan del 100%. */
+export function stackHeights(sent: number, skipped: number, max: number) {
+  const skippedHeight = barHeight(skipped, max, 3);
+  return { skipped: skippedHeight, sent: Math.min(barHeight(sent, max, 3), 100 - skippedHeight) };
+}
+
 export type Preset = 'current' | 'last1' | 'last2' | 'last3' | 'custom';
 
 export const PRESETS: { value: Exclude<Preset, 'custom'>; label: string; monthsAgo: number }[] = [
   { value: 'current', label: 'Este mes', monthsAgo: 0 },
-  { value: 'last1', label: 'Mes anterior', monthsAgo: 1 },
+  { value: 'last1', label: 'Mes pasado', monthsAgo: 1 },
   { value: 'last2', label: 'Hace 2 meses', monthsAgo: 2 },
   { value: 'last3', label: 'Hace 3 meses', monthsAgo: 3 },
 ];
@@ -34,8 +53,12 @@ export interface TrendMonth {
   error: boolean;
 }
 
-/** Periodo elegido + conteos de confirmaciones de opt-in de una tienda. */
-export function useStoreOptin(storeId: string) {
+/**
+ * Período elegido + registros con y sin mensaje de confirmación de una tienda.
+ *
+ * @param price Precio por mensaje con el que se estima el costo.
+ */
+export function useStoreOptin(storeId: string, price = OPTIN_PRICE) {
   const [startDate, setStartDate] = useState<Date>(() => startOfMonth(new Date()));
   const [endDate, setEndDate] = useState<Date>(() => endOfDay(new Date()));
   const [activePreset, setActivePreset] = useState<Preset>('current');
@@ -91,7 +114,7 @@ export function useStoreOptin(storeId: string) {
     queries: trendMonths.map((m) => ({
       queryKey: ['optin-trend', storeId, m.key],
       queryFn: () => campaignClient.getOptinMmsCount({ startDate: m.start, endDate: m.end, storeId }),
-      // El mes en curso sigue moviéndose: se refresca igual que los KPIs para que no se contradigan.
+      // El mes en curso sigue moviéndose: se refresca igual que los números para que no se contradigan.
       staleTime: (m.isCurrent ? 5 : 60) * MINUTE,
       gcTime: 2 * 60 * MINUTE,
       retry: false,
@@ -99,27 +122,22 @@ export function useStoreOptin(storeId: string) {
     })),
   });
 
-  const trend: TrendMonth[] = trendMonths.map((m, i) => ({
-    key: m.key,
-    label: m.label,
-    sent: trendQueries[i]?.data?.sent ?? 0,
-    skipped: trendQueries[i]?.data?.skipped ?? 0,
-    cost: trendQueries[i]?.data?.estimatedCost ?? 0,
-    loading: trendQueries[i]?.isLoading ?? true,
-    error: trendQueries[i]?.isError ?? false,
-  }));
+  const trend: TrendMonth[] = trendMonths.map((m, i) => {
+    const sent = trendQueries[i]?.data?.sent ?? 0;
+    return {
+      key: m.key,
+      label: m.label,
+      sent,
+      skipped: trendQueries[i]?.data?.skipped ?? 0,
+      cost: sent * price,
+      loading: trendQueries[i]?.isLoading ?? true,
+      error: trendQueries[i]?.isError ?? false,
+    };
+  });
 
   const data = periodQuery.isError ? undefined : periodQuery.data;
   const total = data?.total ?? 0;
   const sent = data?.sent ?? 0;
-  const skipped = data?.skipped ?? 0;
-
-  const periodLabel =
-    activePreset === 'custom'
-      ? `${format(startDate, 'dd MMM', { locale: es })} — ${format(endDate, 'dd MMM yyyy', { locale: es })}`
-      : activePreset === 'current'
-        ? 'Mes actual'
-        : PRESETS.find((p) => p.value === activePreset)?.label ?? '';
 
   return {
     startDate,
@@ -128,21 +146,18 @@ export function useStoreOptin(storeId: string) {
     applyPreset,
     pickStart,
     pickEnd,
-    periodLabel,
-    /** Hay dato del periodo (cargó bien). Sin dato los KPIs muestran "—", no ceros. */
+    /** Hay dato del período (cargó bien). Sin dato los números muestran "—", no ceros. */
     hasData: !!data,
     sent,
-    skipped,
+    skipped: data?.skipped ?? 0,
     total,
-    cost: data?.estimatedCost ?? 0,
+    cost: sent * price,
     sentRate: total > 0 ? Math.round((sent / total) * 100) : 0,
-    skipRate: total > 0 ? Math.round((skipped / total) * 100) : 0,
     isLoading: periodQuery.isLoading,
-    isFetching: periodQuery.isFetching,
     isError: periodQuery.isError,
     retry: periodQuery.refetch,
     trend,
-    /** Escala de las barras: el mayor valor de cualquiera de las dos series. */
-    trendMax: Math.max(1, ...trend.map((m) => Math.max(m.sent, m.skipped))),
+    /** Escala de las barras apiladas: el mes con más registros. */
+    trendMax: Math.max(1, ...trend.map((m) => m.sent + m.skipped)),
   };
 }

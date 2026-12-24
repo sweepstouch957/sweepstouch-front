@@ -1,7 +1,7 @@
 # Circular & Listas — arquitectura del módulo
 
-Pestaña del panel de tienda donde se suben circulares y flyers, se arma el catálogo que ven
-los clientes en sus listas, se programan precios y trabajan los agentes IA. Es el módulo más
+Sección «Circular y listas» del panel de tienda: se suben circulares y flyers, se arma la
+lista de productos que ven los clientes, se programan precios y trabajan los agentes de IA. Es el módulo más
 grande del front, así que sigue capas estrictas. Las reglas generales están en
 [ARCHITECTURE.md](../../../../../../../ARCHITECTURE.md); esto es cómo se aplican acá.
 
@@ -47,18 +47,29 @@ Datos (@/services/circular)   HTTP vía @/libs/axios + tipos del dominio
 - **Vista**: recibe datos y callbacks. Si un `.tsx` necesita datos del servidor, se crea o
   amplía el hook de su sección.
 
-## Secciones
+## Pestañas (Store Info 3.0)
 
-`header/` encabezado y pestañas · `circular-tab/` pestaña principal · `circular-pdf/` subir y
-agendar · `weekly-circular/` circular semanal · `campaign-automation/` flyers de campañas ·
-`upcoming/` precios y productos que esperan su fecha · `catalog/` productos de la tienda ·
-`image-tools/` fotos de producto · `list-status/` estado de la lista · `lists/` listas de los
-clientes · `purchases/` compras · `store-banner/` banner · `messages/` fuente de los mensajes ·
-`preview/` vista previa del RCS · `circular-compare/` hoy vs. lo que sigue · `postcard/` ·
-`config/` ajustes de listas · `agents/` agentes IA y su oficina.
+Cinco pestañas, calcadas al diseño `Circular.dc.html`. Arriba de todas va la misma cabecera
+(`header/PanelHeader.tsx`): acciones «Cómo se hace» y «Ver como cliente», la tarjeta «Lo que ve
+el cliente hoy» (`list-status/`) y las pestañas.
 
-Cada sección tiene un `index.ts` como entrada pública; `StoreCircularPanel.tsx` las carga con
-`next/dynamic` para no bajar todo el módulo de golpe.
+| Pestaña | Vistas (`?tab=`) | Carpetas |
+|---|---|---|
+| Hoy | `products` | `catalog/`, `image-tools/` |
+| Próximo | `upcoming` | `upcoming/`, `circular-compare/` |
+| Subir | `circular` | `circular-tab/`, `circular-pdf/`, `weekly-circular/`, `campaign-automation/`, `store-banner/` |
+| Clientes | `lists`, `purchases`, `messages` | `customers/`, `lists/`, `purchases/`, `messages/` |
+| Ajustes | `config`, `agents`, `postcard` | `settings/`, `config/`, `agents/`, `postcard/` |
+
+La URL guarda la VISTA, con los ids de siempre (`header/tabs.ts`): un link viejo a
+`?tab=agents` abre Ajustes con «Avanzado · agentes de IA» desplegado. También acepta el
+nombre de la pestaña (`?tab=ajustes`).
+
+Otras carpetas: `help/` guías de «Cómo se hace» · `preview/` «Ver como cliente» · `domain/`
+reglas puras.
+
+Cada sección tiene un `index.ts` como entrada pública; `StoreCircularPanel.tsx` carga cada
+pestaña con `next/dynamic` para no bajar todo el módulo de golpe.
 
 ## Pruebas
 

@@ -1,11 +1,12 @@
 'use client';
 
-/** Celda "Producto": TODO editable en la misma fila (nombre, marca, tamaño, letra chica, caja,
- *  límite, mostrador, departamento) con un tooltip en cada cosa. Lo que corrige la encargada lo
- *  aprenden los agentes con su nombre. Origen y fecha de entrada son informativos. */
+/** Celda "Producto": foto + TODO editable en la misma fila (nombre, marca, tamaño, letra chica,
+ *  caja, límite, mostrador, departamento, categoría) con un tooltip en cada cosa. Lo que corrige
+ *  la encargada lo aprende la IA. Origen y fecha de entrada son informativos. */
 import type { StoreProduct } from '@/services/circular';
-import { Chip, Stack, TableCell, TextField, Tooltip } from '@mui/material';
-import { cell, fmtDate } from '../shared';
+import { Box, Chip, Stack, TableCell, TextField, Tooltip } from '@mui/material';
+import type { ReactNode } from 'react';
+import { fmtDate } from '../shared';
 import { miniChip, sourceTag, type PatchFn, type Revert } from './constants';
 
 /** Campo de texto que guarda al salir si cambió. `onSave` recibe cómo deshacer lo escrito:
@@ -48,7 +49,7 @@ export function BlurField({
       multiline={bold}
       inputProps={{
         'aria-label': ariaLabel,
-        style: { ...(bold ? { fontWeight: 600 } : { fontSize: 12 }), ...inputStyle },
+        style: { ...(bold ? { fontSize: 14, fontWeight: 700 } : { fontSize: 12 }), ...inputStyle },
       }}
       // Antes era una raya casi invisible y nadie sabía que se podía escribir ahí.
       sx={{
@@ -112,147 +113,174 @@ const parseLimit = (v: string) => {
 export function ProductCell({
   p,
   onPatch,
+  media,
+  action,
+  extra,
 }: {
   p: StoreProduct;
   onPatch: PatchFn;
+  /** Lo que va a la izquierda del nombre: manija para ordenar y foto. */
+  media?: ReactNode;
+  /** Botón al final del renglón del nombre (editar). */
+  action?: ReactNode;
+  /** Datos de la fila que van junto al departamento: categoría, «En oferta». */
+  extra?: ReactNode;
 }) {
   const source = p.source ? sourceTag(p.source) : null;
   return (
     <TableCell
-      sx={cell}
-      data-label="Producto"
+      component="th"
+      scope="row"
     >
-      {/* Todo editable: la encargada corrige lo que la IA leyó mal */}
-      <BlurField
-        bold
-        value={p.name}
-        ariaLabel="Nombre del producto"
-        allowEmpty={false}
-        onSave={(name, revert) => onPatch(p._id, { name }, revert)}
-      />
-      {/* Marca y tamaño: la IA los lee mal seguido. */}
       <Stack
         direction="row"
-        gap={1}
-        sx={{ mt: 0.25 }}
+        alignItems="flex-start"
+        gap={1.25}
       >
-        <BlurField
-          value={p.brand ?? ''}
-          placeholder="marca"
-          ariaLabel="Marca"
-          width={96}
-          tip="Marca tal como sale en el flyer (Goya, Mazola…)"
-          onSave={(brand, revert) => onPatch(p._id, { brand }, revert)}
-        />
-        <BlurField
-          value={p.size ?? ''}
-          placeholder={p.unit ? `por ${p.unit}` : 'tamaño'}
-          ariaLabel="Tamaño"
-          width={88}
-          tip="Tamaño o peso del paquete (16 oz, 1 gal, 5 lb)"
-          onSave={(size, revert) => onPatch(p._id, { size }, revert)}
-        />
-      </Stack>
-      {/* Letra chica del flyer, editable: lo que el cliente reclama en la caja si no sale
-          en su lista ("15 lb box only", "at the counter", "limit 1"). */}
-      <Stack
-        direction="row"
-        gap={1}
-        flexWrap="wrap"
-        alignItems="center"
-        sx={{ mt: 0.25 }}
-      >
-        <BlurField
-          value={p.offerCondition ?? ''}
-          placeholder="letra chica"
-          ariaLabel="Letra chica"
-          width={104}
-          tip='Condición de la oferta que imprime el flyer: "2 for $5", "with $20 purchase", "limit 1"'
-          onSave={(offerCondition, revert) => onPatch(p._id, { offerCondition }, revert)}
-        />
-        <BlurField
-          value={p.packQty && p.packQty > 1 ? `${p.packQty} ${p.packUnit || ''}`.trim() : ''}
-          placeholder="caja"
-          ariaLabel="Sólo por caja"
-          width={72}
-          tip='Sólo se vende por caja: escribe cuánto trae ("15 lb", "12 un"). Vacío = suelto'
-          onSave={(v, revert) => onPatch(p._id, parsePack(v), revert)}
-        />
-        <BlurField
-          value={p.maxPerCustomer ? String(p.maxPerCustomer) : ''}
-          placeholder="límite"
-          ariaLabel="Máximo por cliente"
-          width={56}
-          tip="Máximo por cliente (limit). Vacío = sin límite"
-          onSave={(v, revert) => onPatch(p._id, { maxPerCustomer: parseLimit(v) }, revert)}
-        />
-        <Tooltip
-          enterDelay={400}
-          title={
-            p.counterOnly
-              ? 'Se pide en el mostrador (deli, carnicería). Clic para quitarlo'
-              : '¿Sólo en el mostrador (deli, carnicería)? Clic para marcarlo'
-          }
-        >
-          <Chip
-            size="small"
-            clickable
-            color={p.counterOnly ? 'warning' : 'default'}
-            variant={p.counterOnly ? 'filled' : 'outlined'}
-            label="Mostrador"
-            onClick={() => onPatch(p._id, { counterOnly: !p.counterOnly })}
-            sx={miniChip}
-          />
-        </Tooltip>
-      </Stack>
-      <Stack
-        direction="row"
-        gap={0.5}
-        flexWrap="wrap"
-        alignItems="center"
-        sx={{ mt: 0.25 }}
-      >
-        {/* Departamento con las palabras de la tienda. */}
-        <BlurField
-          value={p.department ?? ''}
-          placeholder="departamento"
-          ariaLabel="Departamento"
-          width={110}
-          tip="Sección del flyer con las palabras de la tienda (Meat, Produce, Deli…)"
-          onSave={(department, revert) => onPatch(p._id, { department }, revert)}
-        />
-        {/* Tag de origen: flyer de campaña / circular / manual. */}
-        {source && (
-          <Tooltip title="De dónde salió: flyer de campaña, circular semanal o agregado a mano">
-            <Chip
-              size="small"
-              variant="outlined"
-              color={source.color}
-              label={source.label}
-              sx={miniChip}
-            />
-          </Tooltip>
-        )}
-        {/* Producto de un flyer que todavía no arranca: rige desde esa fecha. */}
-        {p.effectiveFrom && (
-          <Tooltip
-            title={`Todavía no rige: los agentes lo publican solos en su fecha${
-              p.effectiveCircularTitle ? ` (${p.effectiveCircularTitle})` : ''
-            }`}
+        {media}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          {/* Todo editable: la encargada corrige lo que la IA leyó mal */}
+          <Stack
+            direction="row"
+            alignItems="flex-start"
+            gap={0.5}
           >
-            <Chip
-              size="small"
-              color="info"
-              variant="outlined"
-              label={
-                p.effectiveKind === 'price'
-                  ? `${p.effectivePrice || 'Nuevo precio'} desde el ${fmtDate(p.effectiveFrom)}`
-                  : `Sale el ${fmtDate(p.effectiveFrom)}`
-              }
-              sx={miniChip}
+            <BlurField
+              bold
+              value={p.name}
+              ariaLabel="Nombre del producto"
+              allowEmpty={false}
+              onSave={(name, revert) => onPatch(p._id, { name }, revert)}
             />
-          </Tooltip>
-        )}
+            {action}
+          </Stack>
+          {/* Marca y tamaño: la IA los lee mal seguido. */}
+          <Stack
+            direction="row"
+            gap={1}
+            sx={{ mt: 0.25 }}
+          >
+            <BlurField
+              value={p.brand ?? ''}
+              placeholder="marca"
+              ariaLabel="Marca"
+              width={96}
+              tip="Marca tal como sale en el flyer (Goya, Mazola…)"
+              onSave={(brand, revert) => onPatch(p._id, { brand }, revert)}
+            />
+            <BlurField
+              value={p.size ?? ''}
+              placeholder={p.unit ? `por ${p.unit}` : 'tamaño'}
+              ariaLabel="Tamaño"
+              width={88}
+              tip="Tamaño o peso del paquete (16 oz, 1 gal, 5 lb)"
+              onSave={(size, revert) => onPatch(p._id, { size }, revert)}
+            />
+          </Stack>
+          {/* Letra chica del flyer, editable: lo que el cliente reclama en la caja si no sale
+              en su lista ("15 lb box only", "at the counter", "limit 1"). */}
+          <Stack
+            direction="row"
+            gap={1}
+            flexWrap="wrap"
+            alignItems="center"
+            sx={{ mt: 0.25 }}
+          >
+            <BlurField
+              value={p.offerCondition ?? ''}
+              placeholder="letra chica"
+              ariaLabel="Letra chica"
+              width={104}
+              tip='Condición de la oferta que imprime el flyer: "2 for $5", "with $20 purchase", "limit 1"'
+              onSave={(offerCondition, revert) => onPatch(p._id, { offerCondition }, revert)}
+            />
+            <BlurField
+              value={p.packQty && p.packQty > 1 ? `${p.packQty} ${p.packUnit || ''}`.trim() : ''}
+              placeholder="caja"
+              ariaLabel="Sólo por caja"
+              width={72}
+              tip='Sólo se vende por caja: escribe cuánto trae ("15 lb", "12 un"). Vacío = suelto'
+              onSave={(v, revert) => onPatch(p._id, parsePack(v), revert)}
+            />
+            <BlurField
+              value={p.maxPerCustomer ? String(p.maxPerCustomer) : ''}
+              placeholder="límite"
+              ariaLabel="Máximo por cliente"
+              width={56}
+              tip="Máximo por cliente (limit). Vacío = sin límite"
+              onSave={(v, revert) => onPatch(p._id, { maxPerCustomer: parseLimit(v) }, revert)}
+            />
+            <Tooltip
+              enterDelay={400}
+              title={
+                p.counterOnly
+                  ? 'Se pide en el mostrador (deli, carnicería). Clic para quitarlo'
+                  : '¿Sólo en el mostrador (deli, carnicería)? Clic para marcarlo'
+              }
+            >
+              <Chip
+                size="small"
+                clickable
+                aria-pressed={!!p.counterOnly}
+                color={p.counterOnly ? 'warning' : 'default'}
+                variant={p.counterOnly ? 'filled' : 'outlined'}
+                label="Mostrador"
+                onClick={() => onPatch(p._id, { counterOnly: !p.counterOnly })}
+                sx={miniChip}
+              />
+            </Tooltip>
+          </Stack>
+          <Stack
+            direction="row"
+            gap={0.75}
+            flexWrap="wrap"
+            alignItems="center"
+            sx={{ mt: 0.25 }}
+          >
+            {/* Departamento con las palabras de la tienda. */}
+            <BlurField
+              value={p.department ?? ''}
+              placeholder="departamento"
+              ariaLabel="Departamento"
+              width={110}
+              tip="Sección del flyer con las palabras de la tienda (Meat, Produce, Deli…)"
+              onSave={(department, revert) => onPatch(p._id, { department }, revert)}
+            />
+            {extra}
+            {/* De dónde salió: flyer de campaña / circular / a mano. */}
+            {source && (
+              <Tooltip title="De dónde salió: flyer de campaña, circular semanal o agregado a mano">
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  color={source.color}
+                  label={source.label}
+                  sx={miniChip}
+                />
+              </Tooltip>
+            )}
+            {/* Producto de un flyer que todavía no arranca: rige desde esa fecha. */}
+            {p.effectiveFrom && (
+              <Tooltip
+                title={`Todavía no rige: sale solo en su fecha${
+                  p.effectiveCircularTitle ? ` (${p.effectiveCircularTitle})` : ''
+                }`}
+              >
+                <Chip
+                  size="small"
+                  color="info"
+                  variant="outlined"
+                  label={
+                    p.effectiveKind === 'price'
+                      ? `${p.effectivePrice || 'Nuevo precio'} desde el ${fmtDate(p.effectiveFrom)}`
+                      : `Sale el ${fmtDate(p.effectiveFrom)}`
+                  }
+                  sx={miniChip}
+                />
+              </Tooltip>
+            )}
+          </Stack>
+        </Box>
       </Stack>
     </TableCell>
   );

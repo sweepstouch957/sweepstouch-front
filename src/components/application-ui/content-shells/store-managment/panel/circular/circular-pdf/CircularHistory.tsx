@@ -48,17 +48,13 @@ export default function CircularHistory({
         sx={{ mb: 1 }}
       >
         <Typography
-          variant="subtitle2"
-          fontWeight={700}
+          component="h2"
+          sx={{ m: 0, fontSize: 14.5, fontWeight: 700 }}
         >
-          Historial de circulares
+          Circulares anteriores
         </Typography>
         {!isLoading && (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontVariantNumeric: 'tabular-nums' }}
-          >
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
             {items.length} en total
           </Typography>
         )}
@@ -69,7 +65,7 @@ export default function CircularHistory({
         <Box sx={{ ...listSx, borderStyle: 'dashed' }}>
           <EmptyBlock
             title="Esta tienda todavía no tiene circulares"
-            hint="Agenda el primero arriba o tráelo del link de la tienda."
+            hint="Sube el primero arriba o tráelo del link de la tienda."
           />
         </Box>
       ) : (

@@ -201,9 +201,9 @@ export default function QuickCampaignDialog({
               </Box>
               <Box>
                 <Typography
-                  variant="subtitle1"
+                  fontSize={14.5}
                   fontWeight={700}
-                  lineHeight={1.1}
+                  lineHeight={1.2}
                 >
                   Campaña rápida
                 </Typography>

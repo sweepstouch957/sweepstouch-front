@@ -39,7 +39,7 @@ export default function RcsSection({ rcs, store }: { rcs: MixedRcsState; store: 
       disableGutters
       expanded={open}
       onChange={(_, next) => setToggled(next)}
-      sx={{ borderRadius: 2, '&:before': { display: 'none' } }}
+      sx={{ borderRadius: '18px !important', borderColor: 'divider', '&:before': { display: 'none' } }}
     >
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
         <Stack
@@ -49,23 +49,16 @@ export default function RcsSection({ rcs, store }: { rcs: MixedRcsState; store: 
           sx={{ width: '100%', pr: 1 }}
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography
-              variant="subtitle2"
-              fontWeight={800}
-            >
+            <Typography sx={{ fontSize: 14.5, fontWeight: 700 }}>
               RCS con botones{' '}
               <Typography
                 component="span"
-                variant="body2"
-                color="text.secondary"
+                sx={{ fontSize: 12.5, color: 'text.secondary' }}
               >
                 · opcional
               </Typography>
             </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-            >
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
               {rcs.active
                 ? 'Prendido: quien tenga RCS recibe la tarjeta con botones.'
                 : 'Apagado: la campaña sale sólo por SMS o MMS.'}
@@ -92,7 +85,7 @@ export default function RcsSection({ rcs, store }: { rcs: MixedRcsState; store: 
             />
           }
           label={
-            <Typography fontWeight={700}>
+            <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
               {toAll ? 'RCS para toda la base' : 'RCS para los clientes con nombre'}
             </Typography>
           }

@@ -6,9 +6,13 @@
  * banner vigente el linktree no muestra nada. Acá se sube, se previsualiza, se cambian
  * fechas/título y se borra. Contenedor: queries y mutaciones; las piezas reciben props.
  */
-import { PanelCard } from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import {
+  kitButton,
+  PanelCard,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { StoreBanner } from '@/services/circular';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { Box, Button, LinearProgress, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
 import { SectionHeader } from '../panelUi';
@@ -49,32 +53,30 @@ export default function StoreBannerSection({
     <PanelCard>
       <Stack
         spacing={2.5}
-        sx={{ p: { xs: 2, md: 2.5 } }}
+        sx={{ p: 2.25 }}
       >
         <SectionHeader
-          step={4}
-          title="Banner de las listas"
-          description="La imagen que el cliente ve arriba de su lista, sólo entre sus fechas. La IA la saca sola del encabezado del flyer o de la campaña."
+          step={<ImageOutlinedIcon sx={{ fontSize: 16 }} />}
+          title="Banner de la lista"
+          description="La imagen que el cliente ve arriba de su lista, sólo entre sus fechas. Se recorta sola del encabezado del circular o del flyer."
           action={
             <>
               <Button
-                size="small"
-                variant="outlined"
                 startIcon={<AutoAwesomeOutlinedIcon />}
                 disabled={fromFlyer.isPending}
                 onClick={() => fromFlyer.mutate(undefined)}
+                sx={kitButton.outline}
               >
-                Del circular
+                Recortar del circular
               </Button>
               {campaignImage && (
                 <Button
-                  size="small"
-                  variant="outlined"
                   startIcon={<AutoAwesomeOutlinedIcon />}
                   disabled={fromFlyer.isPending}
                   onClick={() => fromFlyer.mutate(campaignImage)}
+                  sx={kitButton.outline}
                 >
-                  De la campaña
+                  Recortar de la campaña
                 </Button>
               )}
             </>

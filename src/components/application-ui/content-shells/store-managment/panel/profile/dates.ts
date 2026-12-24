@@ -40,14 +40,18 @@ export const momentLabel = (value: DateInput): string => {
 /** Hoy como día de calendario local. */
 export const todayInput = (): string => format(new Date(), 'yyyy-MM-dd');
 
-/** Antigüedad desde el inicio de contrato: "2a 3m". */
+/** Antigüedad desde el inicio de contrato, en palabras: "2 años", "5 meses". */
 export const formatAge = (value: DateInput): string => {
   const start = toCalendarDate(value);
   if (!start) return '—';
   const now = new Date();
   let months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
   if (now.getDate() < start.getDate()) months -= 1;
-  return `${Math.floor(months / 12)}a ${Math.max(0, months % 12)}m`;
+  if (months < 0) return '—';
+  if (months === 0) return 'Este mes';
+  const years = Math.floor(months / 12);
+  if (years === 0) return `${months} ${months === 1 ? 'mes' : 'meses'}`;
+  return `${years} ${years === 1 ? 'año' : 'años'}`;
 };
 
 export type PauseState = 'current' | 'upcoming' | 'past';

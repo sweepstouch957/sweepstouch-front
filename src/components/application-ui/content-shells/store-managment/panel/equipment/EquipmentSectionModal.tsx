@@ -5,10 +5,9 @@ import {
   alpha, Box, Button, Checkbox, CircularProgress, Dialog, DialogContent, IconButton, Paper,
   Stack, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
-import {
-  AddRounded, CloseRounded, Inventory2Outlined, PrintRounded, RemoveRounded,
-} from '@mui/icons-material';
+import { AddRounded, CloseRounded, PrintRounded, RemoveRounded } from '@mui/icons-material';
 import { useController, useForm, useWatch, type Control } from 'react-hook-form';
+import { kitButton } from '../../panel-kit';
 import type { InventorySection } from './equipment-catalog';
 import { rowsTotal, SECTION_LABEL, type InventoryRow } from './equipment-inventory';
 
@@ -17,8 +16,8 @@ interface FormValues {
 }
 
 const SECTION_META = {
-  printers: { Icon: PrintRounded, desc: 'Impresoras térmicas asignadas a la tienda', role: 'info' },
-  materials: { Icon: Inventory2Outlined, desc: 'Posters, ánforas, stands y servicios', role: 'success' },
+  printers: { desc: 'Impresoras térmicas asignadas a la tienda', role: 'primary' },
+  materials: { desc: 'Posters, ánforas, stands y servicios', role: 'primary' },
 } as const;
 
 const money = (value: number) => `$${value.toLocaleString('es')}`;
@@ -102,7 +101,7 @@ spacing={1.5}>
               sx={{ width: '100%', height: '100%', objectFit: 'contain', p: 0.75 }}
             />
           ) : (
-            <PrintRounded sx={{ fontSize: 30, color: 'text.disabled' }} />
+            <PrintRounded sx={{ fontSize: 20, color: 'text.disabled' }} />
           )}
         </Box>
 
@@ -206,21 +205,12 @@ sx={{ color: accent, minWidth: 52, textAlign: 'right' }}>
 }
 
 /** Observa las filas acá abajo para que el total no repinte todo el formulario. */
-function SectionTotal({ control, section, accent }: {
-  control: Control<FormValues>; section: InventorySection; accent: string;
-}) {
+function SectionTotal({ control, section }: { control: Control<FormValues>; section: InventorySection }) {
   const rows = useWatch({ control, name: 'rows' });
   return (
     <Box>
-      <Typography variant="caption"
-color="text.secondary"
-display="block"
-lineHeight={1.2}>
-        Total sección
-      </Typography>
-      <Typography variant="h6"
-fontWeight={800}
-sx={{ color: accent, lineHeight: 1.3 }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.2 }}>Total de la sección</Typography>
+      <Typography sx={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>
         {money(rowsTotal(section, rows))}
       </Typography>
     </Box>
@@ -247,10 +237,8 @@ export function EquipmentSectionModal({
   const smUp = useMediaQuery(theme.breakpoints.up('sm'));
   const { control, handleSubmit } = useForm<FormValues>({ defaultValues: { rows: defaultRows } });
 
-  const { Icon, desc, role } = SECTION_META[section];
+  const { desc, role } = SECTION_META[section];
   const accent = theme.palette[role].main;
-  const gradient = `linear-gradient(135deg, ${theme.palette[role].dark}, ${accent})`;
-  const onWhite = (amount: number) => alpha(theme.palette.common.white, amount);
   const Row = section === 'printers' ? PrinterRow : MaterialRow;
 
   return (
@@ -266,90 +254,91 @@ export function EquipmentSectionModal({
         onSubmit: handleSubmit((values) =>
           onSubmit(defaultRows.map((row, i) => ({ ...row, qty: values.rows[i].qty, checked: values.rows[i].checked })))
         ),
-        sx: { borderRadius: smUp ? 3 : 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
+        sx: { borderRadius: smUp ? '18px' : 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
       }}
     >
-      <Box sx={{ background: gradient, px: 2.5, py: 2, flexShrink: 0 }}>
-        <Stack direction="row"
-alignItems="center"
-spacing={1.5}>
-          <Box
-            sx={{
-              width: 46, height: 46, borderRadius: 2,
-              bgcolor: onWhite(0.18), backdropFilter: 'blur(4px)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'common.white', flexShrink: 0,
-            }}
+      <Stack
+        direction="row"
+        alignItems="center"
+        spacing={1.5}
+        sx={{ px: 2.5, py: 1.75, flexShrink: 0, borderBottom: `1px solid ${theme.palette.divider}` }}
+      >
+        <Box
+          flex={1}
+          minWidth={0}
+        >
+          <Typography
+            component="h2"
+            sx={{ m: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}
           >
-            <Icon sx={{ fontSize: 22 }} />
-          </Box>
-          <Box flex={1}
-minWidth={0}>
-            <Typography variant="subtitle1"
-fontWeight={800}
-color="common.white"
-lineHeight={1.2}>
-              {SECTION_LABEL[section]}
-            </Typography>
-            <Typography variant="caption"
-sx={{ color: onWhite(0.75) }}>
-              {desc}
-            </Typography>
-          </Box>
-          <IconButton
-            onClick={onClose}
-            disabled={saving}
-            size="small"
-            aria-label="Cerrar"
-            sx={{ color: onWhite(0.85), '&:hover': { bgcolor: onWhite(0.12) } }}
-          >
-            <CloseRounded />
-          </IconButton>
-        </Stack>
-      </Box>
+            {SECTION_LABEL[section]}
+          </Typography>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{desc}</Typography>
+        </Box>
+        <IconButton
+          onClick={onClose}
+          disabled={saving}
+          size="small"
+          aria-label="Cerrar"
+        >
+          <CloseRounded />
+        </IconButton>
+      </Stack>
 
       <DialogContent sx={{ p: 2.5, flex: 1, overflowY: 'auto' }}>
         <Stack spacing={section === 'printers' ? 2 : 1}>
           {defaultRows.map((row, index) => (
-            <Row key={row.id}
-control={control}
-index={index}
-row={row}
-accent={accent} />
+            <Row
+              key={row.id}
+              control={control}
+              index={index}
+              row={row}
+              accent={accent}
+            />
           ))}
         </Stack>
       </DialogContent>
 
       <Box
         sx={{
-          px: 2.5, py: 2, flexShrink: 0,
+          px: 2.5,
+          py: 1.75,
+          flexShrink: 0,
           borderTop: `1px solid ${theme.palette.divider}`,
-          bgcolor: alpha(accent, 0.03),
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 2,
         }}
       >
-        <SectionTotal control={control}
-section={section}
-accent={accent} />
-        <Stack direction="row"
-spacing={1}
-flexShrink={0}>
-          <Button onClick={onClose}
-disabled={saving}
-sx={{ borderRadius: 2, textTransform: 'none' }}>
+        <SectionTotal
+          control={control}
+          section={section}
+        />
+        <Stack
+          direction="row"
+          spacing={1}
+          flexShrink={0}
+        >
+          <Button
+            onClick={onClose}
+            disabled={saving}
+            sx={kitButton.outline}
+          >
             Cancelar
           </Button>
           <Button
             type="submit"
-            variant="contained"
             disabled={saving}
-            startIcon={saving ? <CircularProgress size={14}
-color="inherit" /> : null}
-            sx={{
-              borderRadius: 2, textTransform: 'none',
-              background: gradient,
-              '&:hover': { background: gradient, filter: 'brightness(1.07)' },
-            }}
+            startIcon={
+              saving ? (
+                <CircularProgress
+                  size={14}
+                  color="inherit"
+                />
+              ) : null
+            }
+            sx={kitButton.primary}
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </Button>

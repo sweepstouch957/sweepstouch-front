@@ -44,7 +44,7 @@ export default function ImageSection({
         <Chip
           size="small"
           label={campaignType}
-          sx={{ fontWeight: 800, bgcolor: 'text.primary', color: 'background.paper' }}
+          sx={{ fontWeight: 700, bgcolor: 'action.hover', color: 'text.secondary' }}
         />
       }
     >

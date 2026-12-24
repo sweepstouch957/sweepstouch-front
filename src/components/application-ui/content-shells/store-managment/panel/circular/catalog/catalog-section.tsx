@@ -1,16 +1,16 @@
 'use client';
 
-/** Productos: el catálogo de la tienda (lo que ve el cliente en sus listas).
- *  Contenedor: es el único que conoce React Query; lo demás recibe datos y callbacks. */
+/** Pestaña «Hoy»: los productos de la tienda (lo que ve el cliente en su lista), con el
+ *  aviso de lo que la IA encontró distinto al flyer arriba y la tabla del diseño debajo.
+ *  Contenedor: es el único que conoce los hooks de datos; lo demás recibe datos y callbacks. */
 import type { StoreProduct } from '@/services/circular';
 import type { DropResult } from '@hello-pangea/dnd';
-import SyncRoundedIcon from '@mui/icons-material/SyncRounded';
-import { Box, Button, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, LinearProgress, Stack, Typography } from '@mui/material';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { PanelCard, SectionHeader } from '../../../panel-kit';
+import { PanelCard } from '../../../panel-kit';
+import { useProductReview, useReviewActions } from '../agents/use-product-review';
 import { buildUpcomingSummary, isGeneratingImage, missingRegularOf } from '../domain/catalog';
-import { pickTodayAndNext } from '../domain/circulars';
-import { useCatalogSummary, useStoreCirculars } from '../hooks';
+import { useCatalogSummary } from '../hooks';
 import type { MoreMenuItem } from '../panelUi';
 import { PasteReplaceDialog, ProductEditorDialog } from '../ProductImageTools';
 import { ImagePreviewDialog } from '../shared';
@@ -25,6 +25,7 @@ import { PAGE_SIZE, PASTE_HINT, type CatalogShow, type PatchFn } from './constan
 import { DeleteProductDialog } from './delete-product-dialog';
 import { FillDetailsDialog } from './fill-details-dialog';
 import { RescanPhotosDialog } from './rescan-photos-dialog';
+import { ReviewNotice } from './review-notice';
 import { SyncVisibilityDialog } from './sync-visibility-dialog';
 import {
   useCatalogPage,
@@ -44,7 +45,7 @@ import {
   useSyncVisibility,
 } from './use-catalog-mutations';
 import { useRowPaste } from './use-row-paste';
-import { ValidityBar } from './validity-bar';
+import { plural } from './utils';
 
 type Dialog = 'clear' | 'sync' | 'rescan' | 'details' | null;
 
@@ -52,30 +53,34 @@ type Dialog = 'clear' | 'sync' | 'rescan' | 'details' | null;
 // guardaría posiciones 0, 1, 2… y esos productos saltarían arriba de la lista.
 const NO_REORDER: ReadonlySet<CatalogShow> = new Set(['hidden', 'pending', 'review']);
 
-export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
+export default function CatalogSection({
+  storeSlug,
+  onOpenAgents,
+}: {
+  storeSlug: string;
+  /** Ir a «Avanzado · agentes de IA» (desde el aviso de lo que la IA encontró distinto). */
+  onOpenAgents?: () => void;
+}) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  // Por defecto sólo lo del flyer/circular que manda hoy: el catálogo entero (cientos de
-  // productos viejos) confundía a quien valida. "Todo el catálogo" sigue a un clic.
+  // Abre en «Visibles»: lo que el cliente ve hoy. El catálogo entero (cientos de productos
+  // viejos) confundía a quien valida; «Todo» sigue a un clic.
   const [chosenShow, setShow] = useState<CatalogShow | null>(null);
   const deferredSearch = useDeferredValue(search);
   const summary = useCatalogSummary(storeSlug).data;
   const ruling = summary?.ruling ?? null;
-  // Siempre abre en "vigentes y próximos" (nunca lo vencido). Al buscar desde ahí (o desde
-  // "Flyer actual") se busca en TODO el catálogo: así aparece también lo que no sale.
+  // Al buscar sin haber elegido filtro (o desde uno de "lo de hoy") se busca en TODO: así
+  // aparece también lo que no sale.
   const searching = !!deferredSearch.trim();
   const show: CatalogShow =
     searching && (!chosenShow || chosenShow === 'current' || chosenShow === 'ruling')
       ? 'all'
-      : chosenShow ?? 'current';
+      : chosenShow ?? 'visible';
   const catalog = useCatalogPage(storeSlug, page, deferredSearch, show, ruling?.id);
   const reviewCount = useReviewCount(storeSlug);
-  // Vigencia (qué rige hoy y qué viene): la manejan los agentes, acá sólo se muestra.
-  const circs = useStoreCirculars(storeSlug);
-  const validity = useMemo(
-    () => pickTodayAndNext([...circs.items, ...circs.flyers], Date.now()),
-    [circs.items, circs.flyers]
-  );
+  // Lo que la IA cotejó contra el flyer y dejó para decidir.
+  const review = useProductReview(storeSlug);
+  const reviewActions = useReviewActions(storeSlug);
   // Prender un producto a mano pide confirmación; apagarlo es inmediato.
   const [toShow, setToShow] = useState<StoreProduct | null>(null);
   const categoryOptions = useCategoryOptions(storeSlug);
@@ -147,7 +152,7 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
     : searching
       ? 'Borra la búsqueda para cambiar el orden'
       : NO_REORDER.has(show)
-        ? 'Para ordenar usa "Vigentes y próximos" o "Visibles"'
+        ? 'Para ordenar usa «Visibles»'
         : '';
 
   const handleDragEnd = ({ source, destination }: DropResult) => {
@@ -162,28 +167,54 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
 
   const menu: MoreMenuItem[] = [
     {
+      label: syncVisibility.isPending
+        ? 'Sincronizando…'
+        : reviewCount
+          ? `Sincronizar lista · ${reviewCount} por revisar`
+          : 'Sincronizar lista',
+      hint: 'Deja a la vista sólo los productos del flyer o circular que manda hoy y oculta el resto. Úsalo si la lista quedó con productos de más o de menos. Pide confirmar que revisaste.',
+      disabled: syncVisibility.isPending,
+      onClick: () => setDialog('sync'),
+    },
+    ...(missingRegular.length
+      ? [
+          {
+            label: fillAll.isPending
+              ? 'Calculando…'
+              : `Completar ${missingRegular.length} ${plural(
+                  missingRegular.length,
+                  'precio regular',
+                  'precios regulares'
+                )} (+25%)`,
+            hint: 'A los productos de esta página que no tienen precio regular se les pone la oferta más 25%.',
+            disabled: fillAll.isPending,
+            onClick: () => fillAll.mutate(missingRegular),
+          },
+        ]
+      : []),
+    {
       label: details.running
         ? `Completando marca / tamaño… ${details.progress}`
         : 'Completar marca / tamaño',
-      hint: 'Relee el flyer o el circular SOLO para los productos sin marca o sin tamaño. No pisa lo que ya está escrito.',
+      hint: 'Vuelve a leer el flyer o el circular sólo para los productos sin marca o sin tamaño. No cambia lo que ya está escrito.',
       disabled: details.running,
       onClick: () => setDialog('details'),
     },
     {
-      label: cleanImages.isPending ? 'Iniciando limpieza…' : 'Limpiar imágenes con IA',
-      hint: 'Deja solo el producto, sin letras ni precios, con fondo transparente. Los sin foto se generan.',
+      label: cleanImages.isPending ? 'Empezando…' : 'Limpiar fotos con IA',
+      hint: 'Deja sólo el producto, sin letras ni precios y sin fondo. A los que no tienen foto se les crea una.',
       disabled: cleanImages.isPending,
       onClick: () => cleanImages.mutate(),
     },
     {
-      label: rescan.running ? `Rescaneando fotos… ${rescan.progress}` : 'Rescanear fotos',
-      hint: 'Vuelve a buscar cada producto en su página del circular, recorta su foto y verifica que sea él.',
+      label: rescan.running ? `Buscando fotos… ${rescan.progress}` : 'Volver a buscar las fotos',
+      hint: 'Busca cada producto en su página del circular, recorta su foto y comprueba que sea él.',
       disabled: rescan.running,
       onClick: () => setDialog('rescan'),
     },
     {
       label: 'Borrar todos los productos',
-      hint: 'Para volver a extraer desde cero (lectura o imágenes mal). Pide confirmación.',
+      hint: 'Para volver a leer el circular desde cero si quedó mal. Pide confirmación.',
       disabled: clearAll.isPending,
       danger: true,
       onClick: () => setDialog('clear'),
@@ -191,76 +222,40 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
   ];
 
   return (
-    <Stack spacing={1.5}>
+    <Stack gap={2}>
+      <ReviewNotice
+        items={review.data?.open ?? []}
+        onApply={reviewActions.apply.mutate}
+        onIgnore={reviewActions.ignore.mutate}
+        onOpenAgents={onOpenAgents}
+      />
+
       <PanelCard>
-        <SectionHeader
-          title="Catálogo de la tienda"
-          count={catalog.isLoading ? undefined : total}
-          hint="Lo que ve el cliente en sus listas"
-          action={
-            <Tooltip title="Deja a la vista SOLO los productos del flyer (o del circular) que manda hoy y oculta el resto. Los agentes ya publican solos: úsalo si la lista quedó con productos de más o de menos. Pide confirmar que revisaste.">
-              <Button
-                size="small"
-                variant="contained"
-                color={reviewCount ? 'warning' : 'primary'}
-                startIcon={<SyncRoundedIcon />}
-                disabled={syncVisibility.isPending}
-                onClick={() => setDialog('sync')}
-              >
-                {syncVisibility.isPending
-                  ? 'Sincronizando…'
-                  : reviewCount
-                    ? `Sincronizar lista · ${reviewCount} por revisar`
-                    : 'Sincronizar lista'}
-              </Button>
-            </Tooltip>
-          }
+        <CatalogToolbar
+          search={search}
+          onSearch={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          show={show}
+          onShow={(v) => {
+            setShow(v);
+            setPage(1);
+          }}
+          reviewCount={reviewCount}
+          hasRuling={!!ruling}
+          onAdd={() => setEditor({ open: true, product: null })}
+          menu={menu}
         />
-        <Stack
-          gap={{ xs: 1, sm: 1.5 }}
-          sx={{ px: { xs: 1.5, sm: 2.25 }, py: { xs: 1, sm: 1.75 } }}
-        >
-          {/* En el teléfono no va: la lista tiene que empezar ya (la ayuda está en Tutorial). */}
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ display: { xs: 'none', sm: 'block' } }}
-          >
-            Los agentes publican solos lo que trae cada flyer o circular cuando llega su fecha:{' '}
-            <strong>lo que está visible acá ya lo ve el cliente</strong>. Compara con el flyer y
-            corrige en la misma fila (nombre, precios, categoría); cada cambio se guarda al salir
-            del campo. {PASTE_HINT}
-          </Typography>
-          <ValidityBar
-            current={validity.current}
-            next={validity.next}
-            count={ruling?.uniqueProducts}
-          />
-          <CatalogToolbar
-            search={search}
-            onSearch={(v) => {
-              setSearch(v);
-              setPage(1);
-            }}
-            show={show}
-            onShow={(v) => {
-              setShow(v);
-              setPage(1);
-            }}
-            reviewCount={reviewCount}
-            hasRuling={!!ruling}
-            missingRegular={missingRegular.length}
-            filling={fillAll.isPending}
-            onFillRegulars={() => fillAll.mutate(missingRegular)}
-            onAdd={() => setEditor({ open: true, product: null })}
-            menu={menu}
-          />
-          <CatalogNotices
-            upcoming={upcoming}
-            cleaning={cleaning}
-            generatingCount={generatingCount}
-          />
-        </Stack>
+        {(upcoming.length > 0 || cleaning) && (
+          <Box sx={{ px: 2, pt: 1.5 }}>
+            <CatalogNotices
+              upcoming={upcoming}
+              cleaning={cleaning}
+              generatingCount={generatingCount}
+            />
+          </Box>
+        )}
 
         <Box sx={{ height: 4 }}>
           {saveOrder.isPending && <LinearProgress aria-label="Guardando orden de productos" />}
@@ -283,14 +278,14 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
                     title: 'Nada coincide con la búsqueda.',
                     hint: 'Prueba con otro nombre o marca.',
                   }
-                : show === 'current' || show === 'ruling'
+                : show === 'visible' || show === 'current' || show === 'ruling'
                   ? {
-                      title: 'No hay productos vigentes ni próximos.',
-                      hint: 'Lo de flyers vencidos no se muestra. Búscalo arriba o elige "Todo el catálogo". Si falta el flyer que viene, revisa que su arte se haya leído (Reintentar en el aviso).',
+                      title: 'Hoy el cliente no ve productos.',
+                      hint: 'Lo de flyers vencidos no se muestra: búscalo arriba o elige «Todo». Si falta el flyer que viene, sube el circular en «Subir».',
                     }
                   : {
-                      title: 'Sin productos en el catálogo.',
-                      hint: 'Carga un circular o usa "+ Agregar producto" para empezar.',
+                      title: 'No hay productos aquí.',
+                      hint: 'Sube un circular en «Subir» o usa «Agregar producto».',
                     }
             }
             page={page}
@@ -311,6 +306,20 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
             onDelete={setToDelete}
           />
         )}
+        {/* Una línea de ayuda al pie; en el teléfono no va (la guía está en «Cómo se hace»). */}
+        <Typography
+          sx={{
+            display: { xs: 'none', sm: 'block' },
+            px: 2.25,
+            py: 1.25,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            fontSize: 12.5,
+            color: 'text.secondary',
+          }}
+        >
+          Toca un dato para corregirlo: se guarda al salir del campo. {PASTE_HINT}
+        </Typography>
       </PanelCard>
 
       <ImagePreviewDialog

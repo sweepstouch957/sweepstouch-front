@@ -7,12 +7,17 @@ import { updateStorePatch } from '@/services/store.service';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderHookWithClient, renderWithProviders } from 'src/test-utils/render';
+import { CatalogToolbar } from './catalog/catalog-toolbar';
+import { ReviewNotice } from './catalog/review-notice';
 import { useProductPatches } from './catalog/use-catalog-mutations';
+import { reviewSummary } from './catalog/utils';
 import { useScheduleCircular } from './circular-pdf/use-circular-pdf';
-import { ListsCard } from './config/ListsCard';
+import ConfigSection from './config';
 import { dayInNY, nyDayStart } from './domain/dates';
 import { validateListsPhone } from './domain/phone';
+import { homeOf, parsePanelTab, sectionOf } from './header/tabs';
 import { useExtractProducts } from './hooks';
+import { dayLabel, rangeLabel, rulingTitle } from './list-status/utils';
 import { circularKeys } from './query-keys';
 
 jest.mock('react-hot-toast', () => {
@@ -111,18 +116,31 @@ describe('extraer productos', () => {
   });
 });
 
-describe('¿Quiere lista?', () => {
+describe('¿La tienda quiere lista? (Ajustes)', () => {
+  const settings = (listsEnabled: boolean) => (
+    <ConfigSection
+      storeId="s1"
+      storeSlug="tienda"
+      listsEnabled={listsEnabled}
+    />
+  );
+  const save = { name: 'Guardar ajustes' };
+
+  it('sin cambios no hay nada que guardar', () => {
+    renderWithProviders(settings(true));
+    expect(screen.getByRole('button', save)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sí quiere' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
   it('apagarla pide confirmación antes de guardar', async () => {
     savePatch.mockResolvedValue({});
     const user = userEvent.setup();
-    renderWithProviders(
-      <ListsCard
-        storeId="s1"
-        listsEnabled
-      />
-    );
-    await user.click(screen.getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    renderWithProviders(settings(true));
+    await user.click(screen.getByRole('button', { name: 'No quiere' }));
+    await user.click(screen.getByRole('button', save));
 
     expect(await screen.findByText('¿Dejar la tienda sin lista?')).toBeInTheDocument();
     expect(savePatch).not.toHaveBeenCalled();
@@ -131,18 +149,15 @@ describe('¿Quiere lista?', () => {
     await waitFor(() =>
       expect(savePatch).toHaveBeenCalledWith('s1', { listsEnabled: false, listsLinkUrl: '' })
     );
+    // Un solo botón para toda la pestaña, pero sólo se manda el grupo que cambió.
+    expect(savePatch).toHaveBeenCalledTimes(1);
   });
 
   it('cancelar no guarda nada', async () => {
     const user = userEvent.setup();
-    renderWithProviders(
-      <ListsCard
-        storeId="s1"
-        listsEnabled
-      />
-    );
-    await user.click(screen.getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    renderWithProviders(settings(true));
+    await user.click(screen.getByRole('button', { name: 'No quiere' }));
+    await user.click(screen.getByRole('button', save));
     await user.click(await screen.findByRole('button', { name: 'Cancelar' }));
     expect(savePatch).not.toHaveBeenCalled();
   });
@@ -150,18 +165,24 @@ describe('¿Quiere lista?', () => {
   it('prenderla guarda directo, sin preguntar', async () => {
     savePatch.mockResolvedValue({});
     const user = userEvent.setup();
-    renderWithProviders(
-      <ListsCard
-        storeId="s1"
-        listsEnabled={false}
-      />
-    );
-    await user.click(screen.getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    renderWithProviders(settings(false));
+    await user.click(screen.getByRole('button', { name: 'Sí quiere' }));
+    await user.click(screen.getByRole('button', save));
     await waitFor(() =>
       expect(savePatch).toHaveBeenCalledWith('s1', { listsEnabled: true, listsLinkUrl: '' })
     );
     expect(screen.queryByText('¿Dejar la tienda sin lista?')).not.toBeInTheDocument();
+  });
+
+  it('el número prendido en el bot no se guarda vacío', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(settings(true));
+    await user.click(screen.getByLabelText('Mostrar este número en el bot'));
+    await user.click(screen.getByRole('button', save));
+    expect(
+      await screen.findByText('Escribe el número para mostrarlo en el bot')
+    ).toBeInTheDocument();
+    expect(savePatch).not.toHaveBeenCalled();
   });
 });
 
@@ -186,5 +207,133 @@ describe('número para listas', () => {
     expect(validateListsPhone('', true)).not.toBe(true);
     expect(validateListsPhone('', false)).toBe(true);
     expect(validateListsPhone('(718) 293-3032', true)).toBe(true);
+  });
+});
+
+describe('las 5 pestañas y la URL', () => {
+  it('los links viejos abren la pestaña nueva que los contiene', () => {
+    expect(sectionOf('products')).toBe('hoy');
+    expect(sectionOf('upcoming')).toBe('proximo');
+    expect(sectionOf('circular')).toBe('subir');
+    for (const view of ['lists', 'purchases', 'messages'] as const)
+      expect(sectionOf(view)).toBe('clientes');
+    for (const view of ['config', 'agents', 'postcard'] as const)
+      expect(sectionOf(view)).toBe('ajustes');
+  });
+
+  it('?tab= acepta la vista vieja, el nombre de la pestaña y nada más', () => {
+    expect(parsePanelTab('agents')).toBe('agents');
+    expect(parsePanelTab('ajustes')).toBe('config');
+    expect(parsePanelTab('clientes')).toBe(homeOf('clientes'));
+    expect(parsePanelTab('customers')).toBeNull();
+    expect(parsePanelTab(null)).toBeNull();
+  });
+});
+
+describe('textos de la tarjeta de arriba y del aviso de la IA', () => {
+  it('el título dice qué manda hoy y de qué día a qué día', () => {
+    const ruling = { kind: 'circular', startDate: '2026-12-17T05:00:00Z' } as any;
+    expect(rulingTitle({ ...ruling, endDate: '2026-12-24T04:59:00Z' })).toBe(
+      'Circular del 17 al 23 de diciembre'
+    );
+    expect(rulingTitle(null)).toBe('Hoy no hay circular ni flyer');
+  });
+
+  it('un rango que cruza de mes nombra los dos meses', () => {
+    expect(rangeLabel('2026-12-28T05:00:00Z', '2027-01-04T04:59:00Z')).toBe(
+      '28 de diciembre al 3 de enero'
+    );
+    expect(dayLabel('2026-12-24T05:00:00Z')).toBe('jueves 24');
+  });
+
+  it('el aviso habla de precios sólo si todo lo dudoso son precios', () => {
+    expect(reviewSummary([{ kind: 'price' }, { kind: 'price' }])).toBe(
+      '2 precios distintos a los del flyer'
+    );
+    expect(reviewSummary([{ kind: 'price' }, { kind: 'name' }])).toBe(
+      '2 datos distintos a los del flyer'
+    );
+    expect(reviewSummary([{ kind: 'price' }])).toBe('1 precio distinto al del flyer');
+  });
+});
+
+describe('pestaña Hoy', () => {
+  const toolbar = (show: any, onShow = jest.fn()) =>
+    renderWithProviders(
+      <CatalogToolbar
+        search=""
+        onSearch={jest.fn()}
+        show={show}
+        onShow={onShow}
+        onAdd={jest.fn()}
+        menu={[]}
+        reviewCount={2}
+      />
+    );
+
+  it('la barra trae Visibles / Ocultos / Todo, buscar, más herramientas y agregar', async () => {
+    const onShow = jest.fn();
+    const user = userEvent.setup();
+    toolbar('visible', onShow);
+    expect(screen.getByRole('button', { name: 'Visibles' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('searchbox', { name: 'Buscar producto' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agregar producto' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ocultos' }));
+    expect(onShow).toHaveBeenCalledWith('hidden');
+
+    // Los filtros que el diseño no trae siguen estando, dentro de «Más herramientas».
+    await user.click(screen.getByRole('button', { name: 'Más herramientas' }));
+    await user.click(await screen.findByText('Ver: Por revisar (2)'));
+    expect(onShow).toHaveBeenCalledWith('review');
+  });
+
+  it('un filtro de «Más herramientas» se ve y se quita con un toque', async () => {
+    const onShow = jest.fn();
+    const user = userEvent.setup();
+    toolbar('pending', onShow);
+    await user.click(screen.getByRole('button', { name: 'Esperan fecha · quitar' }));
+    expect(onShow).toHaveBeenCalledWith('visible');
+  });
+
+  it('el aviso de la IA abre lo que hay que decidir, y sin nada por decidir no sale', async () => {
+    const onApply = jest.fn();
+    const user = userEvent.setup();
+    const item = (id: string) =>
+      ({
+        _id: id,
+        name: `Arroz ${id}`,
+        page: 1,
+        kind: 'price',
+        confidence: 0.6,
+        current: { price: '$1' },
+        proposed: { price: '$2' },
+        evidence: '',
+      }) as any;
+    const { rerender } = renderWithProviders(
+      <ReviewNotice
+        items={[item('a'), item('b')]}
+        onApply={onApply}
+        onIgnore={jest.fn()}
+      />
+    );
+    expect(
+      screen.getByText('La IA encontró 2 precios distintos a los del flyer.')
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Revisar los 2' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Aplicar' }))[0]);
+    expect(onApply).toHaveBeenCalledWith('a');
+
+    rerender(
+      <ReviewNotice
+        items={[]}
+        onApply={onApply}
+        onIgnore={jest.fn()}
+      />
+    );
+    expect(screen.queryByText(/La IA encontró/)).not.toBeInTheDocument();
   });
 });

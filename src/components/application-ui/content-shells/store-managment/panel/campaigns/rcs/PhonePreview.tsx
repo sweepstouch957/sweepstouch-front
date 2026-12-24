@@ -58,7 +58,8 @@ export default function PhonePreview({ b }: { b: RcsBuilderApi }) {
         variant="outlined"
         sx={{
           borderRadius: 5,
-          border: '10px solid #111',
+          border: '10px solid',
+          borderColor: 'grey.300',
           overflow: 'hidden',
           bgcolor: '#fff',
           boxShadow: 'none',

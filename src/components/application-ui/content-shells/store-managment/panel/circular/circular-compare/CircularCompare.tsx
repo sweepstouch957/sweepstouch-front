@@ -4,15 +4,15 @@
  * Comparativo: lo que el cliente ve HOY vs. lo que va a ver cuando entre el próximo circular o
  * flyer agendado. Producto por producto (nombre normalizado): sigue igual, cambia de precio,
  * entra nuevo, sale. Es lo que la encargada necesita para aprobar la semana que viene de un
- * vistazo, sin abrir los dos PDFs.
+ * vistazo, sin abrir los dos PDFs. Vive plegado al final de la pestaña «Próximo».
  *
- * Contenedor: el único de la carpeta que toca React Query.
+ * Contenedor: el único de la carpeta que toca los hooks de datos.
  */
 import {
+  kitButton,
   PanelCard,
   SectionHeader,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
-import CompareArrowsRoundedIcon from '@mui/icons-material/CompareArrowsRounded';
 import { Button, Collapse, Stack, Typography } from '@mui/material';
 import { useCallback, useMemo, useState } from 'react';
 import { diffProducts, pickTodayAndNext, type DiffKind } from '../domain/circulars';
@@ -26,7 +26,8 @@ import { useCircularDetail } from './use-circular-detail';
 type Props = {
   storeSlug: string;
   storeName?: string;
-  onOpenUpcoming: () => void;
+  /** Sólo fuera de «Próximo»: lleva a revisar los productos que salen. */
+  onOpenUpcoming?: () => void;
 };
 
 export default function CircularCompare({ storeSlug, storeName, onOpenUpcoming }: Props) {
@@ -54,27 +55,26 @@ export default function CircularCompare({ storeSlug, storeName, onOpenUpcoming }
   return (
     <PanelCard>
       <SectionHeader
-        icon={<CompareArrowsRoundedIcon sx={{ fontSize: 20, color: 'primary.main' }} />}
-        title="Hoy vs. lo que sigue"
+        title="Hoy y lo que sigue"
+        hint={`El ${from} la lista cambia`}
         action={
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={onOpenUpcoming}
-          >
-            Revisar en Próximos
-          </Button>
+          onOpenUpcoming ? (
+            <Button
+              onClick={onOpenUpcoming}
+              sx={kitButton.outline}
+            >
+              Revisar lo que sale
+            </Button>
+          ) : undefined
         }
       />
       <Stack
-        spacing={1.5}
+        gap={1.5}
         sx={{ p: 2.25 }}
       >
-        <Typography
-          variant="body2"
-          color="text.secondary"
-        >
-          El {from} la lista cambia. Esto es lo que entra, lo que sale y qué precios cambian.
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+          Esto es lo que entra, lo que sale y qué precios cambian. Toca un grupo para ver sus
+          productos.
         </Typography>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}

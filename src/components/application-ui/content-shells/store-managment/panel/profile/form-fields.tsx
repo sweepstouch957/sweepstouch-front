@@ -2,7 +2,6 @@
 
 import type { Store } from '@/services/store.service';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
-import SaveRounded from '@mui/icons-material/SaveRounded';
 import {
   Button,
   CircularProgress,
@@ -10,7 +9,9 @@ import {
   InputAdornment,
   MenuItem,
   Stack,
+  Switch,
   TextField,
+  Typography,
 } from '@mui/material';
 import React from 'react';
 import {
@@ -21,10 +22,21 @@ import {
   useFormState,
   type FieldPath,
 } from 'react-hook-form';
-import { Field } from '../../panel-kit';
+import { cardButton, InfoRow, useRowLabel } from './profile-card';
 import type { ProfileFormValues } from './profile-form';
 
 export type ProfileFieldName = FieldPath<ProfileFormValues>;
+
+/** Los botones de cabecera de una tarjeta editable. Los arma el formulario. */
+export interface CardActionsProps {
+  editing: boolean;
+  /** Hay otra tarjeta abierta: comparten formulario, así que va de a una. */
+  locked: boolean;
+  saving: boolean;
+  onEdit: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+}
 
 /** Lo que recibe cada tarjeta editable del perfil. */
 export interface SectionProps {
@@ -32,56 +44,61 @@ export interface SectionProps {
   saved: ProfileFormValues;
   /** Esta tarjeta está abierta. Lo decide el formulario, no la tarjeta. */
   editing: boolean;
-  /** Editar, o Guardar/Cancelar: lo arma el formulario. */
-  action: React.ReactNode;
+  /** Editar, o Guardar/Cancelar. */
+  actions: CardActionsProps;
 }
 
 export type StoreSectionProps = SectionProps & { store: Store };
 
-/* ── Campo de la ficha: se lee, y cuando la sección abre se escribe ────────
-   La misma celda en los dos modos. Reemplazarla por un formulario aparte
-   movía todo de lugar al entrar a editar y había que volver a buscar el dato. */
-export function DataField({
+/* ── Fila de la ficha: se lee, y cuando la tarjeta abre se escribe ─────────
+   La misma fila en los dos modos: el dato no cambia de lugar al entrar a editar. */
+export function DataRow({
   editing,
   label,
+  help,
   value,
   empty,
   mono,
-  span,
   input,
+  children,
 }: {
   editing: boolean;
   label: string;
+  help?: string;
   value?: React.ReactNode;
   empty?: string;
   mono?: boolean;
-  span?: number;
+  /** El campo que aparece al editar. */
   input: React.ReactNode;
+  /** Lectura con forma propia (un estado, una miniatura, un enlace). */
+  children?: React.ReactNode;
 }) {
-  if (!editing)
+  if (editing)
     return (
-      <Field
+      <InfoRow
         label={label}
-        value={value}
-        empty={empty}
-        mono={mono}
-        span={span}
-      />
+        help={help}
+        wide
+      >
+        {input}
+      </InfoRow>
     );
   return (
-    <Field
+    <InfoRow
       label={label}
-      span={span}
+      help={help}
+      value={value}
+      empty={empty}
+      mono={mono}
     >
-      {input}
-    </Field>
+      {children}
+    </InfoRow>
   );
 }
 
-/** Input sin caja: dentro de la rejilla, el borde de la celda ya encuadra. */
-const cellInputSx = (mono?: boolean, hideNativePicker?: boolean) => ({
-  fontSize: 14,
-  fontWeight: 650,
+const inputSx = (mono?: boolean, hideNativePicker?: boolean) => ({
+  fontSize: 13.5,
+  bgcolor: 'background.paper',
   ...(hideNativePicker ? { '& input::-webkit-calendar-picker-indicator': { display: 'none' } } : {}),
   ...(mono ? { fontFamily: 'ui-monospace, Menlo, monospace' } : {}),
 });
@@ -95,6 +112,7 @@ export function TextCell({
   placeholder,
   type,
   mono,
+  min,
   ariaLabel,
   showCalendarIcon,
 }: {
@@ -102,18 +120,23 @@ export function TextCell({
   placeholder?: string;
   type?: string;
   mono?: boolean;
+  /** Mínimo de un campo numérico. */
+  min?: number;
+  /** Por defecto, la etiqueta de la fila. */
   ariaLabel?: string;
   showCalendarIcon?: boolean;
 }) {
   const { register } = useFormContext<ProfileFormValues>();
   const { errors } = useFormState<ProfileFormValues>({ name });
   const inputEl = React.useRef<HTMLInputElement | null>(null);
+  const rowLabel = useRowLabel();
   const { ref, ...field } = register(name);
   const error = get(errors, name)?.message as string | undefined;
+  const label = ariaLabel ?? rowLabel;
 
   return (
     <TextField
-      variant="standard"
+      size="small"
       fullWidth
       type={type}
       placeholder={placeholder}
@@ -124,13 +147,14 @@ export function TextCell({
       {...field}
       error={Boolean(error)}
       helperText={error}
-      inputProps={{ 'aria-label': ariaLabel }}
+      inputProps={{ 'aria-label': label, min }}
       InputProps={{
         endAdornment: showCalendarIcon ? (
           <InputAdornment position="end">
             <IconButton
               size="small"
-              aria-label={`Abrir calendario${ariaLabel ? `: ${ariaLabel}` : ''}`}
+              edge="end"
+              aria-label={`Abrir calendario${label ? `: ${label}` : ''}`}
               onClick={() => {
                 const input = inputEl.current;
                 if (input?.showPicker) input.showPicker();
@@ -141,37 +165,8 @@ export function TextCell({
             </IconButton>
           </InputAdornment>
         ) : undefined,
-        sx: cellInputSx(mono, showCalendarIcon),
+        sx: inputSx(mono, showCalendarIcon),
       }}
-    />
-  );
-}
-
-/**
- * Texto controlado, para un campo que se escribe en dos sitios a la vez (el
- * nombre: en la portada y en Identidad). Cada copia sigue a la otra.
- */
-export function ControlledTextCell({
-  name,
-  placeholder,
-}: {
-  name: ProfileFieldName;
-  placeholder?: string;
-}) {
-  const { field, fieldState } = useController<ProfileFormValues>({ name });
-  return (
-    <TextField
-      variant="standard"
-      fullWidth
-      placeholder={placeholder}
-      name={field.name}
-      inputRef={field.ref}
-      value={(field.value as string) ?? ''}
-      onChange={field.onChange}
-      onBlur={field.onBlur}
-      error={Boolean(fieldState.error)}
-      helperText={fieldState.error?.message}
-      InputProps={{ sx: cellInputSx() }}
     />
   );
 }
@@ -185,19 +180,21 @@ export function SelectCell({
   options: Record<string, string>;
 }) {
   const { control } = useFormContext<ProfileFormValues>();
+  const rowLabel = useRowLabel();
   return (
     <Controller
       name={name}
       control={control}
       render={({ field: { ref, value, ...field } }) => (
         <TextField
-          variant="standard"
+          size="small"
           fullWidth
           select
           inputRef={ref}
           value={value ?? ''}
           {...field}
-          InputProps={{ sx: cellInputSx() }}
+          inputProps={{ 'aria-label': rowLabel }}
+          InputProps={{ sx: inputSx() }}
         >
           {Object.entries(options).map(([optionValue, label]) => (
             <MenuItem
@@ -213,43 +210,79 @@ export function SelectCell({
   );
 }
 
-const sectionButtonSx = {
-  height: 29,
-  px: 1.5,
-  borderRadius: '9px',
-  textTransform: 'none' as const,
-  fontWeight: 700,
-  fontSize: 12,
-};
+/** Interruptor de un sí/no del formulario; se llama como su fila y dice en qué quedó. */
+export function SwitchCell({
+  name,
+  on = 'Sí',
+  off = 'No',
+}: {
+  name: 'circularss' | 'campaignShortCode';
+  on?: string;
+  off?: string;
+}) {
+  const { field } = useController<ProfileFormValues, typeof name>({ name });
+  const label = useRowLabel();
+  const checked = Boolean(field.value);
+  return (
+    <Stack
+      direction="row"
+      alignItems="center"
+      justifyContent="flex-end"
+      gap={0.75}
+    >
+      <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{checked ? on : off}</Typography>
+      <Switch
+        size="small"
+        checked={checked}
+        onChange={(_, value) => field.onChange(value)}
+        onBlur={field.onBlur}
+        inputRef={field.ref}
+        inputProps={{ 'aria-label': label }}
+      />
+    </Stack>
+  );
+}
 
-/** Editar, o Guardar/Cancelar cuando la sección está abierta. */
-export function SectionActions({
+/**
+ * Botones de cabecera de una tarjeta: su acción (por defecto "Editar") y, con la
+ * tarjeta abierta, Cancelar y Guardar. `children` son acciones propias de la
+ * tarjeta ("Agregar contacto", "Subir PDF") que van junto a la de editar.
+ */
+export function CardActions({
   editing,
   locked,
   saving,
   onEdit,
   onCancel,
   onSave,
-}: {
-  editing: boolean;
-  /** Hay otra sección abierta: comparten formulario, así que va de a una. */
-  locked: boolean;
-  saving: boolean;
-  onEdit: () => void;
-  onCancel: () => void;
-  onSave: () => void;
+  editLabel = 'Editar',
+  showEdit = true,
+  children,
+}: CardActionsProps & {
+  editLabel?: string;
+  /** `false` cuando la acción propia de la tarjeta ya es la forma de abrirla. */
+  showEdit?: boolean;
+  children?: React.ReactNode;
 }) {
   if (!editing)
     return (
-      <Button
-        size="small"
-        variant="outlined"
-        onClick={onEdit}
-        disabled={locked}
-        sx={{ ...sectionButtonSx, color: 'text.secondary', borderColor: 'divider' }}
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        useFlexGap
+        gap={0.75}
       >
-        Editar
-      </Button>
+        {showEdit && (
+          <Button
+            onClick={onEdit}
+            disabled={locked}
+            sx={cardButton.outline}
+          >
+            {editLabel}
+          </Button>
+        )}
+        {children}
+      </Stack>
     );
 
   return (
@@ -258,17 +291,13 @@ export function SectionActions({
       gap={0.75}
     >
       <Button
-        size="small"
         onClick={onCancel}
         disabled={saving}
-        sx={{ ...sectionButtonSx, color: 'text.secondary' }}
+        sx={cardButton.outline}
       >
         Cancelar
       </Button>
       <Button
-        size="small"
-        variant="contained"
-        disableElevation
         onClick={onSave}
         disabled={saving}
         startIcon={
@@ -277,11 +306,9 @@ export function SectionActions({
               size={13}
               color="inherit"
             />
-          ) : (
-            <SaveRounded sx={{ fontSize: 16 }} />
-          )
+          ) : undefined
         }
-        sx={sectionButtonSx}
+        sx={cardButton.primary}
       >
         Guardar
       </Button>

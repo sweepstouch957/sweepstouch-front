@@ -11,17 +11,17 @@ import {
   CircularProgress,
   LinearProgress,
   Typography,
-  Unstable_Grid2 as Grid,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ExportButton from '../../buttons/export-button';
 import { PageHero } from '../../content-shells/store-managment/panel-kit';
 import { CampaignKpis } from './CampaignKpis';
 import Results from './results';
+import { useStatusCounts, useStoreMonthNumbers } from './use-store-campaign-numbers';
 
 /** Botones de la portada: mismo alto y radio que en Tiendas. */
 const heroBtn = {
@@ -38,6 +38,9 @@ const heroBtn = {
 interface CampaignsGridProps {
   storeId?: string;
   forceCards?: boolean;
+  /** Panel de una tienda: la campaña que se puede repetir (la última) y cómo repetirla. */
+  duplicableId?: string;
+  onDuplicate?: () => void;
 }
 
 /** KPIs en cero mientras llega la primera respuesta. */
@@ -62,7 +65,12 @@ const EMPTY_STATS: FilterStatsResponse = {
 };
 
 /** Listado de campañas (de la red o de una tienda): portada, KPIs del filtro y resultados. */
-function CampaignsGrid({ storeId, forceCards = false }: CampaignsGridProps) {
+function CampaignsGrid({
+  storeId,
+  forceCards = false,
+  duplicableId,
+  onDuplicate,
+}: CampaignsGridProps) {
   // En el listado general los filtros viven en la URL: recargar o compartir el
   // link deja la misma vista. Dentro del panel de una tienda (storeId) no, ahí
   // la URL ya la usa la pestaña (?tag=).
@@ -72,7 +80,8 @@ function CampaignsGrid({ storeId, forceCards = false }: CampaignsGridProps) {
   const [filters, setFilters] = useState(() => {
     const p = (k: string) => (syncUrl && params.get(k)) || '';
     return {
-      status: p('status'),
+      // En una tienda se entra viendo lo que está por salir, como en el diseño.
+      status: storeId ? 'scheduled' : p('status'),
       title: p('title'),
       storeName: p('storeName'),
       type: p('type'),
@@ -131,9 +140,23 @@ function CampaignsGrid({ storeId, forceCards = false }: CampaignsGridProps) {
     refetchOnWindowFocus: 'always',
   });
 
+  // Sólo en una tienda: los cuatro números del mes y el conteo de cada pestaña.
+  const month = useStoreMonthNumbers(storeId);
+  const counts = useStatusCounts(statsParams, !!storeId);
+  const hasScheduled = counts ? (counts.scheduled ?? 0) > 0 : undefined;
+  // Si no hay nada programado, la pestaña de entrada quedaría vacía: se pasa a "Todas".
+  // Una sola vez, y nunca después de que la persona eligió una pestaña.
+  const autoTab = useRef(!!storeId);
+  useEffect(() => {
+    if (!autoTab.current || hasScheduled === undefined) return;
+    autoTab.current = false;
+    if (!hasScheduled) setFilters((f) => (f.status === 'scheduled' ? { ...f, status: '' } : f));
+  }, [hasScheduled]);
+
   // ✅ MUST be before any early return — Rules of Hooks
   const handleSetFilters = useCallback(
     (next: typeof filters) => {
+      autoTab.current = false;
       setFilters(next);
       if (!syncUrl) return;
       const qs = new URLSearchParams();
@@ -189,68 +212,70 @@ function CampaignsGrid({ storeId, forceCards = false }: CampaignsGridProps) {
 
   return (
     <>
-      {/* Portada del Store Panel 2.0: el resumen de la red en una línea, con
-          los números del filtro activo — no un subtítulo genérico. */}
-      <Box sx={{ mb: 1.5 }}>
-        <PageHero
-          eyebrow={storeId ? 'Tienda · Campañas' : 'Management · Campaigns'}
-          title={storeId ? t('Campañas') : t('Campañas de la red')}
-          subtitle={
-            stats
-              ? `${(stats.total ?? 0).toLocaleString()} envíos · ${(
-                  stats.messages?.totalAudience ?? 0
-                ).toLocaleString()} personas alcanzadas`
-              : undefined
-          }
-          actions={
-            <>
-              <ExportButton
-                eventName="campaigns:export"
-                emitOnly
-                variant="outlined"
-                sx={heroBtn}
-              >
-                Exportar
-              </ExportButton>
-
-              {/* Enviar prueba vivía como ítem suelto del menú lateral. Es una
-                  acción sobre campañas, no una sección: acá está donde se usa
-                  y el menú deja de tener un renglón más que leer. */}
-              {!storeId && (
-                <Button
-                  component={Link}
-                  href="/admin/management/campaings/send-test"
+      {/* En el panel de una tienda la cabecera la pone el marco de la sección
+          (título, Exportar, Nueva campaña): acá sólo va en el listado de la red. */}
+      {!storeId && (
+        <Box sx={{ mb: 1.5 }}>
+          <PageHero
+            eyebrow={storeId ? 'Tienda · Campañas' : 'Management · Campaigns'}
+            title={storeId ? t('Campañas') : t('Campañas de la red')}
+            subtitle={
+              stats
+                ? `${(stats.total ?? 0).toLocaleString()} envíos · ${(
+                    stats.messages?.totalAudience ?? 0
+                  ).toLocaleString()} personas alcanzadas`
+                : undefined
+            }
+            actions={
+              <>
+                <ExportButton
+                  eventName="campaigns:export"
+                  emitOnly
                   variant="outlined"
-                  startIcon={<ScienceRoundedIcon />}
                   sx={heroBtn}
                 >
-                  Enviar prueba
-                </Button>
-              )}
+                  Exportar
+                </ExportButton>
 
-              {/* En la vista de tienda las campañas se crean con los botones del
-                  header del panel (Crear campaña / RCS / Quick) — este link genérico
-                  no precarga la tienda, así que ahí no va. */}
-              {!storeId && (
-                <Button
-                  component={Link}
-                  href="/admin/management/campaings/create"
-                  variant="contained"
-                  disableElevation
-                  startIcon={<AddCircleOutlineRoundedIcon />}
-                  sx={{ ...heroBtn, color: undefined, borderColor: undefined }}
-                >
-                  Nueva campaña
-                </Button>
-              )}
-            </>
-          }
-        />
-      </Box>
+                {/* Enviar prueba vivía como ítem suelto del menú lateral. Es una
+                    acción sobre campañas, no una sección: acá está donde se usa
+                    y el menú deja de tener un renglón más que leer. */}
+                {!storeId && (
+                  <Button
+                    component={Link}
+                    href="/admin/management/campaings/send-test"
+                    variant="outlined"
+                    startIcon={<ScienceRoundedIcon />}
+                    sx={heroBtn}
+                  >
+                    Enviar prueba
+                  </Button>
+                )}
+
+                {/* En la vista de tienda las campañas se crean con los botones del
+                    header del panel (Crear campaña / RCS / Quick) — este link genérico
+                    no precarga la tienda, así que ahí no va. */}
+                {!storeId && (
+                  <Button
+                    component={Link}
+                    href="/admin/management/campaings/create"
+                    variant="contained"
+                    disableElevation
+                    startIcon={<AddCircleOutlineRoundedIcon />}
+                    sx={{ ...heroBtn, color: undefined, borderColor: undefined }}
+                  >
+                    Nueva campaña
+                  </Button>
+                )}
+              </>
+            }
+          />
+        </Box>
+      )}
 
       {/* Resumen de mensajes: enviados, llegaron, fallaron, texto vs imagen, costo.
           Compactable y con su explicación a pedido (CampaignKpis). */}
-      <Box sx={{ mb: 1.5 }}>
+      <Box sx={{ mb: storeId ? 0 : 1 }}>
         {(isFetching || statsFetching) && !isPending && (
           <LinearProgress sx={{ mb: 1.5, borderRadius: 1, height: 2, opacity: 0.5 }} />
         )}
@@ -259,26 +284,26 @@ function CampaignsGrid({ storeId, forceCards = false }: CampaignsGridProps) {
           stats={s}
           loading={isLoading}
           scope={storeId ? 'store' : 'network'}
+          month={
+            storeId
+              ? { sent: month.sent ?? EMPTY_STATS, scheduled: month.scheduled, loading: month.loading }
+              : undefined
+          }
         />
       </Box>
 
-      <Grid
-        container
-        mt={0}
-        spacing={{ xs: 2, sm: 3 }}
-      >
-        <Grid xs={12}>
-          <Results
-            campaigns={data?.data || []}
-            filters={filters}
-            setFilters={handleSetFilters}
-            total={data?.total || 0}
-            storeId={storeId}
-            isLoading={isFetching}
-            forceCards={forceCards}
-          />
-        </Grid>
-      </Grid>
+      <Results
+        campaigns={data?.data || []}
+        filters={filters}
+        setFilters={handleSetFilters}
+        total={data?.total || 0}
+        storeId={storeId}
+        isLoading={isFetching}
+        forceCards={forceCards}
+        counts={counts}
+        duplicableId={duplicableId}
+        onDuplicate={onDuplicate}
+      />
     </>
   );
 }

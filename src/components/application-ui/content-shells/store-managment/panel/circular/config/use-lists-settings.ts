@@ -24,8 +24,8 @@ export function useSaveListsSettings(storeId: string) {
     onSuccess: (_r, v) => {
       toast.success(
         v.listsEnabled
-          ? 'La tienda quiere lista: los agentes vuelven a cargar'
-          : 'Sin lista: los agentes no cargarán flyers ni productos'
+          ? 'La tienda quiere lista: la IA vuelve a cargar productos'
+          : 'Sin lista: la IA no cargará flyers ni productos'
       );
       qc.invalidateQueries({ queryKey: circularKeys.store(storeId) });
     },

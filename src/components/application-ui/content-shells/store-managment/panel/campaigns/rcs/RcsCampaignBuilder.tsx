@@ -15,8 +15,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  Chip,
   Stack,
   Step,
   StepButton,
@@ -25,6 +23,7 @@ import {
   Typography,
 } from '@mui/material';
 import toast from 'react-hot-toast';
+import { kitButton, PanelCard, StatusPill } from '../../../panel-kit';
 import PendingList from './PendingList';
 import PhonePreview from './PhonePreview';
 import RcsSendConfirmDialog from './RcsSendConfirmDialog';
@@ -85,23 +84,23 @@ export default function RcsCampaignBuilder({
     return (
       <Stack
         direction="row"
-        spacing={1.5}
+        flexWrap="wrap"
+        gap={1.25}
         mt={2}
       >
         {step > 0 && (
           <Button
-            color="secondary"
             onClick={() => b.setActiveStep(step - 1)}
+            sx={kitButton.outline}
           >
             Atrás
           </Button>
         )}
         {isLast ? (
           <Button
-            variant="contained"
-            color="primary"
             disabled={submit.mutation.isPending}
             onClick={submit.requestSend}
+            sx={kitButton.primary}
           >
             {b.isTest
               ? 'Enviar prueba ahora'
@@ -111,9 +110,8 @@ export default function RcsCampaignBuilder({
           </Button>
         ) : (
           <Button
-            variant="contained"
-            color="primary"
             onClick={() => b.tryAdvance(step)}
+            sx={kitButton.primary}
           >
             Continuar
           </Button>
@@ -124,47 +122,32 @@ export default function RcsCampaignBuilder({
 
   return (
     <Box>
-      {/* Header */}
-      <Card
-        variant="outlined"
-        sx={{ p: 2.5, mb: 2.5 }}
+      {/* El título ("Nueva campaña RCS") lo pone el marco de la sección: acá sólo va de
+          parte de quién sale y a cuántos clientes puede llegar. */}
+      <PanelCard
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 1.5,
+          px: 2.25,
+          py: 1.5,
+          mb: 2,
+        }}
       >
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={2}
-          flexWrap="wrap"
-        >
-          <Box
-            flex={1}
-            minWidth={220}
-          >
-            <Typography
-              variant="h6"
-              fontWeight={800}
-            >
-              Editor RCS
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-            >
-              Remitente «sweepstouch» (agente Google verificado) · {storeName}
-            </Typography>
-          </Box>
-          <Chip
-            variant="outlined"
-            color="primary"
-            label={`Base: ${totalAudience.toLocaleString()} clientes`}
-            sx={{ fontWeight: 600 }}
-          />
-        </Stack>
-      </Card>
+        <Typography sx={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, color: 'text.secondary' }}>
+          Sale a nombre de «sweepstouch», el remitente verificado por Google.
+        </Typography>
+        <StatusPill
+          label={`Base: ${totalAudience.toLocaleString()} clientes`}
+          tone="neutral"
+        />
+      </PanelCard>
 
       {submit.storeInactive && (
         <Alert
           severity="error"
-          sx={{ mb: 2.5 }}
+          sx={{ mb: 2 }}
         >
           La tienda está inactiva: no se le pueden enviar ni agendar campañas.
         </Alert>
@@ -173,14 +156,11 @@ export default function RcsCampaignBuilder({
       <Box
         display="grid"
         gridTemplateColumns={{ xs: '1fr', md: '1fr 340px' }}
-        gap={2.5}
+        gap={2}
         alignItems="start"
       >
         {/* Wizard */}
-        <Card
-          variant="outlined"
-          sx={{ p: { xs: 2, sm: 2.5 } }}
-        >
+        <PanelCard sx={{ p: { xs: 2, sm: 2.25 }, overflow: 'visible' }}>
           <Stepper
             activeStep={b.activeStep}
             orientation="vertical"
@@ -205,7 +185,7 @@ export default function RcsCampaignBuilder({
                       </Typography>
                     }
                   >
-                    <Typography fontWeight={700}>{titleLabel}</Typography>
+                    <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{titleLabel}</Typography>
                   </StepButton>
                   <StepContent>
                     {stepBodies[step]}
@@ -218,7 +198,7 @@ export default function RcsCampaignBuilder({
               );
             })}
           </Stepper>
-        </Card>
+        </PanelCard>
 
         {/* Preview */}
         <PhonePreview b={b} />

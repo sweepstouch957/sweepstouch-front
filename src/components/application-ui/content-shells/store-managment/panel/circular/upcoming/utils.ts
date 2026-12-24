@@ -87,3 +87,41 @@ export const bannerRange = (b: UpcomingBanner) =>
 /** Título legible del origen del grupo (campaña o circular). */
 export const originLabel = (c: NonNullable<UpcomingGroup['circular']>) =>
   c.fromCampaign ? `Campaña · ${c.title.replace(/^Campaña:\s*/, '')}` : c.title || 'Circular';
+
+/** "Sale mañana · jueves 24 de diciembre". */
+export const saleTitle = (day: string) => `Sale ${relDay(day)} · ${fmtDay(day).replace(',', '')}`;
+
+/** De dónde vienen los productos del grupo, en una frase: "del flyer de la campaña «Ofertas»". */
+export function originPhrase(c: UpcomingGroup['circular']) {
+  if (!c) return '';
+  if (!c.fromCampaign) return 'del circular';
+  const title = c.title.replace(/^Campaña:\s*/, '').trim();
+  return title ? `del flyer de la campaña «${title}»` : 'del flyer de la campaña';
+}
+
+/** Qué le pasa al producto ese día: entra nuevo, cambia de precio o sigue como está. */
+export type UpcomingKind = 'new' | 'price' | 'same';
+export function upcomingKind(p: StoreProduct): UpcomingKind {
+  if (p.pending?.isNew) return 'new';
+  return p.price && p.price !== p.pending?.price ? 'price' : 'same';
+}
+
+export const KIND_LABEL: Record<UpcomingKind, string> = {
+  new: 'Nuevo',
+  price: 'Cambia de precio',
+  same: 'Ya está en la lista',
+};
+
+/** "LB · $1.29 · regular $1.99" / "20 LB · $9.99, antes $10.99": lo que va a ver el cliente. */
+export function upcomingLine(p: StoreProduct) {
+  const pend = p.pending;
+  const price = pend?.price?.trim() || p.price?.trim() || '';
+  const kind = upcomingKind(p);
+  const priced =
+    kind === 'price' && price
+      ? `${price}, antes ${p.price}`
+      : [price, pend?.originalPrice?.trim() ? `regular ${pend.originalPrice.trim()}` : '']
+          .filter(Boolean)
+          .join(' · ');
+  return [p.size?.trim() || p.unit?.trim() || '', priced].filter(Boolean).join(' · ') || 'Sin precio';
+}

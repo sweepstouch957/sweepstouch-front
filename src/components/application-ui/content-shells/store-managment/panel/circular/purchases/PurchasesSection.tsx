@@ -1,7 +1,11 @@
 'use client';
 
-/** Compras por recibo: métricas por cliente y productos más comprados. */
-import { Alert, Stack } from '@mui/material';
+/** «Ver compras»: lo que compraron los clientes según sus recibos, y los productos más comprados. */
+import {
+  EmptyBlock,
+  PanelCard,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import { Stack } from '@mui/material';
 import { KpiSkeleton, ListRowsSkeleton } from '../skeletons';
 import CustomersTable from './CustomersTable';
 import PurchasesKpis from './PurchasesKpis';
@@ -13,7 +17,7 @@ export default function PurchasesSection({ storeSlug }: { storeSlug: string }) {
 
   if (purchases.isLoading) {
     return (
-      <Stack spacing={1.5}>
+      <Stack gap={2}>
         <KpiSkeleton count={5} />
         <ListRowsSkeleton rows={6} />
       </Stack>
@@ -22,17 +26,17 @@ export default function PurchasesSection({ storeSlug }: { storeSlug: string }) {
   const d = purchases.data;
   if (!d) {
     return (
-      <Alert
-        severity="warning"
-        sx={{ borderRadius: 2 }}
-      >
-        No se pudieron leer las compras.
-      </Alert>
+      <PanelCard>
+        <EmptyBlock
+          title="No se pudieron leer las compras"
+          hint="Cierra «Ver compras» y vuelve a abrirlo en un momento."
+        />
+      </PanelCard>
     );
   }
 
   return (
-    <Stack spacing={1.5}>
+    <Stack gap={2}>
       <PurchasesKpis totals={d.totals} />
       <CustomersTable customers={d.customers} />
       <TopProductsTable products={d.topProducts} />

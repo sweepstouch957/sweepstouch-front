@@ -42,6 +42,43 @@ export const sumTotal = (items: { qty?: number; price?: number }[]) =>
 
 export const isPrinter = (item: StoredEquipment) => item.type === 'printer';
 
+/* ─── Guardado → tabla «Inventario entregado» ─────────────────────────────── */
+
+/** Una línea de la tabla: lo que la tienda tiene, cuánto y cuánto vale en total. */
+export interface DeliveredRow {
+  key: string;
+  name: string;
+  /** Dato de apoyo bajo el nombre (el material del póster, por ejemplo). */
+  detail?: string;
+  kind: 'Impresora' | 'Material';
+  qty: number;
+  value: number;
+}
+
+/** Sólo lo que de verdad está en la tienda: una impresora en cero no se lista. */
+export function deliveredRows(printers: StoredEquipment[], materials: MaterialItem[]): DeliveredRow[] {
+  const fromPrinters = printers
+    .filter((p) => (p.qty ?? 0) > 0)
+    .map((p): DeliveredRow => ({
+      key: `printer-${p.id}`,
+      name: p.label ?? p.id,
+      detail: p.description,
+      kind: 'Impresora',
+      qty: p.qty,
+      value: lineTotal(p),
+    }));
+  const fromMaterials = materials.map((m): DeliveredRow => ({
+    key: `material-${m.id}`,
+    name: m.name,
+    // El catálogo usa «—» para lo que no tiene material (delivery, setup).
+    detail: m.material && m.material !== '—' ? m.material : undefined,
+    kind: 'Material',
+    qty: m.qty ?? 0,
+    value: lineTotal(m),
+  }));
+  return [...fromPrinters, ...fromMaterials];
+}
+
 /* ─── Guardado → formulario ───────────────────────────────────────────────── */
 
 /** Catálogo + lo guardado. Lo guardado conserva su nombre y precio, esté o no en el catálogo. */

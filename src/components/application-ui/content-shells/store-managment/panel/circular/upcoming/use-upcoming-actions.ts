@@ -48,7 +48,7 @@ export function useUpcomingActions(storeSlug: string) {
   const openArt = useMutation({
     mutationFn: flyerFor,
     onSuccess: (url) => {
-      if (!url) toast('Este grupo no tiene arte para mostrar');
+      if (!url) toast('No hay imagen del flyer para mostrar');
     },
   });
 
@@ -73,24 +73,24 @@ export function useUpcomingActions(storeSlug: string) {
       refresh();
       toast.success(
         [
-          v.missing ? `Yuno sumó ${d.added} productos que faltaban.` : '',
-          'Vanessa audita el flyer contra el arte.',
-          v.photos ? `Gauche rehace ${v.group.items.length} fotos.` : '',
-          'Míralos en Agentes IA.',
+          v.missing ? `La IA sumó ${d.added} productos que faltaban.` : '',
+          'Está comparando precios y nombres con el flyer.',
+          v.photos ? `Rehace ${v.group.items.length} fotos.` : '',
+          'Lo dudoso queda en Ajustes → «Avanzado · agentes de IA».',
         ]
           .filter(Boolean)
           .join(' '),
         { duration: 9000 }
       );
     },
-    onError: (e) => toast.error(errMsg(e, 'No se pudo arrancar a los agentes')),
+    onError: (e) => toast.error(errMsg(e, 'La IA no pudo empezar la revisión')),
   });
 
   // Una sola foto: Gauche la busca de nuevo en su página (≈ 1 min) y la card se actualiza.
   const rephoto = useMutation({
     mutationFn: (id: string) => circularService.rescanProductPhoto(id),
     onSuccess: (d) => {
-      toast.success(d.relocated ? 'Foto rehecha desde el arte' : 'Foto generada');
+      toast.success(d.relocated ? 'Foto rehecha desde el flyer' : 'Foto generada');
       refresh();
     },
     onError: (e) => toast.error(errMsg(e, 'No se pudo rehacer la foto')),
@@ -161,7 +161,7 @@ export function useUpcomingActions(storeSlug: string) {
           ? c.product.pending?.isNew
             ? 'Producto quitado: no va a salir'
             : 'Cambio de precio descartado: queda el precio de hoy'
-          : 'Publicado: ya se ve en las listas de los clientes'
+          : 'Listo: ya se ve en las listas de los clientes'
       );
       refresh();
     },

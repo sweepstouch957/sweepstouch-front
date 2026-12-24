@@ -1,4 +1,4 @@
-import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useStoreById } from '@/hooks/fetching/stores/useStoreById';
 import {
@@ -10,6 +10,7 @@ import {
   upsertStoreWelcomeQr,
   upsertSweepstakeOptinQr,
 } from '@/services/qr.service';
+import { shortLinkService } from '@/services/short-link.service';
 import { sweepstakesClient } from '@/services/sweepstakes.service';
 import { apiErrorMessage, apiErrorStatus } from '@/utils/api-error';
 import { LINKTREE_ORIGIN, OPTIN_ORIGIN, optinUrl } from '@/utils/sweepstouch-urls';
@@ -25,11 +26,10 @@ const qrKeys = {
   sweepstakeQr: (sweepstakeId: string | undefined, storeId: string) =>
     ['sweepstakeQr', sweepstakeId, storeId] as const,
   raspa: (slug: string | undefined) => ['raspaQr', slug] as const,
-  /** La consulta vive en `LinktreeShortCard`; acá sólo se refresca. */
   shortLink: (slug: string | undefined) => ['linktree-short-link', slug] as const,
 };
 
-/** Todos los QR de una tienda: lectura, generación y «refrescar todo». */
+/** Todos los links y QR de una tienda: lectura, generación y «actualizar todo». */
 export function useStoreQrs(storeId: string) {
   const qc = useQueryClient();
   const store = useStoreById(storeId);
@@ -80,13 +80,23 @@ export function useStoreQrs(storeId: string) {
   });
   const raspaNotActive = raspa.isError && isNotFound(raspa.error);
 
+  // El link corto permanente del linktree (`swtrcs.com/s/XXXXXX`): se crea solo la
+  // primera vez que se pide y no cambia nunca más.
+  const linktree = useQuery({
+    queryKey: qrKeys.shortLink(slug),
+    queryFn: () => shortLinkService.forStore(slug as string),
+    enabled: Boolean(slug),
+    staleTime: Infinity,
+    retry: false,
+  });
+
   const onGenerateError = (err: unknown) =>
     toast.error(apiErrorMessage(err, 'No se pudo generar el QR. Intenta de nuevo.'));
 
   const generateStore = useMutation({
     mutationFn: () => upsertStoreGenericQr(storeId),
     onSuccess: () => {
-      toast.success('QR genérico generado');
+      toast.success('QR de registro generado');
       return qc.invalidateQueries({ queryKey: qrKeys.generic(storeId) });
     },
     onError: onGenerateError,
@@ -96,7 +106,7 @@ export function useStoreQrs(storeId: string) {
     mutationFn: () => upsertStoreWelcomeQr(storeId),
     onSuccess: (doc) => {
       qc.setQueryData(qrKeys.welcome(storeId), doc);
-      toast.success('QR para postcards generado');
+      toast.success('QR de la postal generado');
     },
     onError: onGenerateError,
   });
@@ -110,10 +120,9 @@ export function useStoreQrs(storeId: string) {
     onError: onGenerateError,
   });
 
-  const shortLinkFetching = useIsFetching({ queryKey: qrKeys.shortLink(slug) }) > 0;
   const isRefreshing =
     store.isFetching || generic.isFetching || welcome.isFetching || sweepstake.isFetching ||
-    sweepstakeQr.isFetching || raspa.isFetching || shortLinkFetching;
+    sweepstakeQr.isFetching || raspa.isFetching || linktree.isFetching;
 
   /** Vuelve a pedir todo lo que se ve en la pantalla, incluidos Raspa, el link corto y la tienda. */
   const refreshAll = () => {
@@ -167,6 +176,12 @@ export function useStoreQrs(storeId: string) {
       notActive: raspaNotActive,
       error: raspa.isError && !raspaNotActive,
       link: slug ? `${LINKTREE_ORIGIN}/raspa-y-gana?slug=${encodeURIComponent(slug)}` : undefined,
+    },
+    linktree: {
+      data: linktree.data,
+      loading: linktree.isLoading || store.isLoading,
+      error: linktree.isError || store.isError,
+      retry: () => (store.isError ? store.refetch() : linktree.refetch()),
     },
     generate: { store: generateStore, welcome: generateWelcome, sweepstake: generateSweepstake },
     refreshAll,

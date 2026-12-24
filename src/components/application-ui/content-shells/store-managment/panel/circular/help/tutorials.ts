@@ -1,5 +1,5 @@
 /**
- * Tutoriales del panel de circulares y listas: una guía por tarea, paso a paso, con las
+ * Guías de «Cómo se hace» del panel de circular y listas: una guía por tarea, paso a paso, con las
  * palabras exactas de los botones. `video` (URL mp4 o de Cloudinary) es opcional: cuando se
  * grabe el video de una guía se pega acá y el modal lo reproduce arriba de los pasos.
  */
@@ -24,22 +24,22 @@ export const TUTORIALS: Tutorial[] = [
     tabs: ['products'],
     steps: [
       {
-        do: 'Entra a Productos → "Hoy en la lista". Arriba ves qué flyer o circular está vigente y hasta qué fecha.',
-        why: 'La vigencia la manejan los agentes: cuando vence, esos productos se ocultan solos.',
+        do: 'Entra a «Hoy». La tarjeta de arriba dice qué flyer o circular manda hoy, hasta qué fecha y cuál entra después.',
+        why: 'Las fechas las lleva la IA: cuando algo vence, esos productos se ocultan solos.',
       },
       {
-        do: 'Toca el botón flotante "Ver flyer o circular" para tener el arte a la vista mientras revisas.',
+        do: 'Toca el botón flotante «Ver flyer o circular» para tener el arte a la vista mientras revisas.',
       },
       {
         do: 'Compara fila por fila: nombre, precio de oferta, precio regular, letra chica y foto. Lo que ves en la tabla ya lo ve el cliente.',
-        why: 'Los agentes publican solos en la fecha del flyer; no hay que aprobar nada para que salga.',
+        why: 'Los productos salen solos en la fecha del flyer; no hay que aprobar nada para que salgan.',
       },
       {
         do: 'Si algo está mal, haz clic encima y corrígelo ahí mismo. Enter guarda, Esc deshace.',
-        why: 'Cada corrección queda protegida y los agentes aprenden de ella para la próxima semana.',
+        why: 'Cada corrección queda protegida y la IA aprende de ella para la próxima semana.',
       },
       {
-        do: '¿Se ven productos de un flyer viejo o repetidos? Toca "Sincronizar lista", marca la casilla de confirmación y elige "Dejar sólo el flyer" (o "Dejar sólo el circular").',
+        do: '¿Se ven productos de un flyer viejo o repetidos? Toca «Más herramientas» → «Sincronizar lista», marca la casilla de confirmación y elige "Dejar sólo el flyer" (o "Dejar sólo el circular"). Otra forma: «Arreglar con IA», en la tarjeta de arriba.',
         why: 'Deja visible sólo lo de la pieza vigente, quita los repetidos y registra quién verificó la lista.',
       },
     ],
@@ -59,10 +59,10 @@ export const TUTORIALS: Tutorial[] = [
         why: 'Es lo que el cliente reclama en la caja si no sale en su lista.',
       },
       {
-        do: 'Para cambiar la foto toca el lápiz de la fila: puedes subir, pegar, recortar del circular o generar con IA.',
+        do: 'Para cambiar la foto toca el lápiz junto al nombre: puedes subir, pegar, recortar del circular o crearla con IA.',
       },
       {
-        do: 'Deja el cursor quieto sobre cualquier campo o switch y aparece una ayuda que dice para qué sirve.',
+        do: 'El interruptor de «En la lista» decide si el cliente lo ve (Visible) o no (Oculto). Deja el cursor quieto sobre cualquier campo y aparece una ayuda que dice para qué sirve.',
       },
     ],
   },
@@ -73,11 +73,11 @@ export const TUTORIALS: Tutorial[] = [
     tabs: [],
     steps: [
       {
-        do: 'Por defecto la tabla muestra sólo lo vigente y lo próximo; lo de flyers vencidos no aparece.',
+        do: '«Hoy» abre en «Visibles»: lo que el cliente ve ahora. Lo de flyers vencidos no aparece ahí.',
       },
-      { do: 'Escribe el nombre en el buscador: busca en TODO el catálogo, vencidos incluidos.' },
+      { do: 'Escribe el nombre en «Buscar producto»: busca en todos, vencidos incluidos.' },
       {
-        do: 'O cambia el filtro a "Todo el catálogo", "Ocultos" o "Esperan fecha" para verlos sin buscar.',
+        do: 'O cambia a «Ocultos» o «Todo» para verlos sin buscar. En «Más herramientas» hay más formas de ver: por revisar, esperan fecha, sólo lo de hoy.',
       },
     ],
   },
@@ -88,32 +88,34 @@ export const TUTORIALS: Tutorial[] = [
     tabs: ['upcoming'],
     steps: [
       {
-        do: 'Entra a Productos → "Próximas ofertas". Cada grupo es un flyer o circular con su fecha.',
+        do: 'Entra a «Próximo». Cada tarjeta es un flyer o circular con el día en que sale.',
       },
-      { do: 'Revisa los productos del grupo contra el arte y corrige precios si hace falta.' },
+      { do: 'Toca un producto para corregir nombre, precio o foto antes de que salga.' },
       {
-        do: 'No hay que aprobar nada: el grupo dice "Sale solo ese día, no hagas nada" y ese día se publica solo.',
+        do: 'No hay que aprobar nada: la tarjeta dice «Salen solos ese día» y ese día se publican solos.',
         why: 'Lo que corrijas antes de la fecha es lo que va a ver el cliente.',
       },
       {
-        do: '¿Urge? En el menú del grupo o del producto, "Sacarlo hoy mismo" lo publica sin esperar la fecha. "No sacar este producto" lo quita.',
+        do: '¿Urge? «Sacarlos hoy» publica toda la tarjeta sin esperar la fecha. Dentro de un producto, «Sacarlo hoy mismo» publica sólo ése y «No sacar este producto» lo quita.',
       },
     ],
   },
   {
     id: 'circular',
     title: 'Subir el circular de la semana',
-    goal: 'Cargar el PDF o imagen del circular para que los agentes lean los productos.',
+    goal: 'Cargar el PDF del circular para que la IA lea los productos.',
     tabs: ['circular'],
     steps: [
-      { do: 'En la pestaña Circular, sube el archivo y pon las fechas en que rige.' },
       {
-        do: 'Los agentes leen cada página, cargan los productos y revisan su propio trabajo. Puedes ver el avance en "Agentes IA".',
+        do: 'En «Subir», arrastra el PDF (o toca «Traer del link»), pon «Empieza» y «Termina» y toca «Subir y leer productos».',
+      },
+      {
+        do: 'La IA lee cada página, carga los productos y revisa su propio trabajo. La pantalla avisa cuando termina; el detalle está en Ajustes → «Avanzado · agentes de IA».',
       },
       {
         do: 'Si sale un aviso de que la lectura falló, toca "Reintentar ahora".',
       },
-      { do: 'Cuando terminen, ve a Productos y sigue la guía "Revisar la lista de hoy".' },
+      { do: 'Cuando termine, ve a «Hoy» y sigue la guía "Revisar la lista de hoy".' },
     ],
   },
   {
@@ -128,7 +130,7 @@ export const TUTORIALS: Tutorial[] = [
         why: 'Esa lista manda: nombres y precios salen de ahí; el arte sólo aporta las fotos.',
       },
       {
-        do: 'Al agendar, los agentes cargan los productos con la fecha de la campaña y avisan qué no cuadra entre la lista y el arte.',
+        do: 'Al agendar, la IA carga los productos con la fecha de la campaña y avisa qué no cuadra entre la lista y el arte.',
       },
       { do: 'Sale solo en la fecha de la campaña: revísalo y corrígelo como cualquier flyer.' },
     ],
@@ -139,28 +141,33 @@ export const TUTORIALS: Tutorial[] = [
     goal: 'Saber qué arman y qué compran los clientes de la tienda.',
     tabs: ['lists', 'purchases', 'messages', 'postcard'],
     steps: [
-      { do: 'Clientes → "Listas": todas las listas hechas, con el cliente y sus productos.' },
       {
-        do: 'El botón de dashboard muestra los números: listas, productos más pedidos, mejores clientes y puntos.',
+        do: 'En «Clientes» están las listas que armaron los clientes: quién, en qué estado, cuántos productos, sus puntos y cuándo vence.',
       },
-      { do: 'Clientes → "Compras": los recibos escaneados y los puntos que se dieron.' },
+      {
+        do: 'Toca una lista para ver sus productos. «Validar» le da los puntos al cliente.',
+      },
+      { do: '«Ver compras» abre debajo lo que compraron y los productos más pedidos.' },
+      {
+        do: '«Enviarme una prueba» arma la lista de un cliente y le manda el mensaje con su link, para ver cómo llega.',
+      },
     ],
   },
   {
     id: 'agents',
-    title: 'Qué hacen los agentes',
+    title: 'Qué hace la IA',
     goal: 'Entender quién hace qué y dónde ver si algo falló.',
     tabs: ['agents', 'config'],
     steps: [
       {
-        do: 'En "Agentes IA" ves la bitácora: qué leyó cada uno, qué corrigió y quién verificó la lista.',
+        do: 'En Ajustes → «Avanzado · agentes de IA» ves qué leyó cada agente, qué corrigió y quién verificó la lista.',
       },
       {
         do: 'Ellos manejan las fechas: publican cada flyer o circular en su día y ocultan lo vencido.',
-        why: 'Por eso conviene revisar "Próximas ofertas" antes de la fecha: sale tal como esté.',
+        why: 'Por eso conviene revisar «Próximo» antes de la fecha: sale tal como esté.',
       },
       {
-        do: 'Si una tienda no quiere listas o es "Sólo flyer", se cambia en Ajustes → Configuración.',
+        do: 'Si una tienda no quiere lista o es «Sólo flyer», se cambia en «Ajustes» y se guarda con «Guardar ajustes».',
       },
     ],
   },

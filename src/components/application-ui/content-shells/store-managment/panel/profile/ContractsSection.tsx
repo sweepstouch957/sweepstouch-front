@@ -1,8 +1,6 @@
 'use client';
 
-import CloudUpload from '@mui/icons-material/CloudUpload';
 import Delete from '@mui/icons-material/Delete';
-import DescriptionRounded from '@mui/icons-material/DescriptionRounded';
 import PictureAsPdf from '@mui/icons-material/PictureAsPdf';
 import {
   Box,
@@ -13,54 +11,90 @@ import {
   TextField,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Controller, useFieldArray, useFormContext } from 'react-hook-form';
-import { EmptyBlock, PanelCard, panelDivider, SectionHeader } from '../../panel-kit';
+import { SECTION_TITLE } from './constants';
 import { calendarDateLabel, momentLabel, toInputDate } from './dates';
-import type { SectionProps } from './form-fields';
+import { CardActions, type SectionProps } from './form-fields';
+import { cardButton, InfoRow, ProfileCard, Rows } from './profile-card';
 import type { ProfileFormValues } from './profile-form';
 import { useUploadContract, type ContractItem } from './use-profile-uploads';
+
+/** Botón que abre el selector de archivos: sólo PDF. */
+function PdfPicker({
+  label,
+  uploading,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  uploading: boolean;
+  disabled?: boolean;
+  onPick: (file: File) => void;
+}) {
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Se limpia para que volver a elegir el mismo PDF dispare el cambio otra vez.
+    event.target.value = '';
+    if (file) onPick(file);
+  };
+
+  return (
+    <Button
+      component="label"
+      disabled={disabled || uploading}
+      startIcon={
+        uploading ? (
+          <CircularProgress
+            size={13}
+            color="inherit"
+          />
+        ) : undefined
+      }
+      sx={cardButton.outline}
+    >
+      {uploading ? 'Subiendo…' : label}
+      <input
+        type="file"
+        accept="application/pdf"
+        aria-label="Seleccionar contrato en formato PDF"
+        hidden
+        onChange={handleChange}
+      />
+    </Button>
+  );
+}
 
 /** Fila de contrato: el PDF, sus fechas y, si se pasan, los controles de edición. */
 function ContractRow({
   contract,
-  first,
   caption,
   children,
   onRemove,
 }: {
   contract: ContractItem;
-  first: boolean;
   caption: string;
   /** Controles de edición bajo el nombre (la fecha de firma). */
   children?: React.ReactNode;
   onRemove?: () => void;
 }) {
-  const theme = useTheme();
   return (
     <Stack
       direction="row"
       alignItems="flex-start"
-      spacing={1.5}
-      sx={{ py: 1.5, borderTop: first ? 'none' : `1px solid ${panelDivider(theme)}` }}
+      spacing={1.25}
+      sx={{ px: 2.25, py: 1.25 }}
     >
-      <PictureAsPdf sx={{ color: 'text.disabled', fontSize: 20, mt: 0.25, flexShrink: 0 }} />
+      <PictureAsPdf sx={{ color: 'text.secondary', fontSize: 19, mt: 0.25, flexShrink: 0 }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography
-          fontWeight={600}
-          fontSize={13}
           title={contract.fileName}
-          sx={{ overflowWrap: 'anywhere' }}
+          sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}
         >
           {contract.fileName}
         </Typography>
-        <Typography
-          variant="caption"
-          color="text.disabled"
-          sx={{ fontSize: 11.5 }}
-        >
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
           {caption}
         </Typography>
         {children}
@@ -75,9 +109,9 @@ function ContractRow({
           href={contract.fileUrl}
           target="_blank"
           rel="noreferrer"
-          sx={{ textTransform: 'none', fontSize: 12, fontWeight: 600, minWidth: 0 }}
+          sx={{ textTransform: 'none', fontSize: 13, fontWeight: 600, minWidth: 0 }}
         >
-          Ver
+          Ver PDF
         </Button>
         {onRemove && (
           <Tooltip title="Eliminar contrato">
@@ -85,9 +119,9 @@ function ContractRow({
               size="small"
               aria-label={`Eliminar contrato ${contract.fileName}`}
               onClick={onRemove}
-              sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}
+              sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
             >
-              <Delete sx={{ fontSize: 16 }} />
+              <Delete sx={{ fontSize: 17 }} />
             </IconButton>
           </Tooltip>
         )}
@@ -96,124 +130,130 @@ function ContractRow({
   );
 }
 
-function ContractsEditor() {
+function ContractsEditor({
+  uploading,
+  onPick,
+}: {
+  uploading: boolean;
+  onPick: (file: File) => void;
+}) {
   const { control } = useFormContext<ProfileFormValues>();
-  const { fields, append, remove } = useFieldArray({ control, name: 'contracts' });
-  const upload = useUploadContract();
-
-  const handlePick = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    // Se limpia para que volver a elegir el mismo PDF dispare el cambio otra vez.
-    event.target.value = '';
-    if (!file) return;
-    upload.mutate(file, { onSuccess: (contract) => append(contract) });
-  };
+  const { fields, remove } = useFieldArray({ control, name: 'contracts' });
 
   return (
-    <>
-      <Button
-        component="label"
-        variant="outlined"
-        fullWidth
-        disabled={upload.isPending}
-        startIcon={
-          upload.isPending ? (
-            <CircularProgress
-              size={15}
-              color="inherit"
-            />
-          ) : (
-            <CloudUpload />
-          )
-        }
-        sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2, minHeight: 40, mb: 1 }}
-      >
-        {upload.isPending ? 'Subiendo…' : 'Subir PDF'}
-        <input
-          type="file"
-          accept="application/pdf"
-          aria-label="Seleccionar contrato en formato PDF"
-          hidden
-          onChange={handlePick}
+    <Rows>
+      {fields.length === 0 && (
+        <InfoRow
+          label="Contrato"
+          empty={uploading ? 'Subiendo el PDF…' : 'Sin contratos subidos'}
         />
-      </Button>
-
-      {fields.length === 0 ? (
-        <Typography
-          color="text.disabled"
-          sx={{ fontSize: 12.5, py: 1.5 }}
-        >
-          Sin contratos subidos.
-        </Typography>
-      ) : (
-        fields.map((contract, index) => (
-          <ContractRow
-            key={contract.id}
-            contract={contract}
-            first={false}
-            caption={`Subido ${momentLabel(contract.uploadedAt)}`}
-            onRemove={() => remove(index)}
-          >
-            <Controller
-              name={`contracts.${index}.signedAt`}
-              control={control}
-              render={({ field }) => (
-                <TextField
-                  type="date"
-                  size="small"
-                  label="Fecha de firma"
-                  name={field.name}
-                  inputRef={field.ref}
-                  value={toInputDate(field.value)}
-                  onChange={(event) => field.onChange(event.target.value || null)}
-                  onBlur={field.onBlur}
-                  InputLabelProps={{ shrink: true }}
-                  inputProps={{ 'aria-label': `Fecha de firma de ${contract.fileName}` }}
-                  sx={{ display: 'flex', mt: 1.25, width: 168, '& input': { py: 0.6, fontSize: 12 } }}
-                />
-              )}
-            />
-          </ContractRow>
-        ))
       )}
-    </>
+      {fields.map((contract, index) => (
+        <ContractRow
+          key={contract.id}
+          contract={contract}
+          caption={`Subido ${momentLabel(contract.uploadedAt)}`}
+          onRemove={() => remove(index)}
+        >
+          <Controller
+            name={`contracts.${index}.signedAt`}
+            control={control}
+            render={({ field }) => (
+              <TextField
+                type="date"
+                size="small"
+                label="Fecha de firma"
+                name={field.name}
+                inputRef={field.ref}
+                value={toInputDate(field.value)}
+                onChange={(event) => field.onChange(event.target.value || null)}
+                onBlur={field.onBlur}
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ 'aria-label': `Fecha de firma de ${contract.fileName}` }}
+                sx={{ display: 'flex', mt: 1.25, width: 176, '& input': { fontSize: 13 } }}
+              />
+            )}
+          />
+        </ContractRow>
+      ))}
+      <Box sx={{ px: 2.25, py: 1.25 }}>
+        <PdfPicker
+          label="Subir otro PDF"
+          uploading={uploading}
+          onPick={onPick}
+        />
+      </Box>
+    </Rows>
   );
 }
 
-/** Contratos: los PDF firmados de la relación con la tienda. */
-export default function ContractsSection({ saved, editing, action }: SectionProps) {
+/** Contratos firmados: los PDF de la relación con la tienda. */
+export default function ContractsSection({ saved, editing, actions }: SectionProps) {
+  const { getValues, setValue } = useFormContext<ProfileFormValues>();
+  const upload = useUploadContract();
   const contracts = saved.contracts;
+  // Si se cancela mientras el PDF sube, el contrato ya no entra a ninguna tarjeta.
+  const open = useRef(editing);
+  useEffect(() => {
+    open.current = editing;
+  }, [editing]);
+
+  /** Elegir un PDF abre la tarjeta: el contrato queda en la lista y se vincula al guardar. */
+  const pick = (file: File) => {
+    if (!editing) actions.onEdit();
+    upload.mutate(file, {
+      onSuccess: (contract) => {
+        if (!open.current) return;
+        setValue('contracts', [...getValues('contracts'), contract], { shouldDirty: true });
+      },
+    });
+  };
 
   return (
-    <PanelCard>
-      <SectionHeader
-        icon={<DescriptionRounded sx={{ fontSize: 18, color: 'text.secondary' }} />}
-        title="Contratos"
-        count={contracts.length}
-        hint="PDF firmados"
-        action={action}
-      />
-      <Box sx={{ p: { xs: 2, sm: 2.25 } }}>
-        {editing ? (
-          <ContractsEditor />
-        ) : contracts.length === 0 ? (
-          <EmptyBlock
-            title="Sin contratos firmados"
-            hint="Sube el PDF firmado para ligarlo a la fecha de inicio del contrato."
+    <ProfileCard
+      title={SECTION_TITLE.contratos}
+      hint="PDF del contrato. Súbelo y pulsa Guardar para dejarlo en la tienda."
+      action={
+        <CardActions
+          {...actions}
+          showEdit={contracts.length > 0}
+        >
+          <PdfPicker
+            label="Subir PDF"
+            uploading={upload.isPending}
+            disabled={actions.locked}
+            onPick={pick}
           />
-        ) : (
-          contracts.map((contract, index) => (
-            <ContractRow
-              key={`${contract.fileUrl}-${contract.uploadedAt}`}
-              contract={contract}
-              first={index === 0}
-              caption={`Subido ${momentLabel(contract.uploadedAt)} · Firmado ${calendarDateLabel(
-                contract.signedAt
-              )}`}
+        </CardActions>
+      }
+    >
+      {editing ? (
+        <ContractsEditor
+          uploading={upload.isPending}
+          onPick={pick}
+        />
+      ) : (
+        <Rows>
+          {contracts.length === 0 ? (
+            <InfoRow
+              label="Contrato"
+              empty="Sin contratos firmados"
             />
-          ))
-        )}
-      </Box>
-    </PanelCard>
+          ) : (
+            contracts.map((contract) => (
+              <ContractRow
+                key={`${contract.fileUrl}-${contract.uploadedAt}`}
+                contract={contract}
+                caption={`Subido ${momentLabel(contract.uploadedAt)} · ${
+                  contract.signedAt
+                    ? `Firmado ${calendarDateLabel(contract.signedAt)}`
+                    : 'Sin fecha de firma'
+                }`}
+              />
+            ))
+          )}
+        </Rows>
+      )}
+    </ProfileCard>
   );
 }

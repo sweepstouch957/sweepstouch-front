@@ -1,43 +1,35 @@
 'use client';
 
 /**
- * 2 · Subir el circular (respaldo manual): agendar con archivo, traer del link de la tienda y
- * el historial. Contenedor: es el único que toca React Query; las piezas reciben props.
+ * La tarjeta de subida de la pestaña Subir: soltar el PDF (o traerlo del link de la tienda),
+ * elegir las fechas y «Subir y leer productos». Contenedor: es el único que toca los hooks
+ * de datos; las piezas reciben props. El historial vive aparte, en `PastCirculars`.
  */
 import { PanelCard } from '@/components/application-ui/content-shells/store-managment/panel-kit';
-import { Stack } from '@mui/material';
+import { Box, LinearProgress, Typography } from '@mui/material';
 import { useState } from 'react';
-import { useStoreCirculars } from '../hooks';
-import { SectionHeader } from '../panelUi';
-import CircularHistory from './CircularHistory';
+import { useCircularBusy, usePipeline, usePipelineSync, useStoreCirculars } from '../hooks';
 import ImportFromLink from './ImportFromLink';
 import OverlapDialog from './OverlapDialog';
 import ScheduleForm from './ScheduleForm';
-import {
-  isOverlapError,
-  useHistoryActions,
-  useImportFromLink,
-  useScheduleCircular,
-} from './use-circular-pdf';
+import { isOverlapError, useImportFromLink, useScheduleCircular } from './use-circular-pdf';
 import type { OverlapInfo, ScheduleValues } from './utils';
 
 type Props = {
   storeSlug: string;
-  storeName?: string;
   circularssUrl?: string;
-  onPreview: (url: string, title: string) => void;
 };
 
-export default function CircularPdfSection({
-  storeSlug,
-  storeName,
-  circularssUrl,
-  onPreview,
-}: Props) {
-  const { items, top, hasCurrent, isLoading } = useStoreCirculars(storeSlug);
+export default function CircularPdfSection({ storeSlug, circularssUrl }: Props) {
+  const { hasCurrent, top } = useStoreCirculars(storeSlug);
+  // La lectura sigue en el servidor después de subir: se sigue desde acá (la tarjeta está
+  // siempre a la vista en la pestaña) para refrescar la lista y avisar cuando termina.
+  const pipeline = usePipeline(top?._id);
+  usePipelineSync(pipeline.data ?? null, storeSlug, true);
+  const { busy } = useCircularBusy(storeSlug);
+  const reading = busy || !!pipeline.data?.running;
   const importFromUrl = useImportFromLink(storeSlug);
   const schedule = useScheduleCircular(storeSlug);
-  const history = useHistoryActions(storeSlug, onPreview);
 
   // Al agendar bien el formulario se vuelve a montar: queda limpio con las fechas por defecto.
   const [formKey, setFormKey] = useState(0);
@@ -58,42 +50,34 @@ export default function CircularPdfSection({
     );
 
   return (
-    <PanelCard>
-      <Stack
-        spacing={2.5}
-        sx={{ p: { xs: 2, md: 2.5 } }}
-      >
-        <SectionHeader
-          step={2}
-          title="Subir el circular"
-          description="El PDF o las fotos que manda la tienda (también por páginas sueltas), con indicaciones para la IA si hace falta."
-        />
-        {/* Apilado: la tarjeta del link se aplastaba al lado del formulario. */}
+    <PanelCard aria-label="Subir el circular">
+      <Box sx={{ p: 2.25 }}>
         <ScheduleForm
           key={formKey}
           pending={schedule.isPending}
           onSubmit={submit}
+          linkAction={
+            <ImportFromLink
+              circularssUrl={circularssUrl}
+              hasCurrent={hasCurrent}
+              pending={importFromUrl.isPending}
+              onImport={() => importFromUrl.mutate()}
+            />
+          }
         />
-        <ImportFromLink
-          circularssUrl={circularssUrl}
-          hasCurrent={hasCurrent}
-          pending={importFromUrl.isPending}
-          onImport={() => importFromUrl.mutate()}
-        />
-        <CircularHistory
-          items={items}
-          topId={top?._id}
-          isLoading={isLoading}
-          storeSlug={storeSlug}
-          storeName={storeName}
-          extracting={history.extracting}
-          loading={history.loading}
-          previewing={history.previewing}
-          onExtract={history.onExtract}
-          onLoad={history.onLoad}
-          onPreview={history.onOpen}
-        />
-      </Stack>
+        {reading && (
+          <Box
+            role="status"
+            sx={{ mt: 1.5 }}
+          >
+            <LinearProgress sx={{ borderRadius: 1 }} />
+            <Typography sx={{ mt: 0.75, fontSize: 12.5, color: 'text.secondary' }}>
+              La IA está leyendo los productos del circular. Van apareciendo solos; aquí se avisa
+              cuando termina.
+            </Typography>
+          </Box>
+        )}
+      </Box>
       <OverlapDialog
         overlap={overlap?.info ?? null}
         onCancel={() => setOverlap(null)}

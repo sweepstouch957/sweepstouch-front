@@ -49,6 +49,11 @@ type Props = {
   storeId?: string;
   /** Cuántas campañas quedan tras filtrar. Cierra la fila, como en Tiendas. */
   total?: number;
+  /**
+   * Dentro de "Más filtros" del panel de una tienda: el estado ya son las pestañas y el
+   * buscador va aparte, así que acá no se muestra ni se limpia ninguno de los dos.
+   */
+  embedded?: boolean;
 };
 
 /**
@@ -68,7 +73,13 @@ const selectSx = {
   '& .MuiSelect-select': { py: 0 },
 } as const;
 
-export default function CampaignsFilters({ filters, setFilters, storeId, total }: Props) {
+export default function CampaignsFilters({
+  filters,
+  setFilters,
+  storeId,
+  total,
+  embedded = false,
+}: Props) {
   const theme = useTheme();
   const PLATFORM_COLORS = platformColors(theme);
 
@@ -77,7 +88,7 @@ export default function CampaignsFilters({ filters, setFilters, storeId, total }
   };
 
   const hasActiveFilters =
-    !!filters.status ||
+    (!embedded && !!filters.status) ||
     !!filters.type ||
     !!filters.platform ||
     !!filters.startDate ||
@@ -87,6 +98,17 @@ export default function CampaignsFilters({ filters, setFilters, storeId, total }
     !!filters.circularss;
 
   const handleClearAll = () => {
+    if (embedded) {
+      patch({
+        type: '',
+        platform: '',
+        startDate: '',
+        endDate: '',
+        deliveryRate: '',
+        circularss: '',
+      });
+      return;
+    }
     setFilters({
       status: '',
       type: '',
@@ -113,9 +135,11 @@ export default function CampaignsFilters({ filters, setFilters, storeId, total }
   return (
     <Box
       sx={{
-        px: { xs: 2, sm: 2.5 },
+        px: embedded ? 2 : { xs: 2, sm: 2.5 },
         py: 1.25,
-        borderBottom: `1px solid ${theme.palette.divider}`,
+        ...(embedded
+          ? { borderTop: `1px solid ${theme.palette.divider}` }
+          : { borderBottom: `1px solid ${theme.palette.divider}` }),
       }}
     >
       <Stack
@@ -135,6 +159,7 @@ export default function CampaignsFilters({ filters, setFilters, storeId, total }
         </Box>
 
         {/* Status */}
+        {!embedded && (
         <FormControl size="small"
 sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 128px' }, ...selectSx }}>
           <Select
@@ -158,6 +183,7 @@ sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 128px' }, ...selectSx }}>
             ))}
           </Select>
         </FormControl>
+        )}
 
         {/* Type */}
         <FormControl size="small"
@@ -170,7 +196,7 @@ sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 88px' }, ...selectSx }}>
               <MenuItem key={opt}
 value={opt}
 sx={{ fontSize: 13 }}>
-                {opt === 'all' ? 'Todo tipo' : opt === 'MIXED' ? 'MIXED · RCS' : opt}
+                {opt === 'all' ? 'Todo tipo' : opt === 'MIXED' ? (embedded ? 'Con RCS' : 'MIXED · RCS') : opt}
               </MenuItem>
             ))}
           </Select>
@@ -333,7 +359,7 @@ sx={{ ml: 'auto' }} />
         )}
 
         {/* Cuántas quedan tras filtrar — píldora rosa del diseño */}
-        {!!total && total > 0 && (
+        {!embedded && !!total && total > 0 && (
           <Box
             sx={{
               display: 'inline-flex',

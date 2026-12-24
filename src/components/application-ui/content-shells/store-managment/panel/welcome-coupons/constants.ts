@@ -1,6 +1,19 @@
 import type { WelcomeCouponConfig } from '@/services/sweepstakes.service';
 import dayjs from 'dayjs';
+import 'dayjs/locale/es';
 import { z } from 'zod';
+
+const NUMBER = /^\d+(?:[.,]\d+)?$/;
+
+/**
+ * El descuento y la compra mínima se guardan como texto, tal cual los ve el
+ * cliente ("10%", "$80"). En el formulario se escribe sólo el número; un texto
+ * libre de antes ("2x1", "$80 o más") se deja como está.
+ */
+export const fromPercent = (value = '') => value.trim().match(/^(\d+(?:[.,]\d+)?)\s*%$/)?.[1] ?? value;
+export const toPercent = (value: string) => (NUMBER.test(value.trim()) ? `${value.trim()}%` : value.trim());
+export const fromDollars = (value = '') => value.trim().match(/^\$\s*(\d+(?:[.,]\d+)?)$/)?.[1] ?? value;
+export const toDollars = (value: string) => (NUMBER.test(value.trim()) ? `$${value.trim()}` : value.trim());
 
 /** Imagen de un formulario: la URL ya guardada y, si se eligió otra, el archivo por subir. */
 const imageSchema = z.object({
@@ -46,11 +59,26 @@ const toDateInput = (value?: string) => (value ? new Date(value).toISOString().s
 
 export const toFormValues = (config?: WelcomeCouponConfig | null): WelcomeCouponFormValues => ({
   title: config?.title || '',
-  discountPercentage: config?.discountPercentage || '',
+  discountPercentage: fromPercent(config?.discountPercentage),
   welcomeMessage: config?.welcomeMessage || '',
   validFrom: toDateInput(config?.validFrom),
   validUntil: toDateInput(config?.validUntil),
-  minPurchaseAmount: config?.minPurchaseAmount || '',
+  minPurchaseAmount: fromDollars(config?.minPurchaseAmount),
   terms: config?.terms || '',
   image: { url: config?.welcomeImageUrl || '', file: null },
 });
+
+/** La línea de condiciones del cupón, como la lee el cliente: "En compras de $80 o más · hasta el 31 dic". */
+export const couponConditions = ({
+  minPurchaseAmount,
+  validUntil,
+}: Pick<WelcomeCouponFormValues, 'minPurchaseAmount' | 'validUntil'>): string => {
+  const min = minPurchaseAmount.trim();
+  const parts: string[] = [];
+  if (min) parts.push(NUMBER.test(min) ? `En compras de $${min} o más` : `Compra mínima: ${min}`);
+  if (validUntil && dayjs(validUntil).isValid()) {
+    const day = dayjs(validUntil).locale('es').format('D MMM');
+    parts.push(min ? `hasta el ${day}` : `Válido hasta el ${day}`);
+  }
+  return parts.join(' · ');
+};

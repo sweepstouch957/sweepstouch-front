@@ -1,31 +1,45 @@
 'use client';
 
-/** Búsqueda + acciones secundarias del catálogo. La principal (sincronizar visibilidad) va
- *  en la cabecera; lo demás (IA sobre el catálogo, borrar todo) va en un menú. */
+/** Barra de la tabla, como el diseño: Visibles / Ocultos / Todo, buscar, «Más herramientas»
+ *  y «Agregar producto». Los filtros que el diseño no trae (vigentes y próximos, sólo lo de
+ *  hoy, por revisar, esperan fecha) viven en «Más herramientas». */
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import { Button, Chip, InputAdornment, Stack, TextField } from '@mui/material';
+import { Box, Button, InputAdornment, TextField } from '@mui/material';
+import { FilterPill, kitButton, Segmented } from '../../../panel-kit';
 import { MoreMenu, type MoreMenuItem } from '../panelUi';
 import type { CatalogShow } from './constants';
-import { plural } from './utils';
 
-const SHOW_OPTIONS: { label: string; value: CatalogShow }[] = [
-  { label: 'Vigentes y próximos', value: 'current' },
-  { label: 'Flyer actual', value: 'ruling' },
-  { label: 'Por revisar', value: 'review' },
-  { label: 'Visibles', value: 'visible' },
-  { label: 'Ocultos', value: 'hidden' },
-  { label: 'Esperan fecha', value: 'pending' },
-  { label: 'Todo el catálogo', value: 'all' },
+const MAIN: ReadonlyArray<{ value: CatalogShow; label: string }> = [
+  { value: 'visible', label: 'Visibles' },
+  { value: 'hidden', label: 'Ocultos' },
+  { value: 'all', label: 'Todo' },
 ];
+
+/** Filtros fuera del diseño: se eligen en «Más herramientas» y se quitan con un toque. */
+const EXTRA: Partial<Record<CatalogShow, { label: string; hint: string }>> = {
+  current: {
+    label: 'Vigentes y próximos',
+    hint: 'Lo de hoy y lo que ya tiene fecha. Lo de flyers vencidos no sale.',
+  },
+  ruling: {
+    label: 'Sólo lo de hoy',
+    hint: 'Los productos del flyer o circular que manda hoy.',
+  },
+  review: {
+    label: 'Por revisar',
+    hint: 'Los que quedaron marcados para comparar con el flyer.',
+  },
+  pending: {
+    label: 'Esperan fecha',
+    hint: 'Productos o precios de un flyer que todavía no empieza.',
+  },
+};
 
 export function CatalogToolbar({
   search,
   onSearch,
   show,
   onShow,
-  missingRegular,
-  filling,
-  onFillRegulars,
   onAdd,
   menu,
   reviewCount = 0,
@@ -35,26 +49,60 @@ export function CatalogToolbar({
   onSearch: (v: string) => void;
   show: CatalogShow;
   onShow: (v: CatalogShow) => void;
-  /** Cuántos quedaron marcados por revisar (con 0 el filtro no se muestra). */
-  reviewCount?: number;
-  /** Sin flyer/circular vigente no hay "Flyer actual". */
-  hasRuling?: boolean;
-  /** Productos de la página sin precio regular (se calcula +25%). */
-  missingRegular: number;
-  filling: boolean;
-  onFillRegulars: () => void;
   onAdd: () => void;
+  /** Herramientas de la lista (sincronizar, IA sobre las fotos, borrar todo…). */
   menu: MoreMenuItem[];
+  /** Cuántos quedaron marcados por revisar (con 0 ese filtro no se ofrece). */
+  reviewCount?: number;
+  /** Sin flyer ni circular vigente no hay «Sólo lo de hoy». */
+  hasRuling?: boolean;
 }) {
+  const extra = EXTRA[show];
+  const filters: MoreMenuItem[] = (Object.keys(EXTRA) as CatalogShow[])
+    .filter(
+      (value) =>
+        value !== show &&
+        (hasRuling || value !== 'ruling') &&
+        // La IA publica sola: «Por revisar» sólo se ofrece si quedó algo marcado.
+        (value !== 'review' || reviewCount > 0)
+    )
+    .map((value) => ({
+      label: `Ver: ${EXTRA[value]!.label}${
+        value === 'review' && reviewCount ? ` (${reviewCount})` : ''
+      }`,
+      hint: EXTRA[value]!.hint,
+      onClick: () => onShow(value),
+    }));
+
   return (
-    <Stack
-      direction="row"
-      flexWrap="wrap"
-      alignItems="center"
-      gap={1}
+    <Box
+      sx={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 1.25,
+        px: 2,
+        py: 1.5,
+        borderBottom: '1px solid',
+        borderColor: 'divider',
+      }}
     >
+      <Segmented<CatalogShow>
+        ariaLabel="Qué productos ver"
+        value={show}
+        onChange={onShow}
+        options={MAIN}
+      />
+      {extra && (
+        <FilterPill
+          active
+          label={`${extra.label}${show === 'review' && reviewCount ? ` (${reviewCount})` : ''} · quitar`}
+          onClick={() => onShow('visible')}
+        />
+      )}
       <TextField
         size="small"
+        type="search"
         placeholder="Buscar producto…"
         value={search}
         onChange={(e) => onSearch(e.target.value)}
@@ -66,56 +114,22 @@ export function CatalogToolbar({
             </InputAdornment>
           ),
         }}
-        sx={{ width: { xs: '100%', sm: 280 } }}
+        sx={{
+          flex: '1 1 180px',
+          minWidth: 0,
+          '& .MuiOutlinedInput-root': { borderRadius: '12px', fontSize: 13.5, minHeight: 40 },
+        }}
       />
-      <Stack
-        direction="row"
-        gap={0.75}
-        flexWrap="wrap"
+      <MoreMenu
+        label="Más herramientas"
+        items={[...menu, ...filters]}
+      />
+      <Button
+        onClick={onAdd}
+        sx={kitButton.primary}
       >
-        {SHOW_OPTIONS.filter(
-          (o) =>
-            (hasRuling || o.value !== 'ruling') &&
-            // Los agentes publican solos: "Por revisar" sólo aparece si quedó algo marcado.
-            (o.value !== 'review' || reviewCount > 0 || show === 'review')
-        ).map((o) => (
-          <Chip
-            key={o.label}
-            size="small"
-            label={o.value === 'review' && reviewCount ? `${o.label} (${reviewCount})` : o.label}
-            color={show === o.value ? 'primary' : 'default'}
-            variant={show === o.value ? 'filled' : 'outlined'}
-            onClick={() => onShow(o.value)}
-          />
-        ))}
-      </Stack>
-      <Stack
-        direction="row"
-        flexWrap="wrap"
-        gap={1}
-        sx={{ ml: { sm: 'auto' } }}
-      >
-        {missingRegular > 0 && (
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={filling}
-            onClick={onFillRegulars}
-          >
-            {filling
-              ? 'Calculando…'
-              : `Completar ${missingRegular} regular${plural(missingRegular, '', 'es')} (+25%)`}
-          </Button>
-        )}
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={onAdd}
-        >
-          + Agregar producto
-        </Button>
-        <MoreMenu items={menu} />
-      </Stack>
-    </Stack>
+        Agregar producto
+      </Button>
+    </Box>
   );
 }

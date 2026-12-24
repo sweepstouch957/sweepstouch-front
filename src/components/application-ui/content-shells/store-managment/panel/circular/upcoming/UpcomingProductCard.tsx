@@ -1,10 +1,12 @@
 'use client';
 
 /** Card de un producto que espera su fecha: foto, precio que va a salir, letra chica, acciones. */
-import { StatusPill } from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import {
+  kitButton,
+  StatusPill,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { StoreProduct } from '@/services/circular';
 import { cloudinaryThumb } from '@/utils/cloudinary';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import Image from 'next/image';
@@ -13,7 +15,7 @@ import { BlurField } from '../catalog/product-cell';
 import { fineText } from '../domain/catalog';
 import { MoreMenu } from '../panelUi';
 import RegularPricePicker from './RegularPricePicker';
-import type { UpcomingPatchFn } from './utils';
+import { KIND_LABEL, upcomingKind, type UpcomingKind, type UpcomingPatchFn } from './utils';
 
 type Props = {
   product: StoreProduct;
@@ -29,6 +31,12 @@ type Props = {
 
 const smallText = { fontSize: 12.5, lineHeight: 1.4 } as const;
 
+const KIND_TONE: Record<UpcomingKind, 'success' | 'info' | 'neutral'> = {
+  new: 'success',
+  price: 'info',
+  same: 'neutral',
+};
+
 function UpcomingProductCard({
   product: p,
   busy,
@@ -40,7 +48,8 @@ function UpcomingProductCard({
   onCancel,
 }: Props) {
   const pend = p.pending;
-  const changes = !pend?.isNew && !!p.price && p.price !== pend?.price;
+  const kind = upcomingKind(p);
+  const changes = kind === 'price';
   const fine = fineText(p);
   const edit = () => onEdit(p);
 
@@ -115,13 +124,13 @@ function UpcomingProductCard({
               color: 'primary.main',
             }}
           >
-            Gauche está rehaciendo la foto…
+            Buscando otra foto…
           </Typography>
         )}
         <Box sx={{ position: 'absolute', top: 8, right: 8 }}>
           <StatusPill
-            tone={pend?.isNew ? 'success' : 'warning'}
-            label={pend?.isNew ? 'Nuevo' : 'Cambia de precio'}
+            tone={KIND_TONE[kind]}
+            label={KIND_LABEL[kind]}
           />
         </Box>
       </Box>
@@ -225,6 +234,12 @@ function UpcomingProductCard({
             {fine}
           </Typography>
         )}
+        <Typography
+          color="text.secondary"
+          sx={{ ...smallText, mt: 0.75 }}
+        >
+          Toca un dato para cambiarlo: se guarda al salir del campo.
+        </Typography>
         {/* Dos botones con palabras; lo que casi nunca se usa va en "Más". */}
         <Stack
           direction="row"
@@ -233,20 +248,18 @@ function UpcomingProductCard({
           sx={{ mt: 'auto', pt: 1 }}
         >
           <Button
-            size="small"
-            variant="outlined"
-            startIcon={<EditOutlinedIcon />}
             onClick={edit}
             disabled={busy}
+            sx={kitButton.outline}
           >
-            Corregir
+            {busy ? 'Abriendo…' : 'Cambiar foto y más datos'}
           </Button>
           <MoreMenu
             label="Más"
             items={[
               {
                 label: 'La foto no es: buscar otra',
-                hint: 'Un robot la busca de nuevo en el flyer (tarda como 1 minuto).',
+                hint: 'La IA la busca de nuevo en el flyer (tarda como 1 minuto).',
                 onClick: () => onRephoto(p),
                 disabled: rephotoing,
               },

@@ -1,17 +1,38 @@
 'use client';
 
-import { Alert, Button, Stack } from '@mui/material';
+import { Alert, Button, Skeleton, Stack } from '@mui/material';
+import dynamic from 'next/dynamic';
 import { useCallback, useState } from 'react';
-import CampaignAutomationCard from '../campaign-automation';
-import CircularCompare from '../circular-compare';
 import CircularPdfSection from '../circular-pdf';
-import ListStatusCard from '../list-status';
+import { FoldButton, FoldGrid } from '../panelUi';
 import { ImagePreviewDialog, type PanelProps } from '../shared';
-import StoreBannerSection from '../store-banner';
-import WeeklyCircularCard from '../weekly-circular';
-import HowItWorks from './HowItWorks';
+import UploadSteps from './UploadSteps';
 
-/** Pestaña Circular: guía · 1 automático · 2 PDF manual · 3 circular de la semana · 4 banner. */
+// Los bloques plegados se bajan al abrirlos: la pestaña abre con los pasos y la subida.
+const loading = () => (
+  <Skeleton
+    variant="rounded"
+    height={200}
+    sx={{ borderRadius: '18px' }}
+  />
+);
+const PastCirculars = dynamic(() => import('../circular-pdf').then((m) => m.PastCirculars), {
+  ssr: false,
+  loading,
+});
+const WeeklyCircularCard = dynamic(() => import('../weekly-circular'), { ssr: false, loading });
+const StoreBannerSection = dynamic(() => import('../store-banner'), { ssr: false, loading });
+const CampaignAutomationCard = dynamic(() => import('../campaign-automation'), {
+  ssr: false,
+  loading,
+});
+
+type Fold = 'past' | 'banner' | 'flyers';
+
+/**
+ * Pestaña Subir: los 3 pasos · la tarjeta de subida (PDF o link, fechas) · y plegados, los
+ * circulares anteriores, el banner de la lista y los flyers de las campañas.
+ */
 export default function CircularTab({
   storeId,
   storeSlug,
@@ -37,68 +58,97 @@ export default function CircularTab({
   // Un solo visor para toda la pestaña (arte, circular, portada del PDF).
   const [preview, setPreview] = useState<{ url: string; title: string } | null>(null);
   const openPreview = useCallback((url: string, title: string) => setPreview({ url, title }), []);
+  // Un bloque plegado abierto a la vez: su contenido se pinta debajo de la rejilla.
+  const [fold, setFold] = useState<Fold | null>(null);
+  const toggle = (next: Fold) => setFold((current) => (current === next ? null : next));
 
   return (
-    <Stack spacing={2}>
-      {/* Con la tienda así, extraer o traer el circular no carga nada: se avisa antes del clic. */}
+    <Stack gap={2}>
+      {/* Con la tienda así, subir o traer el circular no carga nada: se avisa antes del clic. */}
       {(listsEnabled === false || flyerOnly) && (
         <Alert
           severity="warning"
-          sx={{ borderRadius: 2 }}
+          sx={{ borderRadius: '14px', fontSize: 13 }}
           action={
             <Button
               color="inherit"
               size="small"
               onClick={onOpenConfig}
+              sx={{ textTransform: 'none', fontWeight: 700, whiteSpace: 'nowrap' }}
             >
-              Ir a Configuración
+              Ir a Ajustes
             </Button>
           }
         >
           {listsEnabled === false
-            ? 'Esta tienda no quiere lista: los agentes están pausados y extraer o traer el circular va a fallar hasta que lo cambies en «¿Quiere lista?».'
-            : 'Esta tienda está en «Sólo flyer»: el circular semanal se puede subir, pero no carga productos ni precios en la lista.'}
+            ? 'Esta tienda no quiere lista: aunque subas el circular, la IA no va a cargar sus productos. Se cambia en Ajustes, en «¿La tienda quiere lista?».'
+            : 'Esta tienda está en «Sólo flyer»: el circular se puede subir, pero no carga productos ni precios en la lista.'}
         </Alert>
       )}
-      <HowItWorks
+
+      <UploadSteps
         storeId={storeId}
         onOpenAgents={onOpenAgents}
         onOpenProducts={onOpenProducts}
       />
-      <ListStatusCard
-        storeSlug={storeSlug}
-        onOpenProducts={onOpenProducts}
-        onOpenUpcoming={onOpenUpcoming}
-        onOpenAgents={onOpenAgents}
-      />
-      <CampaignAutomationCard
-        storeId={storeId}
-        storeSlug={storeSlug}
-        upcomingCount={upcomingCount}
-        onOpenUpcoming={onOpenUpcoming}
-        onPreview={openPreview}
-      />
-      <CircularCompare
-        storeSlug={storeSlug}
-        storeName={storeName}
-        onOpenUpcoming={onOpenUpcoming}
-      />
+
       <CircularPdfSection
         storeSlug={storeSlug}
-        storeName={storeName}
         circularssUrl={circularssUrl}
-        onPreview={openPreview}
       />
-      <WeeklyCircularCard
-        storeId={storeId}
-        storeSlug={storeSlug}
-        storeName={storeName}
-        onPreview={openPreview}
-      />
-      <StoreBannerSection
-        storeSlug={storeSlug}
-        storeId={storeId}
-      />
+
+      <FoldGrid>
+        <FoldButton
+          title="Circulares anteriores"
+          hint="Ver, volver a leer o reutilizar uno."
+          open={fold === 'past'}
+          onClick={() => toggle('past')}
+        />
+        <FoldButton
+          title="Banner de la lista"
+          hint="Se recorta solo del circular. Cámbialo aquí si quieres otro."
+          open={fold === 'banner'}
+          onClick={() => toggle('banner')}
+        />
+        <FoldButton
+          title="Flyers de las campañas"
+          hint="El arte de cada campaña se lee solo. Aquí se ve cómo va o se vuelve a leer."
+          open={fold === 'flyers'}
+          onClick={() => toggle('flyers')}
+        />
+      </FoldGrid>
+
+      {fold === 'past' && (
+        <>
+          <WeeklyCircularCard
+            storeId={storeId}
+            storeSlug={storeSlug}
+            storeName={storeName}
+            onPreview={openPreview}
+          />
+          <PastCirculars
+            storeSlug={storeSlug}
+            storeName={storeName}
+            onPreview={openPreview}
+          />
+        </>
+      )}
+      {fold === 'banner' && (
+        <StoreBannerSection
+          storeSlug={storeSlug}
+          storeId={storeId}
+        />
+      )}
+      {fold === 'flyers' && (
+        <CampaignAutomationCard
+          storeId={storeId}
+          storeSlug={storeSlug}
+          upcomingCount={upcomingCount}
+          onOpenUpcoming={onOpenUpcoming}
+          onPreview={openPreview}
+        />
+      )}
+
       <ImagePreviewDialog
         key={preview?.url || 'none'}
         url={preview?.url ?? null}

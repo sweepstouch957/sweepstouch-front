@@ -1,12 +1,11 @@
 'use client';
 
 import StoreMap from '@/components/application-ui/map/store-map';
-import LocationOnRounded from '@mui/icons-material/LocationOnRounded';
-import { Box, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { FieldGrid, PanelCard, panelDivider, SectionHeader } from '../../panel-kit';
-import { DEFAULT_MAP_CENTER } from './constants';
-import { DataField, TextCell, type SectionProps } from './form-fields';
+import { DEFAULT_MAP_CENTER, SECTION_TITLE } from './constants';
+import { CardActions, DataRow, TextCell, type SectionProps } from './form-fields';
+import { InfoRow, ProfileCard, Rows } from './profile-card';
 import { parseCoords, type ProfileFormValues } from './profile-form';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN as string;
@@ -46,88 +45,82 @@ function LocationMap({ editing, saved }: { editing: boolean; saved: ProfileFormV
   );
 }
 
-const coordinateLabel = (text: string) => (text ? Number(text).toFixed(6) : '');
-
 /** Ubicación: los datos y el mapa en la misma tarjeta, para verificarlos de una mirada. */
-export default function LocationSection({ saved, editing, action }: SectionProps) {
-  const theme = useTheme();
+export default function LocationSection({ saved, editing, actions }: SectionProps) {
+  const hasPin = Boolean(parseCoords(saved.lng, saved.lat));
 
   return (
-    <PanelCard>
-      <SectionHeader
-        icon={<LocationOnRounded sx={{ fontSize: 18, color: 'secondary.main' }} />}
-        title="Ubicación"
-        hint={editing ? 'Haz clic en el mapa para mover el pin' : undefined}
-        action={action}
-      />
-      <Box sx={{ display: 'flex', flexWrap: 'wrap' }}>
-        <Box sx={{ flex: '2 1 300px', minWidth: 0 }}>
-          <FieldGrid min={135}>
-            <DataField
-              editing={editing}
-              label="Dirección"
-              value={saved.address}
-              span={2}
-              input={
-                <TextCell
-                  name="address"
-                  placeholder="Calle, ciudad, estado"
-                />
-              }
+    <ProfileCard
+      title={SECTION_TITLE.ubicacion}
+      hint="Mueve el pin en el mapa o pega las coordenadas."
+      action={
+        <CardActions
+          {...actions}
+          editLabel="Editar en el mapa"
+        />
+      }
+    >
+      <Rows>
+        <DataRow
+          editing={editing}
+          label="Dirección"
+          value={saved.address}
+          input={
+            <TextCell
+              name="address"
+              placeholder="Calle, ciudad, estado"
             />
-            <DataField
-              editing={editing}
-              label="ZIP"
-              value={saved.zipCode}
-              input={<TextCell name="zipCode" />}
-            />
-            <DataField
-              editing={editing}
+          }
+        />
+        <DataRow
+          editing={editing}
+          label="ZIP"
+          value={saved.zipCode}
+          input={<TextCell name="zipCode" />}
+        />
+        {editing ? (
+          <>
+            <InfoRow
               label="Longitud"
-              value={coordinateLabel(saved.lng)}
-              empty="Sin pin"
-              mono
-              input={
-                <TextCell
-                  name="lng"
-                  mono
-                  placeholder="-73.985700"
-                  ariaLabel="Longitud"
-                />
-              }
-            />
-            <DataField
-              editing={editing}
+              wide
+            >
+              <TextCell
+                name="lng"
+                mono
+                placeholder="-73.985700"
+              />
+            </InfoRow>
+            <InfoRow
               label="Latitud"
-              value={coordinateLabel(saved.lat)}
-              empty="Sin pin"
-              mono
-              input={
-                <TextCell
-                  name="lat"
-                  mono
-                  placeholder="40.748400"
-                  ariaLabel="Latitud"
-                />
-              }
-            />
-          </FieldGrid>
-        </Box>
-        <Box
-          sx={{
-            flex: '1 1 230px',
-            minWidth: { xs: '100%', sm: 210 },
-            p: 1.5,
-            borderLeft: { xs: 'none', sm: `1px solid ${panelDivider(theme)}` },
-          }}
-        >
+              wide
+            >
+              <TextCell
+                name="lat"
+                mono
+                placeholder="40.748400"
+              />
+            </InfoRow>
+          </>
+        ) : (
+          <InfoRow
+            label="Pin en el mapa"
+            value={hasPin ? 'Colocado' : ''}
+            empty="Sin colocar"
+          />
+        )}
+        <Box sx={{ p: 1.5 }}>
+          {editing && (
+            <Box sx={{ mb: 1, fontSize: 12.5, color: 'text.secondary' }}>
+              Haz clic en el mapa, o arrastra el pin, para mover la tienda.
+            </Box>
+          )}
           <Box
             sx={{
-              height: { xs: 180, sm: '100%' },
-              minHeight: 150,
+              height: editing ? 260 : 170,
               borderRadius: '12px',
               overflow: 'hidden',
-              border: `1px solid ${theme.palette.divider}`,
+              border: '1px solid',
+              borderColor: 'divider',
             }}
           >
             <LocationMap
@@ -136,7 +129,7 @@ export default function LocationSection({ saved, editing, action }: SectionProps
             />
           </Box>
         </Box>
-      </Box>
-    </PanelCard>
+      </Rows>
+    </ProfileCard>
   );
 }

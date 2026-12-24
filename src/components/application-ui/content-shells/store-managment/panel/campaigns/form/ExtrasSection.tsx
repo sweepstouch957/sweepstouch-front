@@ -28,20 +28,12 @@ export default function ExtrasSection({
       variant="outlined"
       disableGutters
       defaultExpanded={defaultExpanded}
-      sx={{ borderRadius: 2, '&:before': { display: 'none' } }}
+      sx={{ borderRadius: '18px !important', borderColor: 'divider', '&:before': { display: 'none' } }}
     >
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
         <Stack>
-          <Typography
-            variant="subtitle2"
-            fontWeight={800}
-          >
-            Más opciones
-          </Typography>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-          >
+          <Typography sx={{ fontSize: 14.5, fontWeight: 700 }}>Más opciones</Typography>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
             Lista de productos en texto y nota interna.
           </Typography>
         </Stack>

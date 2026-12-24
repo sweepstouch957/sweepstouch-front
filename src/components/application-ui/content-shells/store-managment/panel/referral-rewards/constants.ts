@@ -78,3 +78,30 @@ export const rewardState = (reward: { status: string; expiresAt?: string }): Rew
   if (reward.status === 'cancelled') return 'cancelled';
   return reward.expiresAt && new Date(reward.expiresAt) < new Date() ? 'expired' : 'pending';
 };
+
+/** Tope del listado de cupones en el backend: con esa cantidad la lista puede venir cortada. */
+export const REWARDS_LIMIT = 500;
+
+export interface CustomerCoupons {
+  count: number;
+  /** Estado del cupón más reciente. */
+  last: RewardState;
+}
+
+/**
+ * Cupones por cliente, a partir de la lista de cupones emitidos (viene del más
+ * nuevo al más viejo). Con la lista cortada los conteos quedarían cortos, así
+ * que no se calcula nada: es mejor no mostrar el dato que mostrar uno falso.
+ */
+export const couponsByCustomer = (
+  rewards?: Array<{ customer: string; status: string; expiresAt?: string }>
+): Map<string, CustomerCoupons> | null => {
+  if (!rewards || rewards.length >= REWARDS_LIMIT) return null;
+  const byCustomer = new Map<string, CustomerCoupons>();
+  rewards.forEach((reward) => {
+    const seen = byCustomer.get(reward.customer);
+    if (seen) seen.count += 1;
+    else byCustomer.set(reward.customer, { count: 1, last: rewardState(reward) });
+  });
+  return byCustomer;
+};

@@ -2,13 +2,20 @@
 
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import { Divider, Paper, Stack, Typography } from '@mui/material';
+import { Divider, Stack, Typography } from '@mui/material';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { PanelCard } from '../../../panel-kit';
 import { nyTime } from './nyTime';
 import type { CampaignFormInputs } from './types';
 import { useShortenerDomains } from './useCampaignForm';
 
-const overline = { letterSpacing: '.06em', textTransform: 'uppercase', fontWeight: 800 } as const;
+const overline = {
+  display: 'block',
+  fontSize: 11,
+  letterSpacing: '.06em',
+  textTransform: 'uppercase',
+  fontWeight: 700,
+} as const;
 
 /** Resumen de lo que va a salir + lo que falta para poder enviar. */
 export default function SendSummary({
@@ -49,10 +56,7 @@ export default function SendSummary({
   ];
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ p: 2, mb: 2, borderRadius: 2 }}
-    >
+    <PanelCard sx={{ p: 2, mb: 2 }}>
       <Typography
         variant="caption"
         color="text.secondary"
@@ -100,11 +104,7 @@ export default function SendSummary({
         >
           Costo estimado
         </Typography>
-        <Typography
-          variant="h4"
-          fontWeight={800}
-          sx={{ fontVariantNumeric: 'tabular-nums' }}
-        >
+        <Typography sx={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
           ${(unitCost * audienceCount).toFixed(2)}
         </Typography>
       </Stack>
@@ -153,6 +153,6 @@ export default function SendSummary({
           </Stack>
         ))}
       </Stack>
-    </Paper>
+    </PanelCard>
   );
 }

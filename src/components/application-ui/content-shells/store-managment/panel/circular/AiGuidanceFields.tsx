@@ -4,7 +4,7 @@
  * Indicaciones para la IA antes de leer un circular: texto ("sólo los productos de Cherry
  * Valley") y fotos de apoyo (la lista escrita a mano que manda el cliente, una foto de la
  * góndola…). Valen para ESTA extracción. Las reglas fijas de la tienda y las lecciones viven
- * en la pestaña Agentes IA (StoreRulesCard).
+ * en Ajustes → «Avanzado · agentes de IA» (StoreRulesCard).
  *
  * `AiGuidanceFields` es presentacional (sirve con react-hook-form: el texto va por `register`,
  * las fotos por `Controller`). `useAiGuidance` lo envuelve con estado propio para quien no
@@ -140,7 +140,7 @@ export function AiGuidanceFields({
         minRows={2}
         label="Indicaciones para esta lectura (opcional)"
         placeholder="Ej.: sólo los productos de Cherry Valley · ignora las bebidas · los precios son por libra"
-        helperText="Sólo para esta extracción. Las reglas fijas de la tienda van en la pestaña Agentes IA."
+        helperText="Sólo para esta lectura. Las reglas fijas de la tienda van en Ajustes → «Avanzado · agentes de IA»."
         {...guidanceProps}
         inputProps={{ maxLength: MAX_GUIDANCE_CHARS, ...guidanceProps.inputProps }}
       />

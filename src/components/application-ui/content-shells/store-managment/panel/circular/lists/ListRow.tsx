@@ -1,9 +1,15 @@
 'use client';
 
+import {
+  kitButton,
+  StatusPill,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { AdminShoppingList } from '@/services/shopping-lists.service';
-import { Button, Chip, Stack, TableCell, TableRow, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Stack, TableCell, TableRow, Tooltip } from '@mui/material';
 import { memo } from 'react';
-import { cell, fmtDate, statusChip } from '../shared';
+import { numCell } from '../customers/table-style';
+import { fmtDate } from '../shared';
+import { isExpired, listStatus } from './constants';
 
 export type ListRowActions = {
   onOpen: (l: AdminShoppingList) => void;
@@ -14,7 +20,10 @@ export type ListRowActions = {
 
 type Props = ListRowActions & { list: AdminShoppingList; extending: boolean };
 
-/** "vence en 5 h" / "venció hace 2 d": la fecha sola obligaba a hacer la cuenta. */
+/** Botón chico de fila: mismo estilo del kit, a la altura del renglón. */
+const rowButton = { ...kitButton.outline, minHeight: 32, px: 1.25, fontSize: 12.5 } as const;
+
+/** "en 5 h" / "hace 2 d": la fecha sola obligaba a hacer la cuenta. */
 export function expiryText(iso?: string | null) {
   if (!iso) return '—';
   const diff = new Date(iso).getTime() - Date.now();
@@ -30,7 +39,9 @@ export function expiryText(iso?: string | null) {
 
 /** Una lista de cliente. Clic (o Enter) en la fila = ver productos; las acciones no abren el detalle. */
 function ListRow({ list: l, extending, onOpen, onValidate, onExtend, onReopen }: Props) {
-  const expired = l.status !== 'validated' && !!l.expiresAt && new Date(l.expiresAt) <= new Date();
+  const expired = isExpired(l);
+  const validated = l.status === 'validated';
+  const status = listStatus(l);
   return (
     <TableRow
       hover
@@ -46,61 +57,50 @@ function ListRow({ list: l, extending, onOpen, onValidate, onExtend, onReopen }:
       onClick={() => onOpen(l)}
       onKeyDown={(e) => e.key === 'Enter' && onOpen(l)}
     >
-      <TableCell sx={cell}>
-        <Typography
-          variant="body2"
-          fontWeight={700}
-        >
-          {l.customerName || 'Sin nombre'}
-        </Typography>
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ fontSize: 12 }}
-        >
-          {l.customerPhone || '—'} · <span style={{ fontFamily: 'monospace' }}>{l.qrCode}</span>
-        </Typography>
+      <TableCell
+        component="th"
+        scope="row"
+      >
+        <Box sx={{ fontWeight: 700 }}>
+          {[l.customerName || 'Sin nombre', l.customerPhone].filter(Boolean).join(' · ')}
+        </Box>
+        <Box sx={{ fontSize: 12, color: 'text.secondary', fontFamily: 'ui-monospace, monospace' }}>
+          {l.qrCode}
+        </Box>
       </TableCell>
-      <TableCell sx={cell}>
-        <Chip
-          size="small"
-          {...statusChip(l.status)}
+      <TableCell>
+        <StatusPill
+          label={status.label}
+          tone={status.tone}
         />
       </TableCell>
-      <TableCell
-        sx={cell}
-        align="right"
-      >
-        {l.status === 'validated' && l.validatedItems?.length
-          ? `${l.validatedItems.length} / ${l.totalItems}`
+      <TableCell sx={numCell}>
+        {validated && l.validatedItems?.length
+          ? `${l.validatedItems.length} de ${l.totalItems}`
           : l.totalItems}
       </TableCell>
-      <TableCell
-        sx={cell}
-        align="right"
-      >
-        {l.pointsAwarded || '—'}
-      </TableCell>
-      <TableCell sx={cell}>{fmtDate(l.createdAt)}</TableCell>
-      <TableCell sx={cell}>
-        {l.status === 'validated' ? (
-          '—'
+      <TableCell sx={numCell}>{l.pointsAwarded || 0}</TableCell>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+        {validated ? (
+          <Box
+            component="span"
+            sx={{ color: 'text.secondary' }}
+          >
+            {l.validatedAt ? `Validada el ${fmtDate(l.validatedAt)}` : '—'}
+          </Box>
         ) : (
           <Tooltip title={fmtDate(l.expiresAt)}>
-            <Typography
+            <Box
               component="span"
-              variant="body2"
-              color={expired ? 'error.main' : 'text.primary'}
-              fontWeight={expired ? 700 : 400}
+              sx={{ color: expired ? 'text.secondary' : 'text.primary' }}
             >
               {expired ? 'Venció ' : 'Vence '}
               {expiryText(l.expiresAt)}
-            </Typography>
+            </Box>
           </Tooltip>
         )}
       </TableCell>
       <TableCell
-        sx={cell}
         align="right"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
@@ -108,14 +108,13 @@ function ListRow({ list: l, extending, onOpen, onValidate, onExtend, onReopen }:
         <Stack
           direction="row"
           justifyContent="flex-end"
-          gap={0.5}
+          gap={0.75}
         >
-          {l.status !== 'validated' && (
-            <Tooltip title="Validar todos los productos y acreditar puntos">
+          {!validated && (
+            <Tooltip title="Valida todos los productos y le da sus puntos al cliente">
               <Button
-                size="small"
-                variant="outlined"
                 onClick={() => onValidate(l)}
+                sx={rowButton}
               >
                 Validar
               </Button>
@@ -125,24 +124,24 @@ function ListRow({ list: l, extending, onOpen, onValidate, onExtend, onReopen }:
             <Tooltip title="Le da 24 horas más desde ahora">
               <span>
                 <Button
-                  size="small"
-                  color="inherit"
                   onClick={() => onExtend(l)}
                   disabled={extending}
+                  sx={rowButton}
                 >
                   {extending ? '…' : '+24 h'}
                 </Button>
               </span>
             </Tooltip>
           )}
-          {l.status === 'validated' && (
-            <Button
-              size="small"
-              color="warning"
-              onClick={() => onReopen(l)}
-            >
-              Reabrir
-            </Button>
+          {validated && (
+            <Tooltip title="Vuelve a quedar por validar">
+              <Button
+                onClick={() => onReopen(l)}
+                sx={rowButton}
+              >
+                Reabrir
+              </Button>
+            </Tooltip>
           )}
         </Stack>
       </TableCell>

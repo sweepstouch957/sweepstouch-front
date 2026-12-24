@@ -42,10 +42,7 @@ function ResultTile({ value, label, role }: { value: number; label: string; role
         textAlign: 'center',
       }}
     >
-      <Typography variant="h3"
-fontWeight="bold">
-        {n(value)}
-      </Typography>
+      <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>{n(value)}</Typography>
       <Typography variant="body2"
 fontWeight={500}>
         {label}

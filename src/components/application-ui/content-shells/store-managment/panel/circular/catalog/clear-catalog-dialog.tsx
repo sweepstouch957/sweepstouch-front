@@ -41,7 +41,7 @@ export function ClearCatalogDialog({
         onSubmit: handleSubmit((v) => onConfirm(v.circulars)),
       }}
     >
-      <DialogTitle sx={{ pb: 0.5 }}>¿Borrar todos los productos?</DialogTitle>
+      <DialogTitle sx={{ pb: 0.5, fontSize: 15, fontWeight: 700 }}>¿Borrar todos los productos?</DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"

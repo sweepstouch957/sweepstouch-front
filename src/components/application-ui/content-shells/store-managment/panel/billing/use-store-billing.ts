@@ -64,7 +64,7 @@ export function invalidateStoreBilling(qc: QueryClient, storeId: string) {
 
 const NO_PAYMENTS: StorePayment[] = [];
 
-/** Facturas, saldo y pagos sin factura de una tienda (lo registrado en Sweepstouch). */
+/** Facturas, saldo y pagos de una tienda (lo registrado en Sweepstouch). */
 export function useStoreBilling(storeId: string) {
   const qc = useQueryClient();
 
@@ -84,13 +84,12 @@ export function useStoreBilling(storeId: string) {
   // La lista trae todas las facturas (también canceladas) pero sin lo pagado; eso viene en
   // el balance. Se cruzan acá, una sola vez.
   const invoices = useMemo<BillingInvoice[]>(() => {
-    const paidById = new Map((balance.data?.invoices ?? []).map((i) => [i._id, i.paid ?? 0]));
+    const fromBalance = new Map((balance.data?.invoices ?? []).map((i) => [i._id, i]));
     return (invoiceList.data?.invoices ?? []).map((inv) => {
+      const row = fromBalance.get(inv._id);
       // El balance no incluye las canceladas: de ésas no se muestra pagado ni pendiente.
       const applied =
-        balance.data && inv.status !== 'cancelled'
-          ? roundMoney(paidById.get(inv._id) ?? 0)
-          : null;
+        balance.data && inv.status !== 'cancelled' ? roundMoney(row?.paid ?? 0) : null;
       const pending = invoicePending(inv, applied);
       // Si QuickBooks la da por saldada con un pago colgado de otra factura, lo pagado es
       // lo que ya no se debe.
@@ -98,15 +97,25 @@ export function useStoreBilling(storeId: string) {
         applied == null || pending == null
           ? applied
           : Math.max(applied, roundMoney(inv.total - pending));
-      return { ...inv, paid, pending };
+      // El atraso también viene sólo en el balance. Sin nada pendiente no hay atraso.
+      return { ...inv, paid, pending, daysOverdue: pending ? row?.daysOverdue ?? 0 : 0 };
     });
   }, [balance.data, invoiceList.data]);
+
+  // Todos los pagos de la tienda, del más nuevo al más viejo.
+  const payments = useMemo(
+    () =>
+      [...(storePayments.data?.payments ?? NO_PAYMENTS)].sort((x, y) =>
+        String(y.createdAt).localeCompare(String(x.createdAt))
+      ),
+    [storePayments.data]
+  );
 
   // Pagos que no están aplicados a ninguna factura ("Registrar pago" del encabezado, o un
   // pago de QuickBooks que no quedó ligado a una factura).
   const generalPayments = useMemo(
-    () => (storePayments.data?.payments ?? NO_PAYMENTS).filter((p) => !p.invoice),
-    [storePayments.data]
+    () => payments.filter((p) => !p.invoice),
+    [payments]
   );
 
   const summary = useMemo<BillingSummary | null>(() => {
@@ -135,8 +144,10 @@ export function useStoreBilling(storeId: string) {
     invoices,
     invoicesLoading: invoiceList.isLoading,
     invoicesError: invoiceList.isError,
+    payments,
+    paymentsLoading: storePayments.isLoading,
+    paymentsError: storePayments.isError,
     generalPayments,
-    generalPaymentsError: storePayments.isError,
     refreshing: balance.isFetching || invoiceList.isFetching || storePayments.isFetching,
     refresh: () => void invalidateStoreBilling(qc, storeId),
   };
@@ -170,3 +181,5 @@ export function useRegisterPayment(storeId: string) {
       toast.error(billingErrorMessage(e, 'No se pudo registrar el pago. Inténtalo de nuevo.')),
   });
 }
+
+export type StoreBilling = ReturnType<typeof useStoreBilling>;

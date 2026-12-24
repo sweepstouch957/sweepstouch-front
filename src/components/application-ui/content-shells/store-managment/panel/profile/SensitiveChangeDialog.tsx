@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 /**
  * Confirmación de los dos cambios del perfil que no se arreglan con un "deshacer":
- * cambiar el slug (cambia los enlaces públicos) y cancelar la tienda.
+ * cambiar el identificador (cambia los enlaces públicos) y cancelar la tienda.
  * `patch` es lo que se va a guardar; `null` = cerrado.
  */
 export default function SensitiveChangeDialog({
@@ -27,21 +27,24 @@ export default function SensitiveChangeDialog({
 
   const details: [string, ReactNode][] = [];
   if (changesSlug) {
-    details.push(['Slug actual', currentSlug || '—'], ['Slug nuevo', patch?.slug || '—']);
+    details.push(
+      ['Identificador actual', currentSlug || '—'],
+      ['Identificador nuevo', patch?.slug || '—']
+    );
   }
   if (cancels) details.push(['Estado', 'Cancelada (la tienda queda inactiva)']);
 
   const warnings = [
     changesSlug &&
-      'El slug forma parte de los enlaces públicos de la tienda: opt-in, kiosko, linktree y los QR ya impresos. Los que usan el slug anterior pueden dejar de funcionar.',
-    cancels && 'La tienda queda marcada como cancelada e inactiva.',
+      'El identificador forma parte de los enlaces públicos de la tienda: registro de clientes, kiosko, linktree y los QR ya impresos. Los que usan el identificador anterior pueden dejar de funcionar.',
+    cancels && 'La tienda queda cancelada e inactiva: sus campañas dejan de salir.',
   ].filter(Boolean);
 
   return (
     <ConfirmDialog
       open={Boolean(patch)}
       severity={cancels ? 'error' : 'warning'}
-      title={cancels ? 'Cancelar la tienda' : 'Cambiar el slug de la tienda'}
+      title={cancels ? 'Cancelar la tienda' : 'Cambiar el identificador de la tienda'}
       description={warnings.join(' ')}
       details={details}
       confirmLabel="Guardar cambios"

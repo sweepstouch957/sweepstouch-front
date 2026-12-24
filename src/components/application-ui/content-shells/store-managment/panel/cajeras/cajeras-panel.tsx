@@ -1,12 +1,16 @@
 'use client';
 
+import AddRounded from '@mui/icons-material/AddRounded';
+import { Box, Button, Stack } from '@mui/material';
 import { useState } from 'react';
-import { Assessment, EmojiEvents, Sms } from '@mui/icons-material';
-import { Box, Stack, Tab, Tabs, Typography } from '@mui/material';
-import AudienceWeekSummary from '@/components/application-ui/metrics/AudienceWeekSummary';
-import CashiersTable from '@/components/application-ui/tables/cashiers/cashiers-table';
-import { currentWeekRange, type YmdRange } from '@/utils/ymd-range';
-import { DateRangeControl } from './DateRangeControl';
+import { CreateCashierDialog } from '@/components/application-ui/tables/cashiers/CreateCashierDialog';
+import { kitButton, Segmented } from '../../panel-kit';
+import { SectionActions } from '../../SectionFrame';
+import { CajerasKpis } from './CajerasKpis';
+import { GrowthCard } from './GrowthCard';
+import { usePeriod } from './period';
+import { PeriodBar } from './PeriodBar';
+import { RankingCard } from './RankingCard';
 import SmsAuditPanel from './SmsAuditPanel';
 
 interface CajerasPanelProps {
@@ -15,84 +19,87 @@ interface CajerasPanelProps {
   customerCount?: number;
 }
 
-type CajerasTab = 'audience' | 'ranking' | 'sms';
+type CajerasTab = 'equipo' | 'crece' | 'calidad';
 
-/** No hay registros de cajeras anteriores a esta fecha. */
-const FIRST_DAY_WITH_DATA = '2025-11-03';
+const TABS = [
+  { value: 'equipo', label: 'Equipo' },
+  { value: 'crece', label: 'Crecimiento' },
+  { value: 'calidad', label: 'Calidad de los números' },
+] as const;
 
-/** Sección «Cajeras»: un solo rango de fechas para las tres pestañas. */
+/** Sección «Cajeras»: un solo período para los números de arriba y las tres pestañas. */
 export default function CajerasPanel({ storeId, storeName, customerCount }: CajerasPanelProps) {
-  const [range, setRange] = useState<YmdRange>(currentWeekRange);
-  const [tab, setTab] = useState<CajerasTab>('audience');
+  const period = usePeriod();
+  const [tab, setTab] = useState<CajerasTab>('equipo');
+  const [createOpen, setCreateOpen] = useState(false);
+  const { start, end } = period.range;
 
   return (
-    <Box p={3}>
-      <Stack direction="row"
-alignItems="center"
-justifyContent="space-between"
-flexWrap="wrap"
-gap={1.5}
-mb={2}>
-        <Box>
-          <Typography variant="h5"
-fontWeight={800}>
-            Cajeras {storeName ? `· ${storeName}` : ''}
-          </Typography>
-          <Typography variant="body2"
-color="text.secondary">
-            El rango de fechas aplica a las tres pestañas.
-          </Typography>
-        </Box>
-        <DateRangeControl value={range}
-onChange={setRange}
-minDate={FIRST_DAY_WITH_DATA} />
-      </Stack>
+    <Stack gap={2}>
+      <SectionActions>
+        <Button
+          sx={kitButton.primary}
+          startIcon={<AddRounded sx={{ fontSize: 18 }} />}
+          onClick={() => setCreateOpen(true)}
+          disabled={!storeId}
+        >
+          Nueva cajera
+        </Button>
+      </SectionActions>
 
-      <Tabs
-        value={tab}
-        onChange={(_, next: CajerasTab) => setTab(next)}
-        variant="scrollable"
-        sx={{ mb: 3, borderBottom: '1px solid', borderColor: 'divider' }}
-      >
-        <Tab value="audience"
-icon={<Assessment sx={{ fontSize: 18 }} />}
-iconPosition="start"
-label="Crecimiento de audiencia" />
-        <Tab value="ranking"
-icon={<EmojiEvents sx={{ fontSize: 18 }} />}
-iconPosition="start"
-label="Ranking de cajeras" />
-        <Tab value="sms"
-icon={<Sms sx={{ fontSize: 18 }} />}
-iconPosition="start"
-label="Auditoría SMS" />
-      </Tabs>
+      <PeriodBar {...period} />
 
-      {tab === 'audience' && (
-        <AudienceWeekSummary
+      <CajerasKpis
+        storeId={storeId}
+        startDate={start}
+        endDate={end}
+      />
+
+      <Box>
+        <Segmented<CajerasTab>
+          value={tab}
+          onChange={setTab}
+          options={TABS}
+          ariaLabel="Vista de cajeras"
+        />
+      </Box>
+
+      {/* La key reinicia página y búsqueda al cambiar de período. */}
+      {tab === 'equipo' && (
+        <RankingCard
+          key={`${start}_${end}`}
           storeId={storeId}
-          startDate={range.start}
-          endDate={range.end}
+          startDate={start}
+          endDate={end}
+        />
+      )}
+
+      {tab === 'crece' && (
+        <GrowthCard
+          storeId={storeId}
+          startDate={start}
+          endDate={end}
           customerCount={customerCount}
         />
       )}
 
-      {/* La key reinicia página y búsqueda al cambiar de rango. */}
-      {tab === 'ranking' && (
-        <CashiersTable
-          key={`${range.start}_${range.end}`}
+      {tab === 'calidad' && (
+        <SmsAuditPanel
           storeId={storeId}
-          startDate={range.start}
-          endDate={range.end}
+          storeName={storeName}
+          startDate={start}
+          endDate={end}
         />
       )}
 
-      {tab === 'sms' && (
-        <SmsAuditPanel storeId={storeId}
-storeName={storeName}
-startDate={range.start}
-endDate={range.end} />
+      {/* Se monta sólo mientras está abierto: cancelar descarta lo escrito. */}
+      {createOpen && storeId && (
+        <CreateCashierDialog
+          storeId={storeId}
+          onCreated={() => setTab('equipo')}
+          onClose={() => setCreateOpen(false)}
+        />
       )}
-    </Box>
+    </Stack>
   );
 }

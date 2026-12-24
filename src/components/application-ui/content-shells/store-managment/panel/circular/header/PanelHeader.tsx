@@ -1,17 +1,18 @@
 'use client';
 
 /**
- * Cabecera del panel: título, tienda, estado de "¿Quiere lista?" y vista previa; el
- * circular y el flyer vigentes; y las pestañas abajo en la misma tarjeta (así el título no
- * compite con el contenido). Las pestañas van agrupadas: 5 grupos en vez de 9 sueltas.
+ * Cabecera del panel, igual en las cinco pestañas: las dos acciones de la sección («Cómo se
+ * hace» y «Ver como cliente»), la tarjeta «Lo que ve el cliente hoy» y las pestañas.
+ * Título, descripción y márgenes los pone el marco de la sección.
  */
-import { Box, Chip, Stack, Tab, Tabs, Typography } from '@mui/material';
-import { memo } from 'react';
-import { PanelCard } from '../../../panel-kit';
+import { Box } from '@mui/material';
+import { memo, useMemo } from 'react';
+import { Segmented } from '../../../panel-kit';
+import { SectionActions as HeaderActions } from '../../../SectionFrame';
 import TutorialButton from '../help/TutorialButton';
+import ListStatusCard from '../list-status';
 import PreRcsPreviewButton from '../preview';
-import CurrentArt from './CurrentArt';
-import { groupOf, PANEL_GROUPS, type PanelTab } from './tabs';
+import { homeOf, PANEL_SECTIONS, sectionOf, type PanelSection, type PanelTab } from './tabs';
 
 type Props = {
   storeId: string;
@@ -22,8 +23,8 @@ type Props = {
   flyerOnly?: boolean;
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
-  /** Número junto a una pestaña (Próximos). */
-  badges?: Partial<Record<PanelTab, number>>;
+  /** Cuántos productos esperan su fecha: va junto a «Próximo». */
+  upcomingCount?: number;
 };
 
 function PanelHeader({
@@ -34,165 +35,48 @@ function PanelHeader({
   flyerOnly,
   tab,
   onTab,
-  badges,
+  upcomingCount = 0,
 }: Props) {
-  const noList = listsEnabled === false;
-  const group = groupOf(tab);
-  return (
-    <PanelCard sx={{ mb: 2 }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        alignItems={{ xs: 'flex-start', sm: 'center' }}
-        justifyContent="space-between"
-        gap={1.5}
-        sx={{ px: { xs: 2, md: 2.5 }, pt: 2, pb: 1 }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography
-            variant="h5"
-            fontWeight={800}
-            lineHeight={1.2}
-            noWrap
-          >
-            Circular & Listas
-          </Typography>
-          <Stack
-            direction="row"
-            alignItems="center"
-            gap={1}
-            flexWrap="wrap"
-            sx={{ mt: 0.5 }}
-          >
-            {storeName && (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                noWrap
-              >
-                {storeName}
-              </Typography>
-            )}
-            {/* "¿Quiere lista?" siempre a la vista: con No los agentes no cargan nada. Se edita en Configuración. */}
-            <Chip
-              size="small"
-              clickable
-              onClick={() => onTab('config')}
-              color={noList ? 'warning' : 'success'}
-              variant="outlined"
-              label={noList ? 'Sin lista · agentes pausados' : 'Con lista'}
-              sx={{ height: 22, fontSize: 11.5, fontWeight: 700 }}
-            />
-            {/* De dónde salen los productos: se ve acá, se cambia en Configuración. */}
-            <Chip
-              size="small"
-              clickable
-              onClick={() => onTab('config')}
-              color={flyerOnly ? 'primary' : 'default'}
-              variant="outlined"
-              label={flyerOnly ? 'Sólo flyer' : 'Circular + flyer'}
-              sx={{ height: 22, fontSize: 11.5, fontWeight: 700 }}
-            />
-          </Stack>
-        </Box>
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={0.5}
-        >
-          {/* Guías paso a paso de la pestaña abierta. */}
-          <TutorialButton tab={tab} />
-          {/* Ver la página tal cual la recibe el cliente. */}
-          <PreRcsPreviewButton
-            storeId={storeId}
-            storeSlug={storeSlug}
-          />
-        </Stack>
-      </Stack>
+  const options = useMemo(
+    () =>
+      PANEL_SECTIONS.map((s) => ({
+        value: s.id,
+        label: s.id === 'proximo' && upcomingCount > 0 ? `${s.label} · ${upcomingCount}` : s.label,
+      })),
+    [upcomingCount]
+  );
 
-      {/* Circular y flyer vigentes: se ven desde cualquier pestaña. */}
-      <CurrentArt
+  return (
+    <>
+      <HeaderActions>
+        {/* Guías paso a paso de la pestaña abierta. */}
+        <TutorialButton tab={tab} />
+        {/* La lista tal cual la recibe el cliente. */}
+        <PreRcsPreviewButton
+          storeId={storeId}
+          storeSlug={storeSlug}
+        />
+      </HeaderActions>
+
+      <ListStatusCard
         storeId={storeId}
         storeSlug={storeSlug}
         storeName={storeName}
+        listsEnabled={listsEnabled}
+        flyerOnly={flyerOnly}
         onTab={onTab}
       />
 
-      <Tabs
-        value={group.id}
-        onChange={(_, id: string) => {
-          const next = PANEL_GROUPS.find((g) => g.id === id);
-          if (next) onTab(next.tabs[0].id);
-        }}
-        variant="scrollable"
-        allowScrollButtonsMobile
-        sx={{
-          px: { xs: 0.5, md: 1.5 },
-          minHeight: 44,
-          '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontWeight: 600, fontSize: 14 },
-        }}
-      >
-        {PANEL_GROUPS.map((g) => {
-          const badge = g.tabs.reduce((n, t) => n + (badges?.[t.id] ?? 0), 0);
-          return (
-            <Tab
-              key={g.id}
-              value={g.id}
-              icon={g.icon}
-              iconPosition="start"
-              label={
-                badge > 0 ? (
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    gap={0.75}
-                  >
-                    {g.label}
-                    <Chip
-                      size="small"
-                      color="primary"
-                      label={badge}
-                      sx={{ height: 18, fontSize: 11 }}
-                    />
-                  </Stack>
-                ) : (
-                  g.label
-                )
-              }
-            />
-          );
-        })}
-      </Tabs>
-
-      {/* Lo que hay dentro del grupo: sólo si tiene más de una vista. */}
-      {group.tabs.length > 1 && (
-        <Stack
-          direction="row"
-          flexWrap="wrap"
-          gap={0.75}
-          role="tablist"
-          aria-label={group.label}
-          sx={{ px: { xs: 2, md: 2.5 }, py: 1.25, borderTop: '1px solid', borderColor: 'divider' }}
-        >
-          {group.tabs.map((t) => {
-            const on = t.id === tab;
-            const badge = badges?.[t.id] ?? 0;
-            return (
-              <Chip
-                key={t.id}
-                role="tab"
-                aria-selected={on}
-                clickable
-                onClick={() => onTab(t.id)}
-                color={on ? 'primary' : 'default'}
-                variant={on ? 'filled' : 'outlined'}
-                label={badge > 0 ? `${t.label} · ${badge}` : t.label}
-                sx={{ fontWeight: 700, height: 30, px: 0.5 }}
-              />
-            );
-          })}
-        </Stack>
-      )}
-    </PanelCard>
+      {/* En su caja: dentro de una columna la píldora se estiraría a todo el ancho. */}
+      <Box>
+        <Segmented<PanelSection>
+          ariaLabel="Partes de circular y listas"
+          value={sectionOf(tab)}
+          onChange={(section) => onTab(homeOf(section))}
+          options={options}
+        />
+      </Box>
+    </>
   );
 }
 

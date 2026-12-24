@@ -2,6 +2,7 @@
 
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { kitButton } from '../../../panel-kit';
 import { useShortenerDomains } from './useCampaignForm';
 
 /**
@@ -41,12 +42,13 @@ export default function SubmitBar({
         // En el teléfono se pega al borde inferior, por encima de la barra de gestos.
         bottom: 0,
         zIndex: (t) => t.zIndex.appBar - 1,
-        mt: 3,
+        mt: 2,
         mx: { xs: -2, sm: 0 },
-        px: { xs: 2, sm: 3 },
-        pt: 2,
-        pb: { xs: 'calc(16px + env(safe-area-inset-bottom))', sm: 2 },
-        borderRadius: { xs: 0, sm: 1 },
+        px: { xs: 2, sm: 2.25 },
+        pt: 1.5,
+        pb: { xs: 'calc(12px + env(safe-area-inset-bottom))', sm: 1.5 },
+        borderRadius: { xs: 0, sm: '18px' },
+        borderColor: 'divider',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -65,27 +67,16 @@ export default function SubmitBar({
             sx={{ color: 'error.main' }}
           >
             <ErrorOutlineIcon fontSize="small" />
-            <Typography
-              variant="body2"
-              fontWeight={600}
-            >
-              {blocker}
-            </Typography>
+            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{blocker}</Typography>
           </Stack>
         ) : (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-          >
-            {info}
-          </Typography>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{info}</Typography>
         )}
       </Box>
       <Button
-        variant="contained"
         type="submit"
         disabled={busy || !!blocker}
-        sx={{ minHeight: 44, flex: { xs: '1 1 100%', sm: '0 0 auto' } }}
+        sx={{ ...kitButton.primary, flex: { xs: '1 1 100%', sm: '0 0 auto' } }}
       >
         {busy ? 'Optimizando imagen…' : label}
       </Button>

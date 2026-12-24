@@ -3,20 +3,21 @@
 /**
  * Zona para soltar el PDF o la imagen del circular. Varios archivos = páginas (página 1, página 2…): se
  * ordenan por nombre (natural) y se suben como un solo circular. Un archivo solo sigue por la
- * subida de siempre.
+ * subida de siempre. `footer` va dentro del marco, debajo del texto (traer del link).
  */
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import { alpha, Box, Chip, IconButton, Stack, Typography } from '@mui/material';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { mb, sortFilesByName } from './utils';
 
 export default function PdfDropzone({
   files,
   onChange,
+  footer,
 }: {
   files: File[];
   onChange: (files: File[]) => void;
+  footer?: ReactNode;
 }) {
   const [dragOver, setDragOver] = useState(false);
   const file = files[0] ?? null;
@@ -31,90 +32,103 @@ export default function PdfDropzone({
     ? `${files.length} archivos (páginas), en este orden:`
     : file
       ? file.name
-      : 'Arrastra el PDF o la imagen del circular (o sus páginas sueltas), o haz clic';
+      : 'Arrastra el PDF del circular aquí';
   const hint = many
-    ? `${mb(
-        files.reduce((n, f) => n + f.size, 0)
-      )} en total · se leen en este orden como un solo circular`
+    ? `${mb(files.reduce((n, f) => n + f.size, 0))} en total · se leen como un solo circular`
     : file
-      ? `${mb(file.size)} · la IA extrae los productos al agendar`
-      : 'PDF o imagen (JPG, PNG). Si te lo mandan por páginas, suéltalas todas juntas. Las fotos de referencia del cliente van abajo.';
+      ? `${mb(file.size)} · la IA lee los productos al subirlo`
+      : 'o haz clic para elegirlo (PDF, imagen o las páginas sueltas, todas juntas)';
 
   return (
-    <>
-      <Box
-        component="label"
-        onDragOver={(e: React.DragEvent) => {
-          e.preventDefault();
-          if (!dragOver) setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e: React.DragEvent) => {
-          e.preventDefault();
-          setDragOver(false);
-          addFiles(e.dataTransfer.files);
-        }}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.5,
-          px: 2,
-          py: 1.5,
-          borderRadius: 2,
-          cursor: 'pointer',
-          border: '1.5px dashed',
-          borderColor: dragOver ? 'primary.main' : 'divider',
-          bgcolor: (t) => (dragOver ? alpha(t.palette.primary.main, 0.04) : 'transparent'),
-          transition: 'border-color .15s, background-color .15s',
-          '&:hover': { borderColor: 'primary.main' },
-          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
-        }}
+    <Box
+      onDragOver={(e: React.DragEvent) => {
+        e.preventDefault();
+        if (!dragOver) setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e: React.DragEvent) => {
+        e.preventDefault();
+        setDragOver(false);
+        addFiles(e.dataTransfer.files);
+      }}
+      sx={{
+        minHeight: 120,
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 0.75,
+        p: 2,
+        textAlign: 'center',
+        borderRadius: '14px',
+        border: '2px dashed',
+        borderColor: dragOver ? 'primary.main' : 'divider',
+        bgcolor: (t) => alpha(dragOver ? t.palette.primary.main : t.palette.text.primary, 0.03),
+        transition: 'border-color .15s, background-color .15s',
+        '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+      }}
+    >
+      <Stack
+        direction="row"
+        alignItems="center"
+        gap={0.5}
+        sx={{ maxWidth: '100%', minWidth: 0 }}
       >
-        <CloudUploadOutlinedIcon color={file ? 'primary' : 'disabled'} />
-        <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Box
+          component="label"
+          sx={{
+            position: 'relative',
+            minWidth: 0,
+            cursor: 'pointer',
+            borderRadius: 1,
+            '&:hover .dz-title': { color: 'primary.main' },
+            '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main' },
+          }}
+        >
           <Typography
-            variant="body2"
-            fontWeight={600}
+            className="dz-title"
             noWrap
+            sx={{ fontSize: 14, fontWeight: 700 }}
           >
             {title}
           </Typography>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontSize: 12.5 }}
-          >
-            {hint}
-          </Typography>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{hint}</Typography>
+          <Box
+            component="input"
+            type="file"
+            accept="application/pdf,image/*"
+            multiple
+            aria-label="Elegir el PDF o la imagen del circular"
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+              addFiles(e.target.files);
+              e.target.value = '';
+            }}
+            sx={{
+              position: 'absolute',
+              width: 1,
+              height: 1,
+              overflow: 'hidden',
+              clipPath: 'inset(50%)',
+            }}
+          />
         </Box>
         {file && (
           <IconButton
             size="small"
-            aria-label="Quitar archivo"
-            onClick={(e) => {
-              e.preventDefault();
-              onChange([]);
-            }}
+            aria-label={many ? 'Quitar los archivos' : 'Quitar archivo'}
+            onClick={() => onChange([])}
           >
             <CloseRoundedIcon fontSize="small" />
           </IconButton>
         )}
-        <input
-          hidden
-          type="file"
-          accept="application/pdf,image/*"
-          multiple
-          onChange={(e) => {
-            addFiles(e.target.files);
-            e.target.value = '';
-          }}
-        />
-      </Box>
+      </Stack>
       {many && (
         <Stack
           direction="row"
           gap={0.75}
           flexWrap="wrap"
+          justifyContent="center"
         >
           {files.map((f, i) => (
             <Chip
@@ -128,6 +142,8 @@ export default function PdfDropzone({
           ))}
         </Stack>
       )}
-    </>
+      {/* Con un archivo elegido ya no hace falta ofrecer el link. */}
+      {!file && footer}
+    </Box>
   );
 }

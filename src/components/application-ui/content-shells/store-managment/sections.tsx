@@ -1,8 +1,6 @@
 import type { UserRole } from '@/contexts/auth/user';
-import AccountBalanceIcon from '@mui/icons-material/AccountBalanceTwoTone';
 import Analytics from '@mui/icons-material/Analytics';
 import CampaignsIcon from '@mui/icons-material/AutoAwesomeMosaicTwoTone';
-import CardGiftcardRounded from '@mui/icons-material/CardGiftcardRounded';
 import CouponIcon from '@mui/icons-material/ConfirmationNumberTwoTone';
 import DevicesIcon from '@mui/icons-material/DevicesOtherTwoTone';
 import InfoIcon from '@mui/icons-material/InfoTwoTone';
@@ -25,6 +23,8 @@ export interface StoreSection {
   /** Valor de `?tag=` en la URL. */
   id: string;
   label: string;
+  /** Para qué sirve, en una línea: va bajo el título de la sección. */
+  description?: string;
   icon: ReactNode;
   /** Roles que pueden entrar. Sin lista, entra cualquier rol del panel. */
   roles?: readonly UserRole[];
@@ -49,36 +49,114 @@ export const STORE_GROUPS: StoreSectionGroup[] = [
   {
     title: 'La tienda',
     items: [
-      { id: 'general-info', label: 'Perfil de la tienda', icon: <InfoIcon /> },
-      { id: 'brand', label: 'Marca y arte', icon: <BrandIcon /> },
+      {
+        id: 'general-info',
+        label: 'Perfil',
+        description:
+          'Quién es la tienda, qué tiene contratado y por dónde se le escribe.',
+        icon: <InfoIcon />,
+      },
+      {
+        id: 'brand',
+        label: 'Marca y colores',
+        description:
+          'Cómo se ve la tienda en el formulario del cliente y en los cupones que le llegan por mensaje.',
+        icon: <BrandIcon />,
+      },
     ],
   },
   {
     title: 'Marketing',
     items: [
-      { id: 'campaigns', label: 'Campañas', icon: <CampaignsIcon /> },
-      { id: 'circular', label: 'Circular & Listas', icon: <MenuBookOutlined /> },
-      { id: 'sweepstakes', label: 'Sorteos', icon: <RewardIcon /> },
-      { id: 'welcome-coupons', label: 'Cupones de bienvenida', icon: <CouponIcon /> },
-      { id: 'referral-rewards', label: 'Recompensa por referidos', icon: <CardGiftcardRounded /> },
-      { id: 'opt-in', label: 'Captación de opt-in', icon: <SmsIcon /> },
-      { id: 'ads', label: 'Publicidad en kiosko', icon: <Analytics /> },
+      {
+        id: 'campaigns',
+        label: 'Campañas',
+        description:
+          'Los mensajes que la tienda le manda a sus clientes. Todas las horas son de Nueva York.',
+        icon: <CampaignsIcon />,
+      },
+      {
+        id: 'circular',
+        label: 'Circular y listas',
+        description:
+          'Las ofertas de la semana y los productos con los que el cliente arma su lista.',
+        icon: <MenuBookOutlined />,
+      },
+      {
+        id: 'sweepstakes',
+        label: 'Sorteos',
+        description:
+          'El sorteo que corre en la tienda y cuánta gente se está registrando.',
+        icon: <RewardIcon />,
+      },
+      {
+        id: 'welcome-coupons',
+        label: 'Cupones y referidos',
+        description:
+          'Dos premios automáticos: uno por suscribirse y otro por traer amigos.',
+        icon: <CouponIcon />,
+      },
+      {
+        id: 'opt-in',
+        label: 'Captación',
+        description:
+          'Qué pasa cuando un cliente nuevo se registra, y cuánto cuesta.',
+        icon: <SmsIcon />,
+      },
+      {
+        id: 'ads',
+        label: 'Publicidad',
+        description:
+          'Los anuncios que rotan en la tablet, el kiosko y la app de la tienda.',
+        icon: <Analytics />,
+      },
     ],
   },
   {
     title: 'Operación',
     items: [
-      { id: 'equipment', label: 'Tablets y equipos', icon: <DevicesIcon /> },
-      { id: 'qr', label: 'Códigos QR', icon: <QrCode2Outlined /> },
-      { id: 'cajeras', label: 'Cajeras', icon: <Woman2 />, roles: PEOPLE_ROLES },
+      {
+        id: 'equipment',
+        label: 'Tablets y equipos',
+        description:
+          'Cómo está cada tablet ahora mismo y qué tiene instalado la tienda. Se actualiza cada 2 minutos.',
+        icon: <DevicesIcon />,
+      },
+      {
+        id: 'qr',
+        label: 'Links y QR',
+        description:
+          'Todos los códigos y enlaces de la tienda, con su uso, listos para copiar o imprimir.',
+        icon: <QrCode2Outlined />,
+      },
+      {
+        id: 'cajeras',
+        label: 'Cajeras',
+        description:
+          'Quién registra clientes en la caja, cuántos lleva y qué premio le toca.',
+        icon: <Woman2 />,
+        roles: PEOPLE_ROLES,
+      },
     ],
   },
   {
     title: 'Datos y dinero',
     items: [
-      { id: 'customers', label: 'Clientes', icon: <PeopleIcon />, roles: CUSTOMER_ROLES },
-      { id: 'billing', label: 'Facturación', icon: <MonetizationOn /> },
-      { id: 'quickbooks', label: 'QuickBooks', icon: <AccountBalanceIcon /> },
+      {
+        id: 'customers',
+        label: 'Clientes',
+        description:
+          'La base de teléfonos de la tienda: quién recibe campañas y quién no.',
+        icon: <PeopleIcon />,
+        roles: CUSTOMER_ROLES,
+      },
+      {
+        id: 'billing',
+        label: 'Facturación',
+        description:
+          'Cuánto debe la tienda, sus facturas y pagos. La cifra oficial es la de QuickBooks.',
+        icon: <MonetizationOn />,
+      },
     ],
   },
 ];
@@ -89,12 +167,27 @@ export const CAMPAIGN_ACTION_LABELS: Record<string, string> = {
   'create-rcs': 'Nueva campaña RCS',
 };
 
-export function findSection(id: string): StoreSection | undefined {
+/**
+ * Secciones que el diseño 3.0 juntó en otra. El link viejo (`?tag=quickbooks`)
+ * sigue sirviendo: abre la sección nueva en la pestaña que corresponde.
+ */
+export const SECTION_ALIASES: Record<string, { section: string; tab: string }> = {
+  'referral-rewards': { section: 'welcome-coupons', tab: 'referral' },
+  quickbooks: { section: 'billing', tab: 'qb' },
+};
+
+export function findSection(tag: string): StoreSection | undefined {
+  const id = SECTION_ALIASES[tag]?.section ?? tag;
   for (const group of STORE_GROUPS) {
     const found = group.items.find((s) => s.id === id);
     if (found) return found;
   }
   return undefined;
+}
+
+/** Grupo del menú al que pertenece una sección ("Marketing"). */
+export function findGroupTitle(id: string): string | undefined {
+  return STORE_GROUPS.find((g) => g.items.some((s) => s.id === id))?.title;
 }
 
 export function canAccessSection(section: StoreSection, role?: UserRole): boolean {

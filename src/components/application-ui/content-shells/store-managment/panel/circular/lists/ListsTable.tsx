@@ -10,17 +10,16 @@ import {
   TableHead,
   TableRow,
 } from '@mui/material';
-import { cell } from '../shared';
+import { designTable, numCell } from '../customers/table-style';
 import ListRow, { type ListRowActions } from './ListRow';
 
-const COLUMNS: ReadonlyArray<[label: string, right?: boolean]> = [
-  ['Cliente'],
-  ['Estado'],
-  ['Productos', true],
-  ['Puntos', true],
-  ['Creada'],
-  ['Vence'],
-  ['Acciones', true],
+/** Las cinco columnas del diseño; la sexta (sin título) son las acciones de la fila. */
+const COLUMNS: ReadonlyArray<{ label: string; width: string; right?: boolean }> = [
+  { label: 'Cliente', width: '30%' },
+  { label: 'Estado', width: '15%' },
+  { label: 'Productos', width: '12%', right: true },
+  { label: 'Puntos', width: '10%', right: true },
+  { label: 'Vence', width: '18%' },
 ];
 
 export default function ListsTable({
@@ -32,7 +31,7 @@ export default function ListsTable({
   items: AdminShoppingList[];
   /** Refrescando (cambio de página o de búsqueda): barra fina, la tabla no desaparece. */
   busy: boolean;
-  /** QR de la lista a la que se le está corriendo la vigencia. */
+  /** QR de la lista a la que se le está dando más tiempo. */
   extending: string | null;
 }) {
   return (
@@ -42,18 +41,35 @@ export default function ListsTable({
           sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, zIndex: 1 }}
         />
       )}
-      <Table size="small">
+      <Table sx={{ ...designTable, minWidth: 700 }}>
         <TableHead>
           <TableRow>
-            {COLUMNS.map(([label, right]) => (
+            {COLUMNS.map((c) => (
               <TableCell
-                key={label}
-                sx={cell}
-                align={right ? 'right' : undefined}
+                key={c.label}
+                scope="col"
+                sx={{ width: c.width, ...(c.right ? numCell : {}) }}
               >
-                {label}
+                {c.label}
               </TableCell>
             ))}
+            <TableCell
+              scope="col"
+              sx={{ width: '15%' }}
+            >
+              <Box
+                component="span"
+                sx={{
+                  position: 'absolute',
+                  width: 1,
+                  height: 1,
+                  overflow: 'hidden',
+                  clipPath: 'inset(50%)',
+                }}
+              >
+                Acciones
+              </Box>
+            </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>

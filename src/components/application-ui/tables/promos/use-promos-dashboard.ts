@@ -13,12 +13,13 @@ const errorText = (e: any, fallback: string) => e?.response?.data?.error || fall
  * Listado de anuncios (de una tienda o de todas): filtros, paginación, conteos
  * por estado y las mutaciones de guardar y eliminar.
  */
-export function usePromosDashboard(storeId?: string) {
+export function usePromosDashboard(storeId?: string, initialFilters: PromoFilterValues = {}) {
   const t = useAdsT();
   const queryClient = useQueryClient();
 
   const [paging, setPaging] = useState({ page: 1, limit: 10 });
-  const [filters, setFilters] = useState<PromoFilterValues>({});
+  // El panel de tienda abre en una pestaña de estado: arranca ya filtrado.
+  const [filters, setFilters] = useState<PromoFilterValues>(initialFilters);
 
   const list = usePromos({ ...paging, storeId, ...filters });
 

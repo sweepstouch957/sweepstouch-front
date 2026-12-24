@@ -1,14 +1,20 @@
 'use client';
 
-import { Box, Button, Tab, Tabs, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { kitButton, Segmented } from '../../../panel-kit';
 import MessagePreviewPanel from '../messaging/MessagePreviewPanel';
 import { MixedRcsPreview } from '../MixedRcsEditor';
 import type { CampaignFormInputs } from './types';
 import type { MixedRcsState } from './useMixedRcs';
 
-const tabSx = { textTransform: 'none', fontWeight: 700, minHeight: 40 } as const;
+type PreviewTab = 'sms' | 'rcs';
+
+const PREVIEW_TABS: { value: PreviewTab; label: string }[] = [
+  { value: 'sms', label: 'SMS/MMS' },
+  { value: 'rcs', label: 'RCS' },
+];
 
 /**
  * Columna derecha: resumen (`children`) + UNA vista previa con pestañas SMS/MMS y RCS. En el
@@ -29,7 +35,7 @@ export default function PreviewColumn({
 }) {
   const { control } = useFormContext<CampaignFormInputs>();
   const [content, image] = useWatch({ control, name: ['content', 'image'] });
-  const [tab, setTab] = useState<'sms' | 'rcs'>('sms');
+  const [tab, setTab] = useState<PreviewTab>('sms');
   const [open, setOpen] = useState(false); // sólo móvil
   const showRcs = rcs.active && tab === 'rcs';
 
@@ -38,31 +44,21 @@ export default function PreviewColumn({
       {children}
       <Button
         fullWidth
-        variant="outlined"
         onClick={() => setOpen((v) => !v)}
-        sx={{ display: { lg: 'none' }, minHeight: 44, mb: open ? 2 : 0 }}
+        sx={{ ...kitButton.outline, display: { lg: 'none' }, mb: open ? 2 : 0 }}
       >
         {open ? 'Ocultar vista previa' : 'Ver vista previa'}
       </Button>
       <Box sx={{ display: { xs: open ? 'block' : 'none', lg: 'block' } }}>
         {rcs.active && (
-          <Tabs
-            value={tab}
-            onChange={(_e, v) => setTab(v)}
-            variant="fullWidth"
-            sx={{ mb: 1.5, minHeight: 40 }}
-          >
-            <Tab
-              value="sms"
-              label="SMS/MMS"
-              sx={tabSx}
+          <Box sx={{ mb: 1.5 }}>
+            <Segmented<PreviewTab>
+              ariaLabel="Vista previa por canal"
+              value={tab}
+              onChange={setTab}
+              options={PREVIEW_TABS}
             />
-            <Tab
-              value="rcs"
-              label="RCS"
-              sx={tabSx}
-            />
-          </Tabs>
+          </Box>
         )}
         {showRcs ? (
           <Box>

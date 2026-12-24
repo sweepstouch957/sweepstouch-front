@@ -3,11 +3,8 @@ import type { Circular } from '@/services/circular';
 export type SourceKind = 'Flyer' | 'Circular';
 export type MessageSource = { c: Circular; kind: SourceKind };
 
-/** Sólo se marcan los que rigen o van a regir; el resto va sin píldora. */
-export const SOURCE_STATUS: Record<
-  string,
-  { label: string; color: 'success' | 'info' | 'default' }
-> = {
-  active: { label: 'Vigente', color: 'success' },
-  scheduled: { label: 'Agendado', color: 'info' },
+/** Sólo se marcan los que mandan hoy o van a mandar; el resto va sin píldora. */
+export const SOURCE_STATUS: Record<string, { label: string; tone: 'success' | 'info' }> = {
+  active: { label: 'Manda hoy', tone: 'success' },
+  scheduled: { label: 'Agendado', tone: 'info' },
 };

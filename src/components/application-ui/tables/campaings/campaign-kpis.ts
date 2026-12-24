@@ -1,16 +1,19 @@
 import type { FilterStatsResponse } from '@/services/campaing.service';
+import { formatInTimeZone } from 'date-fns-tz';
 
 /** Sin React: los números del resumen de campañas y su explicación en palabras simples. */
 export interface CampaignKpi {
   id: string;
   label: string;
+  /** Etiqueta corta para la tarjeta, cuando el nombre completo no cabe. */
+  short?: string;
   value: string;
   /** Una línea bajo el número: lo que ese número quiere decir hoy. */
   hint: string;
   /** Explicación para la guía "¿Qué significa cada número?". */
   help: string;
   tone: 'primary' | 'success' | 'warning' | 'error' | 'info';
-  /** `main` se ve siempre (también compacto); `detail` sólo en la vista completa. */
+  /** `main` se ve siempre, en una fila; `detail` sólo si piden más números. */
   group: 'main' | 'detail';
 }
 
@@ -33,7 +36,9 @@ export function buildCampaignKpis(
   const mms = m.totalMmsSent ?? 0;
   // Lo que no es ni texto ni imagen salió por otro canal (campañas RCS).
   const other = Math.max(0, sent - sms - mms);
-  const rate = Math.round(m.avgDeliveryRate ?? 0);
+  // De los totales, no del promedio guardado por campaña: ese llega en otra escala
+  // (0–1) y pintaba "1%" con 89 de cada 100 entregados.
+  const rate = pctOf(delivered, sent);
   const done = stats.byStatus.completed ?? 0;
   const scheduled = stats.byStatus.scheduled ?? 0;
   const where = scope === 'store' ? 'de esta tienda' : 'de todas las tiendas';
@@ -42,20 +47,65 @@ export function buildCampaignKpis(
     {
       id: 'sent',
       label: 'Mensajes enviados',
+      short: 'Enviados',
       value: num(sent),
-      hint: `en ${num(stats.total)} ${stats.total === 1 ? 'campaña' : 'campañas'}`,
+      hint: `${num(stats.total)} ${stats.total === 1 ? 'campaña' : 'campañas'}`,
       help: 'Todos los mensajes que salieron hacia los clientes, sumando las campañas que ves abajo.',
       tone: 'primary',
+      group: 'main',
+    },
+    {
+      id: 'rate',
+      label: 'Entrega',
+      value: sent > 0 ? `${rate}%` : '—',
+      hint:
+        sent === 0
+          ? 'todavía no hay envíos'
+          : rate >= GOOD_DELIVERY
+            ? 'llegan bien'
+            : 'baja: limpiar la lista',
+      help: `De cada 100 mensajes enviados, cuántos llegaron al teléfono. De ${GOOD_DELIVERY} para arriba es buen resultado.`,
+      tone: sent === 0 || rate >= GOOD_DELIVERY ? 'success' : 'warning',
+      group: 'main',
+    },
+    {
+      id: 'sms',
+      label: 'Sólo texto (SMS)',
+      short: 'Texto · SMS',
+      value: num(sms),
+      hint: sent > 0 ? `${pctOf(sms, sent)}% del total` : 'sin envíos',
+      help: 'Mensajes de puro texto, sin imagen. Son los más baratos.',
+      tone: 'info',
+      group: 'main',
+    },
+    {
+      id: 'mms',
+      label: 'Con imagen (MMS)',
+      short: 'Imagen · MMS',
+      value: num(mms),
+      hint: sent > 0 ? `${pctOf(mms, sent)}% del total` : 'sin envíos',
+      help: 'Mensajes que llevan la imagen de la oferta. Cuestan más que el de puro texto.',
+      tone: 'info',
+      group: 'main',
+    },
+    {
+      id: 'cost',
+      label: 'Costo',
+      // Sin centavos: en un total de miles estorban y recortan la cifra.
+      value: usd.format(Math.round(m.totalCost ?? 0)).replace(/\.00$/, ''),
+      hint: where,
+      help: 'Lo que costaron los mensajes de estas campañas.',
+      tone: 'warning',
       group: 'main',
     },
     {
       id: 'delivered',
       label: 'Sí llegaron',
       value: num(delivered),
-      hint: sent > 0 ? `${pctOf(delivered, sent)} de cada 100 enviados` : 'todavía no hay envíos',
+      hint: 'confirmados por el teléfono',
       help: 'Mensajes que el teléfono del cliente confirmó haber recibido.',
       tone: 'success',
-      group: 'main',
+      group: 'detail',
     },
     {
       id: 'failed',
@@ -64,47 +114,6 @@ export function buildCampaignKpis(
       hint: failed > 0 ? 'números apagados, viejos o bloqueados' : 'ninguno falló',
       help: 'Mensajes que fallaron: el número ya no existe, lleva mucho apagado o bloqueó los mensajes.',
       tone: failed > 0 ? 'error' : 'success',
-      group: 'main',
-    },
-    {
-      id: 'rate',
-      label: 'Entrega promedio',
-      value: `${rate}%`,
-      hint:
-        done === 0
-          ? 'aún no hay campañas terminadas'
-          : rate >= GOOD_DELIVERY
-            ? 'va bien'
-            : 'baja: conviene limpiar la lista de números',
-      help: `De cada 100 mensajes, cuántos llegan en promedio en las campañas ya terminadas. De ${GOOD_DELIVERY} para arriba es buen resultado.`,
-      tone: done === 0 || rate >= GOOD_DELIVERY ? 'success' : 'warning',
-      group: 'main',
-    },
-    {
-      id: 'cost',
-      label: 'Costo',
-      value: usd.format(m.totalCost ?? 0),
-      hint: where,
-      help: 'Lo que costaron los mensajes de estas campañas.',
-      tone: 'warning',
-      group: 'main',
-    },
-    {
-      id: 'sms',
-      label: 'Sólo texto (SMS)',
-      value: num(sms),
-      hint: sent > 0 ? `${pctOf(sms, sent)} de cada 100 enviados` : 'sin envíos',
-      help: 'Mensajes de puro texto, sin imagen. Son los más baratos.',
-      tone: 'info',
-      group: 'detail',
-    },
-    {
-      id: 'mms',
-      label: 'Con imagen (MMS)',
-      value: num(mms),
-      hint: sent > 0 ? `${pctOf(mms, sent)} de cada 100 enviados` : 'sin envíos',
-      help: 'Mensajes que llevan la imagen de la oferta. Cuestan más que el de puro texto.',
-      tone: 'info',
       group: 'detail',
     },
   ];
@@ -114,7 +123,7 @@ export function buildCampaignKpis(
       id: 'other',
       label: 'RCS y otros',
       value: num(other),
-      hint: `${pctOf(other, sent)} de cada 100 enviados`,
+      hint: `${pctOf(other, sent)}% de los enviados`,
       help: 'Mensajes que salieron por otro canal, como RCS (el mensaje con botones y carrusel).',
       tone: 'info',
       group: 'detail',
@@ -152,4 +161,64 @@ export function buildCampaignKpis(
   );
 
   return kpis;
+}
+
+/** Primer y último día del mes en curso (hora de Nueva York), como los pide el filtro de fechas. */
+export function currentMonthRange(now: Date = new Date()): { startDate: string; endDate: string } {
+  const [year, month] = formatInTimeZone(now, 'America/New_York', 'yyyy-MM').split('-');
+  const lastDay = new Date(Number(year), Number(month), 0).getDate();
+  return { startDate: `${year}-${month}-01`, endDate: `${year}-${month}-${lastDay}` };
+}
+
+/**
+ * Los cuatro números del panel de una tienda: lo que salió ESTE mes.
+ * `sentThisMonth` son las campañas ya enviadas del mes; `scheduled`, las que faltan por salir.
+ */
+export function buildStoreMonthKpis(
+  sentThisMonth: FilterStatsResponse,
+  scheduled: number
+): CampaignKpi[] {
+  const m = sentThisMonth.messages;
+  const reached = m.totalAudience ?? 0;
+  const delivered = m.totalDelivered ?? 0;
+  const rate = pctOf(delivered, reached);
+
+  return [
+    {
+      id: 'monthSent',
+      label: 'Enviadas este mes',
+      value: num(sentThisMonth.total),
+      hint: scheduled > 0 ? `${num(scheduled)} más ${scheduled === 1 ? 'programada' : 'programadas'}` : '',
+      help: 'Campañas que ya salieron en el mes en curso. Debajo, las que están programadas para lo que queda del mes.',
+      tone: 'primary',
+      group: 'main',
+    },
+    {
+      id: 'monthReached',
+      label: 'Personas alcanzadas',
+      value: num(reached),
+      hint: '',
+      help: 'A cuántos clientes se les mandó mensaje este mes, sumando todas las campañas enviadas.',
+      tone: 'info',
+      group: 'main',
+    },
+    {
+      id: 'monthRate',
+      label: 'Entrega media',
+      value: reached > 0 ? `${rate}%` : '—',
+      hint: '',
+      help: `De cada 100 mensajes enviados este mes, cuántos llegaron al teléfono. De ${GOOD_DELIVERY} para arriba es buen resultado.`,
+      tone: reached === 0 || rate >= GOOD_DELIVERY ? 'success' : 'warning',
+      group: 'main',
+    },
+    {
+      id: 'monthCost',
+      label: 'Costo del mes',
+      value: usd.format(m.totalCost ?? 0),
+      hint: '',
+      help: 'Lo que costaron los mensajes de las campañas enviadas este mes.',
+      tone: 'warning',
+      group: 'main',
+    },
+  ];
 }

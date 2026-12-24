@@ -203,7 +203,7 @@ spacing={1.5}>
           <Box flex={1}>
             <Typography variant="h6"
 fontWeight={700}>
-              Depurar Números
+              Limpiar por errores de entrega
             </Typography>
             <Stack direction="row"
 alignItems="center"
@@ -251,8 +251,8 @@ sx={{ mt: 0.5, display: 'block', textAlign: 'right', fontWeight: 600 }}>
           <Stack spacing={2.5}>
             <Alert severity="info"
 sx={{ borderRadius: 2 }}>
-              Selecciona un rango de fechas para buscar logs de error en las campañas de esta tienda.
-              Se hará primero una <strong>vista previa</strong> (dry run) antes de ejecutar.
+              Elige las fechas para buscar los números que fallaron en las campañas de esta tienda.
+              Primero verás una <strong>vista previa</strong>: no se cambia nada hasta que confirmes.
             </Alert>
 
             <Stack direction="row"
@@ -320,7 +320,7 @@ color="inherit" /> : <PreviewRounded />
           <Stack spacing={2.5}>
             <Alert severity="warning"
 sx={{ borderRadius: 2 }}>
-              <strong>Vista previa (Dry Run).</strong> Aún no se ha modificado nada. Revisa los datos y confirma para ejecutar.
+              <strong>Vista previa.</strong> Aún no se ha modificado nada. Revisa los datos y confirma para ejecutar.
             </Alert>
 
             {/* Stats */}
@@ -334,7 +334,7 @@ flexWrap="wrap">
                 size="small"
               />
               <Chip
-                label={`${previewResult.totalLogs} logs encontrados`}
+                label={`${previewResult.totalLogs} fallos de entrega`}
                 color="default"
                 variant="outlined"
                 size="small"
@@ -514,7 +514,7 @@ flexWrap="wrap">
             {execResult.errors && execResult.errors.length > 0 && (
               <Alert severity="warning"
 sx={{ borderRadius: 2 }}>
-                {execResult.errors.length} error(es) durante la depuración. Revisa los logs del servidor para más detalles.
+                {execResult.errors.length} error(es) durante la limpieza. Si se repite, avisa a soporte.
               </Alert>
             )}
 

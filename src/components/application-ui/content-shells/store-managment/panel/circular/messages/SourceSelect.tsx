@@ -1,11 +1,12 @@
 'use client';
 
-import { Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { StatusPill } from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import { MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { productCount } from '../hooks';
 import { fmtShortDate } from '../shared';
 import { SOURCE_STATUS, type MessageSource } from './constants';
 
-/** Selector "Productos de": cada opción dice si es flyer o circular, fechas y cuántos productos. */
+/** Selector «Productos de»: cada opción dice si es flyer o circular, fechas y cuántos productos. */
 export default function SourceSelect({
   sources,
   value,
@@ -22,7 +23,12 @@ export default function SourceSelect({
       label="Productos de"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      sx={{ flex: 1, minWidth: 0, width: '100%' }}
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        width: '100%',
+        '& .MuiOutlinedInput-root': { borderRadius: '12px' },
+      }}
     >
       {sources.map(({ c, kind }) => {
         const st = SOURCE_STATUS[c.status];
@@ -37,15 +43,10 @@ export default function SourceSelect({
               gap={1}
               sx={{ minWidth: 0, width: '100%' }}
             >
-              <Chip
-                size="small"
-                label={kind}
-                variant="outlined"
-                sx={{ height: 20, fontSize: 11 }}
-              />
+              <StatusPill label={kind} />
               <Typography
                 noWrap
-                sx={{ fontSize: 14, fontWeight: 600, flex: 1, minWidth: 0 }}
+                sx={{ fontSize: 13.5, fontWeight: 600, flex: 1, minWidth: 0 }}
               >
                 {c.title || 'Sin título'}
               </Typography>
@@ -57,14 +58,13 @@ export default function SourceSelect({
                   display: { xs: 'none', sm: 'block' },
                 }}
               >
-                {fmtShortDate(c.startDate)} → {fmtShortDate(c.endDate)} · {productCount(c)} prod.
+                {fmtShortDate(c.startDate)} → {fmtShortDate(c.endDate)} · {productCount(c)}{' '}
+                productos
               </Typography>
               {st && (
-                <Chip
-                  size="small"
-                  color={st.color}
+                <StatusPill
                   label={st.label}
-                  sx={{ height: 20, fontSize: 11 }}
+                  tone={st.tone}
                 />
               )}
             </Stack>

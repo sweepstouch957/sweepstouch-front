@@ -80,7 +80,7 @@ function CleanHelp({ control }: { control: Control<ReadByHandValues> }) {
 
 function PublishHelp({ control }: { control: Control<ReadByHandValues> }) {
   return useWatch({ control, name: 'publish' })
-    ? 'Queda activo: es el que verán el linktree y el Pre-RCS.'
+    ? 'Queda activo: es el que se ve en el linktree y en la lista del cliente.'
     : 'Apagado: los productos se cargan igual, en un borrador. La tienda sigue sin circular de la semana.';
 }
 

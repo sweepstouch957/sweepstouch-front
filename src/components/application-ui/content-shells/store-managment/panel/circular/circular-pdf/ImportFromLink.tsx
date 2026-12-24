@@ -1,9 +1,11 @@
 'use client';
 
-/** "Traer del link de la tienda": baja el PDF de la semana desde circularss. */
-import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
-import { Box, Button, LinearProgress, Link as MuiLink, Stack, Typography } from '@mui/material';
-import { blockSx } from './styles';
+/**
+ * «Traer del link»: baja el PDF de la semana desde el link del circular de la tienda. Va
+ * dentro de la zona de subida, como la otra forma de traer el circular.
+ */
+import { Button, LinearProgress, Link as MuiLink, Stack, Typography } from '@mui/material';
+import { kitButton } from '../../../panel-kit';
 import { externalUrl } from './utils';
 
 export default function ImportFromLink({
@@ -18,73 +20,45 @@ export default function ImportFromLink({
   onImport: () => void;
 }) {
   const hint = !circularssUrl
-    ? 'La tienda no tiene link de circular. Cárgalo en los datos de la tienda o sube el PDF arriba.'
+    ? 'La tienda no tiene link de circular: ponlo en Ajustes o sube el PDF.'
     : hasCurrent
-      ? 'Ya hay un circular vigente o agendado para esta semana.'
-      : 'Baja el PDF de esta semana, crea el circular y la IA carga sus productos.';
+      ? 'Ya hay un circular de esta semana: no hace falta traerlo.'
+      : 'o tráelo del link de la tienda';
 
   return (
-    <Box sx={blockSx}>
+    <Stack
+      alignItems="center"
+      gap={0.75}
+      sx={{ maxWidth: '100%' }}
+    >
+      <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{hint}</Typography>
       <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        alignItems={{ md: 'center' }}
-        gap={{ xs: 1.25, md: 2 }}
+        direction="row"
+        alignItems="center"
+        justifyContent="center"
+        flexWrap="wrap"
+        gap={1.5}
       >
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1}
-          sx={{ flexShrink: 0 }}
+        <Button
+          disabled={!circularssUrl || hasCurrent || pending}
+          onClick={onImport}
+          sx={kitButton.outline}
         >
-          <LinkRoundedIcon
-            color="primary"
-            fontSize="small"
-          />
-          <Typography
-            variant="subtitle2"
-            fontWeight={700}
-            noWrap
+          {pending ? 'Trayendo…' : 'Traer del link'}
+        </Button>
+        {circularssUrl && (
+          <MuiLink
+            href={externalUrl(circularssUrl)}
+            target="_blank"
+            rel="noopener"
+            underline="hover"
+            sx={{ fontSize: 12.5, fontWeight: 600 }}
           >
-            Traer del link de la tienda
-          </Typography>
-        </Stack>
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ flex: 1, minWidth: 0 }}
-        >
-          {hint}
-        </Typography>
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1.5}
-          flexWrap="wrap"
-          sx={{ flexShrink: 0 }}
-        >
-          {circularssUrl && (
-            <MuiLink
-              href={externalUrl(circularssUrl)}
-              target="_blank"
-              rel="noopener"
-              variant="body2"
-              underline="hover"
-            >
-              Abrir link
-            </MuiLink>
-          )}
-          {/* Secundaria: la acción rosa del bloque es "Agendar". */}
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={!circularssUrl || hasCurrent || pending}
-            onClick={onImport}
-          >
-            {pending ? 'Trayendo…' : 'Traer circular de la semana'}
-          </Button>
-        </Stack>
+            Abrir el link
+          </MuiLink>
+        )}
       </Stack>
-      {pending && <LinearProgress sx={{ borderRadius: 1 }} />}
-    </Box>
+      {pending && <LinearProgress sx={{ width: 160, borderRadius: 1 }} />}
+    </Stack>
   );
 }

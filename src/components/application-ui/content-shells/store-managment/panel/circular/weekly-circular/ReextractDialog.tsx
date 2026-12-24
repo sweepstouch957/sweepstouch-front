@@ -46,7 +46,7 @@ export default function ReextractDialog({
           sx={{ mb: 2 }}
         >
           Reemplaza los {productCount} productos de este circular por una lectura nueva. Lo que
-          corregiste a mano en el circular se pierde; el catálogo no se toca hasta que lo cargues.
+          corregiste a mano en el circular se pierde; la lista del cliente no cambia hasta que los pases a la lista.
         </Typography>
         <AmountSelect
           value={max}

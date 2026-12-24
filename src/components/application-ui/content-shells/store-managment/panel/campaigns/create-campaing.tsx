@@ -170,7 +170,7 @@ export default function CreateCampaignForm({
         />
         <Grid
           container
-          spacing={3}
+          spacing={2}
           alignItems="flex-start"
         >
           <Grid

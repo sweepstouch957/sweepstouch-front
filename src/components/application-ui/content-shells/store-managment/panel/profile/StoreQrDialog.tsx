@@ -11,19 +11,18 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
+import { QRCodeSVG } from 'qrcode.react';
 
 /** QR del opt-in de la tienda, en grande, con su enlace. */
 export default function StoreQrDialog({
   open,
   onClose,
   href,
-  imageSrc,
 }: {
   open: boolean;
   onClose: () => void;
   /** Enlace que codifica el QR. */
   href: string;
-  imageSrc: string;
 }) {
   const theme = useTheme();
 
@@ -40,18 +39,22 @@ export default function StoreQrDialog({
         dividers
         sx={{ display: 'grid', placeItems: 'center', p: 3 }}
       >
+        {/* Se dibuja acá mismo: el QR no sale a ningún servicio de terceros. */}
         <Box
-          component="img"
-          src={imageSrc}
-          alt="QR sorteo"
           sx={{
-            width: '100%',
-            maxWidth: 300,
-            height: 'auto',
+            p: 1.5,
+            bgcolor: 'common.white',
             borderRadius: 2,
             border: `1px solid ${theme.palette.divider}`,
+            lineHeight: 0,
           }}
-        />
+        >
+          <QRCodeSVG
+            value={href}
+            size={260}
+            title="QR del sorteo"
+          />
+        </Box>
         <Typography
           variant="caption"
           sx={{ mt: 2, textAlign: 'center', wordBreak: 'break-all' }}

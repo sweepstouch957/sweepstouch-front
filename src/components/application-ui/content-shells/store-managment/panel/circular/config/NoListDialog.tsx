@@ -14,9 +14,9 @@ import {
 } from '@mui/material';
 
 const EFFECTS = [
-  'La lista deja de verse en el linktree, en Mi cuenta y en el RCS.',
-  'Los agentes no le cargan flyers, arte de campaña ni productos.',
-  'La Revisión IA de todos los días salta esta tienda.',
+  'La lista deja de verse en el linktree, en Mi cuenta y en los mensajes.',
+  'La IA no le carga flyers, arte de campaña ni productos.',
+  'La revisión diaria de la IA salta esta tienda.',
 ];
 
 export function NoListDialog({
@@ -56,7 +56,7 @@ export function NoListDialog({
           severity="info"
           sx={{ mt: 2, borderRadius: 2 }}
         >
-          No se borra ningún producto. Puedes volver a «Sí, quiere lista» cuando quieras.
+          No se borra ningún producto. Puedes volver a «Sí quiere» cuando quieras.
         </Alert>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>

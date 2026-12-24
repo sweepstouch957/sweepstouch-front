@@ -33,6 +33,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
@@ -55,6 +56,13 @@ const LEDGER_ROWS: Array<{ key: keyof QboSyncLedger; label: string; isMoney?: bo
   { key: 'paidTotal', label: 'Pagado', isMoney: true },
   { key: 'pending', label: 'Pendiente', isMoney: true },
 ];
+
+/** El nombre escrito coincide con el de la tienda (sin fijarse en mayúsculas ni espacios de más). */
+export const sameStoreName = (typed: string, storeName?: string | null) => {
+  const expected = storeName?.trim();
+  // Sin nombre que pedir, la casilla de "Entiendo…" es la única confirmación.
+  return !expected || typed.trim().toUpperCase() === expected.toUpperCase();
+};
 
 function LedgerColumn({
   title,
@@ -110,20 +118,27 @@ export function SyncFromQboDialog({ storeId, onClose }: Props) {
   const preview = useQboSyncPreview(storeId, { enabled: true });
   const sync = useQboSyncStore(storeId);
   const [understood, setUnderstood] = useState(false);
+  const [typedName, setTypedName] = useState('');
 
   // Sólo se muestra (y se puede aceptar) un preview recién traído y sin error.
   const data = preview.isError || preview.isFetching ? undefined : preview.data;
+  // Además de marcar la casilla hay que escribir el nombre: nadie reemplaza la tienda equivocada.
+  const nameOk = sameStoreName(typedName, data?.storeName);
+  const accepted = understood && nameOk;
   const previewChanged = sync.error instanceof QboPreviewChangedError;
   const losingData = Boolean(
     data && data.willDelete.invoices > 0 && data.willImport.invoices < data.willDelete.invoices
   );
 
   const replace = () => {
-    if (!data || !understood || sync.isPending) return;
+    if (!data || !accepted || sync.isPending) return;
     sync.mutate(data, {
       onSuccess: onClose,
       // Cambió o falló: la aceptación anterior ya no vale.
-      onError: () => setUnderstood(false),
+      onError: () => {
+        setUnderstood(false);
+        setTypedName('');
+      },
     });
   };
 
@@ -266,6 +281,18 @@ display="block">
               }
               label={`Entiendo que se borran ${data.willDelete.invoices} facturas y ${data.willDelete.payments} pagos de esta tienda`}
             />
+
+            {data.storeName && (
+              <TextField
+                size="small"
+                fullWidth
+                sx={{ mt: 1.5 }}
+                value={typedName}
+                disabled={sync.isPending}
+                onChange={(e) => setTypedName(e.target.value)}
+                label={`Escribe ${data.storeName} para confirmar`}
+              />
+            )}
           </>
         )}
       </DialogContent>
@@ -279,7 +306,7 @@ color="inherit">
         <Button
           variant="contained"
           color="error"
-          disabled={!data || !understood || sync.isPending}
+          disabled={!data || !accepted || sync.isPending}
           onClick={replace}
         >
           {sync.isPending ? 'Reemplazando…' : 'Reemplazar'}

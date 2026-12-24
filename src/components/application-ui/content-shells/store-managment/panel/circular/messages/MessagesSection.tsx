@@ -1,22 +1,21 @@
 'use client';
 
 /**
- * Mensaje de prueba: el mismo flujo que el merchant. Crea la lista de compras del cliente
- * elegido y le manda el SMS/MMS con su link, con los productos de lo que esté rigiendo.
+ * «Enviarme una prueba»: el mismo camino que una campaña. Arma la lista de compras del
+ * cliente elegido y le manda el mensaje con su link, con los productos de lo que esté mandando.
  *
- * Fuente = flyer (arte de campaña) o circular PDF. Antes sólo miraba el circular PDF y una
- * tienda con flyer activo pero sin PDF quedaba con el botón apagado (19 oct 2026). El flyer
- * activo va primero: es lo que el cliente ve hoy ("flyer gana").
+ * De dónde salen los productos = flyer (arte de campaña) o circular PDF. Antes sólo miraba el
+ * circular PDF y una tienda con flyer activo pero sin PDF quedaba con el botón apagado
+ * (19 oct 2026). El flyer activo va primero: es lo que el cliente ve hoy ("flyer gana").
  */
 import {
   EmptyBlock,
+  kitButton,
   PanelCard,
   SectionHeader,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import TestMmsShoppingListModal from '@/components/mms/TestMmsShoppingListModal';
-import SendRoundedIcon from '@mui/icons-material/SendRounded';
-import SmsOutlinedIcon from '@mui/icons-material/SmsOutlined';
-import { Alert, Box, Button, Skeleton, Stack } from '@mui/material';
+import { Box, Button, Skeleton, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
 import { type PanelProps } from '../shared';
 import SourceSelect from './SourceSelect';
@@ -37,9 +36,8 @@ export default function MessagesSection({
   return (
     <PanelCard>
       <SectionHeader
-        icon={<SmsOutlinedIcon sx={{ fontSize: 20, color: 'primary.main' }} />}
-        title="Mensaje de prueba"
-        hint="Crea la lista de un cliente y le manda el SMS/MMS con su link, igual que en una campaña"
+        title="Enviarme una prueba"
+        hint="Arma la lista de un cliente y le manda el mensaje con su link, igual que en una campaña"
       />
       {isLoading ? (
         <Box sx={{ p: 2.25 }}>
@@ -51,14 +49,14 @@ export default function MessagesSection({
       ) : !sources.length ? (
         <EmptyBlock
           title="Sin flyer ni circular con productos"
-          hint="Agenda una campaña con arte o sube el PDF en la pestaña Circular."
+          hint="Agenda una campaña con arte o sube el PDF en la pestaña Subir."
         />
       ) : (
-        <Box sx={{ p: 2.25, display: 'grid', gap: 2 }}>
+        <Box sx={{ p: 2.25, display: 'grid', gap: 1.5 }}>
           <Stack
             direction={{ xs: 'column', md: 'row' }}
             alignItems={{ md: 'center' }}
-            gap={2}
+            gap={1.5}
           >
             <SourceSelect
               sources={sources}
@@ -66,24 +64,18 @@ export default function MessagesSection({
               onChange={setPickedId}
             />
             <Button
-              variant="contained"
-              disableElevation
-              startIcon={<SendRoundedIcon />}
               disabled={!active || loadingProducts || !count}
               onClick={() => setOpen(true)}
-              sx={{ borderRadius: 999, fontWeight: 700, px: 2.5, whiteSpace: 'nowrap' }}
+              sx={kitButton.primary}
             >
-              {loadingProducts ? 'Cargando productos…' : 'Enviar mensaje de prueba'}
+              {loadingProducts ? 'Cargando productos…' : 'Enviar la prueba'}
             </Button>
           </Stack>
           {active && !loadingProducts && !count && (
-            <Alert
-              severity="warning"
-              sx={{ borderRadius: 2 }}
-            >
-              Este {picked?.kind.toLowerCase()} todavía no tiene productos cargados: espera a los
-              agentes o elige otro.
-            </Alert>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: 'warning.dark' }}>
+              Este {picked?.kind.toLowerCase()} todavía no tiene productos cargados: espera a que
+              la IA termine de leerlo o elige otro.
+            </Typography>
           )}
         </Box>
       )}

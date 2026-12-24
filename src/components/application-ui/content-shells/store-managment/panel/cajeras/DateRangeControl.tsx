@@ -9,7 +9,9 @@ import { es } from 'date-fns/locale';
 import { DateRange } from 'react-date-range';
 import 'react-date-range/dist/styles.css';
 import 'react-date-range/dist/theme/default.css';
-import { currentWeekEnd, formatRangeLabel, fromYMD, shiftRange, toYMD, type YmdRange } from '@/utils/ymd-range';
+import { currentWeekEnd, fromYMD, shiftRange, toYMD, type YmdRange } from '@/utils/ymd-range';
+import { kitButton } from '../../panel-kit';
+import { formatPeriod } from './period';
 
 interface Props {
   value: YmdRange;
@@ -18,9 +20,23 @@ interface Props {
   minDate: string;
 }
 
+const arrowSx = {
+  width: 40,
+  height: 40,
+  borderRadius: '12px',
+  border: '1px solid',
+  borderColor: 'divider',
+  bgcolor: 'background.paper',
+  fontSize: 14,
+} as const;
+
 /** Calendario del popover. Se monta al abrir, así arranca siempre con el rango aplicado. */
 function RangePicker({
-  initial, min, max, onApply, onCancel,
+  initial,
+  min,
+  max,
+  onApply,
+  onCancel,
 }: {
   initial: YmdRange;
   min: Date;
@@ -48,17 +64,20 @@ function RangePicker({
         locale={es}
         rangeColors={[theme.palette.primary.main]}
       />
-      <Stack direction="row"
-justifyContent="flex-end"
-gap={1}
-sx={{ pt: 1 }}>
-        <Button size="small"
-onClick={onCancel}>
+      <Stack
+        direction="row"
+        justifyContent="flex-end"
+        gap={1}
+        sx={{ pt: 1 }}
+      >
+        <Button
+          sx={kitButton.outline}
+          onClick={onCancel}
+        >
           Cancelar
         </Button>
         <Button
-          size="small"
-          variant="contained"
+          sx={kitButton.primary}
           onClick={() => onApply({ start: toYMD(selection.startDate), end: toYMD(selection.endDate) })}
         >
           Aplicar rango
@@ -68,7 +87,7 @@ onClick={onCancel}>
   );
 }
 
-/** Rango de fechas del panel: período anterior / siguiente y calendario, sin salirse de los días con datos. */
+/** «Otro rango»: período anterior / siguiente y calendario, sin salirse de los días con datos. */
 export function DateRangeControl({ value, onChange, minDate }: Props) {
   const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
   const bounds = { min: fromYMD(minDate), max: currentWeekEnd() };
@@ -77,37 +96,38 @@ export function DateRangeControl({ value, onChange, minDate }: Props) {
   const close = () => setAnchorEl(null);
 
   return (
-    <Stack direction="row"
-alignItems="center"
-gap={0.5}>
+    <Stack
+      direction="row"
+      alignItems="center"
+      gap={0.75}
+    >
       <Tooltip title="Período anterior">
         <span>
           <IconButton
-            size="small"
             aria-label="Período anterior"
             disabled={!previous}
             onClick={() => previous && onChange(previous)}
+            sx={arrowSx}
           >
             <ArrowBackIosNewIcon fontSize="inherit" />
           </IconButton>
         </span>
       </Tooltip>
       <Button
-        size="small"
-        variant="outlined"
-        startIcon={<CalendarTodayIcon fontSize="inherit" />}
+        startIcon={<CalendarTodayIcon sx={{ fontSize: 16 }} />}
         onClick={(e) => setAnchorEl(e.currentTarget)}
-        sx={{ fontWeight: 700, textTransform: 'none' }}
+        aria-label={`Elegir fechas. Ahora: ${formatPeriod(value)}`}
+        sx={kitButton.outline}
       >
-        {formatRangeLabel(value)}
+        {formatPeriod(value)}
       </Button>
       <Tooltip title="Período siguiente">
         <span>
           <IconButton
-            size="small"
             aria-label="Período siguiente"
             disabled={!next}
             onClick={() => next && onChange(next)}
+            sx={arrowSx}
           >
             <ArrowForwardIosIcon fontSize="inherit" />
           </IconButton>
@@ -118,8 +138,8 @@ gap={0.5}>
         open={Boolean(anchorEl)}
         anchorEl={anchorEl}
         onClose={close}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         slotProps={{ paper: { sx: { borderRadius: 2, p: 1.5 } } }}
       >
         {anchorEl && (

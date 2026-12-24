@@ -1,381 +1,144 @@
 'use client';
 
-import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import AvatarUploadLogo from '@/components/application-ui/upload/avatar/avatar-upload-logo';
-import type { ReferralRewardConfig } from '@/services/sweepstakes.service';
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  FormControlLabel,
-  Grid,
-  Stack,
-  Switch,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { useEffect, useMemo, type ReactNode } from 'react';
-import {
-  Controller,
-  useForm,
-  useFormState,
-  type Control,
-  type UseFormRegister,
-} from 'react-hook-form';
-import {
-  MAX_INVITES,
-  referralRewardSchema,
-  toFormValues,
-  type ReferralRewardFormValues,
-} from './constants';
-
-const fieldSx = { '& .MuiOutlinedInput-root': { borderRadius: 2 } };
-
-const Label = ({ children }: { children: ReactNode }) => (
-  <Typography
-    variant="caption"
-    fontWeight={700}
-    color="text.secondary"
-    sx={{ textTransform: 'uppercase', mb: 0.5, display: 'block' }}
-  >
-    {children}
-  </Typography>
-);
-
-type TextName = 'title' | 'message' | 'shareMessage' | 'terms';
-type NumberName = 'amount' | 'minPurchase' | 'invitesRequired' | 'validDays';
-type SwitchName = 'referredBonusCoupon' | 'allowRepeatPhones';
-type ImageName = 'image' | 'bannerDesktop' | 'bannerMobile';
-
-interface FieldProps<N> {
-  name: N;
-  register: UseFormRegister<ReferralRewardFormValues>;
-  control: Control<ReferralRewardFormValues>;
-  placeholder?: string;
-  helperText?: string;
-}
-
-/** Texto no controlado: escribir no repinta el formulario. */
-function TextInput({ name, register, control, placeholder, helperText, minRows }: FieldProps<TextName> & { minRows?: number }) {
-  const { errors } = useFormState({ control, name });
-  const { ref, ...field } = register(name);
-  const error = errors[name]?.message;
-  return (
-    <TextField
-      fullWidth
-      size="small"
-      sx={fieldSx}
-      inputRef={ref}
-      {...field}
-      placeholder={placeholder}
-      multiline={!!minRows}
-      minRows={minRows}
-      error={!!error}
-      helperText={error || helperText}
-    />
-  );
-}
-
-/**
- * Número no controlado. Se puede borrar y volver a escribir: el valor se valida
- * al guardar en vez de "corregirse" en cada tecla (antes saltaba de vuelta a 5 o 30).
- */
-function NumberInput({ name, register, control, helperText, min, max }: FieldProps<NumberName> & { min: number; max?: number }) {
-  const { errors } = useFormState({ control, name });
-  const { ref, ...field } = register(name, { valueAsNumber: true });
-  const error = errors[name]?.message;
-  return (
-    <TextField
-      fullWidth
-      size="small"
-      type="number"
-      sx={fieldSx}
-      inputRef={ref}
-      {...field}
-      inputProps={{ min, max, step: 'any' }}
-      error={!!error}
-      helperText={error || helperText}
-    />
-  );
-}
-
-function SwitchInput({ name, control, label }: { name: SwitchName; control: Control<ReferralRewardFormValues>; label: (on: boolean) => ReactNode }) {
-  return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field }) => (
-        <FormControlLabel
-          control={<Switch checked={field.value}
-onChange={(e) => field.onChange(e.target.checked)}
-onBlur={field.onBlur} />}
-          label={label(field.value)}
-        />
-      )}
-    />
-  );
-}
-
-function ImageInput({ name, control, label }: { name: ImageName; control: Control<ReferralRewardFormValues>; label: string }) {
-  return (
-    <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 2, p: 1 }}>
-      <Controller
-        name={name}
-        control={control}
-        render={({ field }) => (
-          <AvatarUploadLogo
-            label={label}
-            initialUrl={field.value.url}
-            // Sin archivo = se quitó la imagen: también se borra la guardada.
-            onSelect={(file) => field.onChange(file ? { url: field.value.url, file } : { url: '', file: null })}
-          />
-        )}
-      />
-    </Box>
-  );
-}
-
-const Hint = ({ children }: { children: ReactNode }) => (
-  <Typography variant="body2"
-color="text.secondary"
-sx={{ display: 'block', mb: 0.75, fontSize: 12 }}>
-    {children}
-  </Typography>
-);
-
-/** Botón de guardar + aviso de cambios pendientes. Avisa al panel si hay cambios sin guardar. */
-function SubmitBar({
-  control,
-  saving,
-  disabled,
-  onDirtyChange,
-}: {
-  control: Control<ReferralRewardFormValues>;
-  saving: boolean;
-  disabled?: boolean;
-  onDirtyChange?: (dirty: boolean) => void;
-}) {
-  const { isDirty } = useFormState({ control });
-  useUnsavedChanges(isDirty);
-  useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
-
-  return (
-    <Stack spacing={0.75}>
-      <Button
-        type="submit"
-        variant="contained"
-        fullWidth
-        disabled={saving || disabled}
-        sx={{ textTransform: 'none', borderRadius: 1.5, fontWeight: 700, py: 1.5 }}
-      >
-        {saving ? <CircularProgress size={20}
-color="inherit" /> : 'Guardar recompensa'}
-      </Button>
-      {isDirty && !saving && (
-        <Typography variant="body2"
-color="warning.main"
-textAlign="center"
-sx={{ fontSize: 12.5, fontWeight: 600 }}>
-          Tienes cambios sin guardar.
-        </Typography>
-      )}
-    </Stack>
-  );
-}
+import { Stack } from '@mui/material';
+import type { FormEventHandler } from 'react';
+import type { Control } from 'react-hook-form';
+import { PanelCard } from '../../panel-kit';
+import { ImageInput, NumberInput, SwitchInput, TextInput } from '../rewards/form-fields';
+import { CardTitle, FieldsGrid, Fold } from '../rewards/form-kit';
+import { MAX_INVITES, type ReferralRewardFormValues } from './constants';
 
 interface Props {
-  config?: ReferralRewardConfig | null;
-  /** Guarda y devuelve la recompensa ya guardada; el formulario se pone al día con ella. */
-  onSubmit: (values: ReferralRewardFormValues) => Promise<ReferralRewardConfig>;
-  saving: boolean;
-  disabled?: boolean;
-  onDirtyChange?: (dirty: boolean) => void;
+  /** `id` del formulario: el botón de guardar vive fuera, en la barra de abajo. */
+  formId: string;
+  control: Control<ReferralRewardFormValues>;
+  onSubmit: FormEventHandler<HTMLFormElement>;
 }
 
-/**
- * Formulario de la recompensa por referidos. Es dueño de su estado
- * (react-hook-form): cuando la configuración se recarga —p. ej. al activar o
- * pausar— sólo se actualizan los campos que el usuario no tocó.
- */
-export default function ReferralRewardForm({ config, onSubmit, saving, disabled, onDirtyChange }: Props) {
-  const values = useMemo(() => toFormValues(config), [config]);
-  const { register, control, handleSubmit, reset } = useForm<ReferralRewardFormValues>({
-    resolver: zodResolver(referralRewardSchema),
-    values,
-    resetOptions: { keepDirtyValues: true },
-  });
+const AUTO_WORDS = 'se cambian solas por el dato real';
 
-  const submit = handleSubmit(async (formValues) => {
-    try {
-      reset(toFormValues(await onSubmit(formValues)));
-    } catch {
-      // El aviso del fallo lo da la mutation; el formulario conserva lo escrito.
-    }
-  });
-
+/** Tarjeta "El premio": qué gana el cliente, cuándo lo gana y con qué mensajes e imágenes. */
+export default function ReferralRewardForm({ formId, control, onSubmit }: Props) {
   return (
-    <Card
-      elevation={0}
+    <PanelCard
       component="form"
-      onSubmit={submit}
+      id={formId}
+      onSubmit={onSubmit}
       noValidate
-      sx={{ borderRadius: 3, border: '1px solid', borderColor: 'divider' }}
+      sx={{ p: 2.25, pb: 0.5 }}
     >
-      <CardContent sx={{ p: '24px !important' }}>
-        <Grid container
-spacing={2}>
-          <Grid item
-xs={12}
-sm={6}>
-            <Label>Nombre del cupón</Label>
-            <TextInput name="title"
-register={register}
-control={control}
-placeholder="$10 OFF" />
-          </Grid>
-          <Grid item
-xs={6}
-sm={3}>
-            <Label>Descuento ($)</Label>
-            <NumberInput name="amount"
-register={register}
-control={control}
-min={0} />
-          </Grid>
-          <Grid item
-xs={6}
-sm={3}>
-            <Label>Compra mínima ($)</Label>
-            <NumberInput name="minPurchase"
-register={register}
-control={control}
-min={0}
-helperText="0 = sin mínimo" />
-          </Grid>
+      <Stack gap={1.75}>
+        <CardTitle>El premio</CardTitle>
+        <FieldsGrid min={180}>
+          <TextInput
+            control={control}
+            name="title"
+            label="Nombre del cupón"
+            placeholder="$10 de descuento"
+          />
+          <NumberInput
+            control={control}
+            name="amount"
+            label="Descuento ($)"
+            min={0}
+          />
+          <NumberInput
+            control={control}
+            name="minPurchase"
+            label="Compra mínima ($)"
+            min={0}
+            helperText="0 = sin mínimo"
+          />
+          <NumberInput
+            control={control}
+            name="invitesRequired"
+            label="Amigos por cupón"
+            min={1}
+            max={MAX_INVITES}
+            helperText={`De 1 a ${MAX_INVITES}`}
+          />
+          <NumberInput
+            control={control}
+            name="validDays"
+            label="Vence a los (días)"
+            min={1}
+          />
+        </FieldsGrid>
 
-          <Grid item
-xs={12}>
-            <Label>Mensaje del MMS al ganar</Label>
+        <FieldsGrid min={300}>
+          <TextInput
+            control={control}
+            name="message"
+            label="Mensaje al ganar el cupón"
+            rows={3}
+            placeholder="{name}, ganaste {amount} en {store}. Muestra el código {code} en la caja."
+            helperText={`Si lo dejas vacío se manda el mensaje de siempre. Puedes usar {name} {store} {title} {code} {amount} {minPurchase} {terms}: ${AUTO_WORDS}.`}
+          />
+          <TextInput
+            control={control}
+            name="shareMessage"
+            label="Mensaje para compartir con amigos"
+            rows={3}
+            placeholder="Regístrate en {store} y participa en el sorteo: {link}"
+            helperText={`Es lo que manda el cliente al compartir su link. Vacío = el texto de siempre. Puedes usar {name} {store} {title} {minPurchase} {link}: ${AUTO_WORDS}.`}
+          />
+        </FieldsGrid>
+
+        <FieldsGrid min={260}>
+          <ImageInput
+            control={control}
+            name="image"
+            label="Imagen del cupón"
+            hint="Va en el mensaje"
+          />
+          <ImageInput
+            control={control}
+            name="bannerDesktop"
+            label="Banner para computadora"
+            hint="Horizontal"
+          />
+          <ImageInput
+            control={control}
+            name="bannerMobile"
+            label="Banner para teléfono"
+            hint="Si falta, se usa el horizontal"
+          />
+        </FieldsGrid>
+
+        {/* Lo que el diseño no muestra pero la app sí tiene: plegado, y montado para que se guarde igual. */}
+        <Fold
+          title="Más opciones"
+          hint="Letra chica, premio para el amigo invitado y teléfonos repetidos."
+          keepMounted
+        >
+          <Stack
+            gap={1.75}
+            sx={{ pt: 0.5, pb: 1.75 }}
+          >
             <TextInput
-              name="message"
-              register={register}
               control={control}
-              minRows={3}
-              placeholder="¡{name}, lo lograste! Tu primer referido ya se registró en {store} y ganaste {title}. Muestra este código en caja: {code}. Válido en compras de ${minPurchase} o más."
-              helperText="Vacío = mensaje por defecto. Admite {name} {store} {title} {code} {amount} {minPurchase} {terms}."
-            />
-          </Grid>
-
-          <Grid item
-xs={12}>
-            <Label>Mensaje para compartir (WhatsApp / SMS)</Label>
-            <TextInput
-              name="shareMessage"
-              register={register}
-              control={control}
-              minRows={2}
-              placeholder="Ej.: Te invito a {store}. Regístrate gratis y gana {title}: {link}"
-              helperText="Lo que manda el cliente al compartir su link. Vacío = texto por defecto. Admite {name} {store} {title} {minPurchase} {link}."
-            />
-          </Grid>
-
-          <Grid item
-xs={12}
-sm={6}>
-            <Label>Letra chica</Label>
-            <TextInput
               name="terms"
-              register={register}
-              control={control}
-              minRows={2}
+              label="Letra chica"
+              rows={2}
               placeholder="Un solo uso. No acumulable con otras promociones."
             />
-          </Grid>
-          <Grid item
-xs={12}
-sm={6}>
-            <Label>Referido</Label>
-            <SwitchInput
-              name="referredBonusCoupon"
-              control={control}
-              label={() => 'El referido también entra con una participación extra'}
-            />
-          </Grid>
-
-          <Grid item
-xs={4}>
-            <Label>Amigos por cupón</Label>
-            <NumberInput
-              name="invitesRequired"
-              register={register}
-              control={control}
-              min={1}
-              max={MAX_INVITES}
-              helperText={`De 1 a ${MAX_INVITES}`}
-            />
-          </Grid>
-          <Grid item
-xs={4}>
-            <Label>Vigencia (días)</Label>
-            <NumberInput name="validDays"
-register={register}
-control={control}
-min={1} />
-          </Grid>
-          <Grid item
-xs={4}>
-            <Label>Números repetidos</Label>
-            <SwitchInput
-              name="allowRepeatPhones"
-              control={control}
-              label={(on) => (
-                <Typography variant="body2"
-sx={{ fontSize: 13 }}>
-                  {on ? 'Puede repetir' : 'Nuevos cada ronda'}
-                </Typography>
-              )}
-            />
-          </Grid>
-
-          <Grid item
-xs={12}>
-            <Label>Imagen del cupón (va en el MMS)</Label>
-            <ImageInput name="image"
-control={control}
-label="Subir imagen" />
-          </Grid>
-
-          <Grid item
-xs={12}>
-            <Label>Banner desktop (horizontal)</Label>
-            <Hint>Va arriba en registro, gracias y mis referidos (pantalla ancha). Opcional.</Hint>
-            <ImageInput name="bannerDesktop"
-control={control}
-label="Subir banner desktop" />
-          </Grid>
-          <Grid item
-xs={12}>
-            <Label>Banner mobile (vertical o cuadrado)</Label>
-            <Hint>Para celular. Si falta, se usa el de desktop.</Hint>
-            <ImageInput name="bannerMobile"
-control={control}
-label="Subir banner mobile" />
-          </Grid>
-
-          <Grid item
-xs={12}>
-            <SubmitBar control={control}
-saving={saving}
-disabled={disabled}
-onDirtyChange={onDirtyChange} />
-          </Grid>
-        </Grid>
-      </CardContent>
-    </Card>
+            <FieldsGrid min={300}>
+              <SwitchInput
+                control={control}
+                name="referredBonusCoupon"
+                label="El amigo invitado también gana"
+                hint="Al registrarse entra con una participación extra."
+              />
+              <SwitchInput
+                control={control}
+                name="allowRepeatPhones"
+                label="Se pueden repetir teléfonos"
+                hint="Apagado: en cada ronda el cliente tiene que invitar teléfonos nuevos."
+              />
+            </FieldsGrid>
+          </Stack>
+        </Fold>
+      </Stack>
+    </PanelCard>
   );
 }

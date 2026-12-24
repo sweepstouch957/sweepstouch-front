@@ -24,6 +24,11 @@ describe('secciones y permisos', () => {
   it('una sección desconocida no existe', () => {
     expect(findSection('sms-provider')).toBeUndefined();
   });
+
+  it('los links viejos de secciones que se juntaron abren la sección nueva', () => {
+    expect(findSection('quickbooks')?.id).toBe('billing');
+    expect(findSection('referral-rewards')?.id).toBe('welcome-coupons');
+  });
 });
 
 describe('StoreContentRouter: nunca una pantalla vacía', () => {
@@ -37,6 +42,12 @@ describe('StoreContentRouter: nunca una pantalla vacía', () => {
     onRetry: jest.fn(),
     onGoToSection: jest.fn(),
     onCampaignCreated: jest.fn(),
+    campaignActions: {
+      create: jest.fn(),
+      createRcs: jest.fn(),
+      quick: jest.fn(),
+      mmsGenerator: jest.fn(),
+    },
   };
 
   it('si la tienda no carga ofrece reintentar y reintenta sin recargar la página', async () => {

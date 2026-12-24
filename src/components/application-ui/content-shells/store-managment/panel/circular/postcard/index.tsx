@@ -8,6 +8,7 @@
  * Contenedor: queries y mutaciones acá; el formulario (PostcardForm) recibe props.
  */
 import {
+  kitButton,
   PanelCard,
   SectionHeader,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
@@ -38,7 +39,7 @@ export default function PostcardSection({ storeSlug }: { storeSlug: string }) {
         severity="error"
         action={<Button onClick={() => refetch()}>Reintentar</Button>}
       >
-        No se pudo cargar el postcard de la tienda.
+        No se pudo cargar la postal de la tienda.
       </Alert>
     );
 
@@ -46,14 +47,15 @@ export default function PostcardSection({ storeSlug }: { storeSlug: string }) {
     <PanelCard>
       <SectionHeader
         icon={<MailOutlineRoundedIcon />}
-        title="Postcard"
-        hint="Productos y precios impresos en el postcard. El QR de la tienda no cambia: se actualiza esta lista cada mes."
+        title="Postal con precios"
+        hint="Los productos y precios impresos en la postal. El QR de la tienda no cambia: esta lista se actualiza cada mes."
         count={data.items.length}
         action={
           <Button
             startIcon={<QrCode2RoundedIcon />}
             disabled={qr.isPending}
             onClick={() => qr.mutate()}
+            sx={kitButton.outline}
           >
             {qr.isPending ? 'Descargando…' : 'Descargar QR'}
           </Button>

@@ -36,6 +36,8 @@ interface CampaignsTableProps {
   isLoading: boolean;
   /** Resumen RCS de las campañas MIXED de la página (useMixedRcsSummary). */
   rcsSummary: Record<string, RcsCampaignSummary>;
+  /** En el panel de una tienda la columna Tienda sobra: su lugar lo toma el título. */
+  showStore?: boolean;
   onStats: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (campaign: Campaing) => void;
@@ -48,11 +50,14 @@ export default function CampaignsTable({
   campaigns,
   isLoading,
   rcsSummary,
+  showStore = true,
   onStats,
   onEdit,
   onDelete,
 }: CampaignsTableProps) {
   const theme = useTheme();
+  // Con la tienda a la vista el título se esconde en lg (no cabe); sin ella, siempre va.
+  const titleDisplay = showStore ? { lg: 'none', xl: 'table-cell' } : undefined;
 
   return (
     <TableContainer sx={{ maxHeight: 720 }}>
@@ -70,10 +75,10 @@ export default function CampaignsTable({
           <TableRow>
             <TableCell sx={{ width: 68 }}>Tipo</TableCell>
             <TableCell sx={{ width: 120 }}>Envío (NY)</TableCell>
-            <TableCell sx={{ width: '20%' }}>Tienda</TableCell>
+            {showStore && <TableCell sx={{ width: '20%' }}>Tienda</TableCell>}
             {/* Se oculta en lg igual que su celda del body: si el header queda y la celda
                 no, toda la fila se corre una columna. */}
-            <TableCell sx={{ width: '15%', display: { lg: 'none', xl: 'table-cell' } }}>
+            <TableCell sx={{ width: showStore ? '15%' : 'auto', display: titleDisplay }}>
               Campaña
             </TableCell>
             <TableCell sx={{ width: 88 }}>Proveedor</TableCell>
@@ -83,7 +88,7 @@ export default function CampaignsTable({
             <TableCell sx={{ width: 108 }}>Estado</TableCell>
             <TableCell
               align="center"
-              sx={{ width: 80 }}
+              sx={{ width: 96 }}
             >
               Acciones
             </TableCell>
@@ -138,6 +143,7 @@ export default function CampaignsTable({
                       )}
                     </TableCell>
 
+                    {showStore && (
                     <TableCell
                       sx={{ width: '20%' }}
                       onClick={stop}
@@ -185,8 +191,9 @@ export default function CampaignsTable({
                         </Tooltip>
                       </Box>
                     </TableCell>
+                    )}
 
-                    <TableCell sx={{ display: { lg: 'none', xl: 'table-cell' } }}>
+                    <TableCell sx={{ display: titleDisplay }}>
                       <Tooltip
                         title={campaign.title || ''}
                         placement="top"

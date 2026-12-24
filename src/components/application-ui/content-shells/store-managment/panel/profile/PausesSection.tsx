@@ -1,34 +1,24 @@
 'use client';
 
-import AddCircle from '@mui/icons-material/AddCircle';
 import Delete from '@mui/icons-material/Delete';
-import PauseCircleRounded from '@mui/icons-material/PauseCircleRounded';
-import {
-  alpha,
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import React, { useState } from 'react';
+import { Box, Button, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import React, { useEffect, useRef, useState } from 'react';
 import { useFieldArray, useFormContext } from 'react-hook-form';
-import { EmptyBlock, PanelCard, panelDivider, SectionHeader } from '../../panel-kit';
+import { StatusPill } from '../../panel-kit';
+import { SECTION_TITLE } from './constants';
 import { calendarDateLabel, pauseState } from './dates';
-import type { SectionProps } from './form-fields';
+import { CardActions, type SectionProps } from './form-fields';
 import PauseRangePopover from './PauseRangePopover';
+import { cardButton, InfoRow, ProfileCard, Rows } from './profile-card';
 import type { ProfileFormValues } from './profile-form';
 
 type Pause = ProfileFormValues['pauseHistory'][number];
 
 /** Lo que este bloque es de verdad: una bitácora. Ningún envío la consulta. */
-const RECORD_ONLY_NOTE = 'Es sólo un registro: no detiene el envío de campañas.';
+const RECORD_ONLY_NOTE =
+  'Hoy esto es sólo un registro: no detiene los envíos. Para detenerlos hay que desactivar la tienda en Datos.';
 
-const STATE_CHIP = {
+const STATE_PILL = {
   current: { label: 'En curso', tone: 'warning' },
   upcoming: { label: 'Programada', tone: 'info' },
 } as const;
@@ -36,56 +26,40 @@ const STATE_CHIP = {
 /** Fila de pausa: el rango, su estado y, si se pasan, los controles de edición. */
 function PauseRow({
   pause,
-  first,
   children,
   onRemove,
 }: {
   pause: Pause;
-  first: boolean;
   /** Motivo: texto en lectura, campo en edición. */
   children?: React.ReactNode;
   onRemove?: () => void;
 }) {
-  const theme = useTheme();
   const state = pauseState(pause);
-  const chip = state === 'past' ? null : STATE_CHIP[state];
+  const pill = state === 'past' ? null : STATE_PILL[state];
   const startLabel = calendarDateLabel(pause.startDate);
 
   return (
     <Stack
       direction="row"
       alignItems="flex-start"
-      spacing={1.5}
-      sx={{ py: 1.5, borderTop: first ? 'none' : `1px solid ${panelDivider(theme)}` }}
+      spacing={1.25}
+      sx={{ px: 2.25, py: 1.25 }}
     >
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack
           direction="row"
           alignItems="center"
-          spacing={1}
+          gap={1}
           flexWrap="wrap"
           useFlexGap
         >
-          <Typography
-            fontWeight={600}
-            fontSize={13}
-          >
-            {startLabel} → {pause.endDate ? calendarDateLabel(pause.endDate) : 'Indefinido'}
+          <Typography sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.4 }}>
+            {startLabel} → {pause.endDate ? calendarDateLabel(pause.endDate) : 'Sin fecha de fin'}
           </Typography>
-          {chip && (
-            <Chip
-              label={chip.label}
-              size="small"
-              sx={{
-                height: 18,
-                fontSize: 10,
-                fontWeight: 700,
-                color: `${chip.tone}.dark`,
-                bgcolor: alpha(
-                  theme.palette[chip.tone].main,
-                  theme.palette.mode === 'dark' ? 0.2 : 0.12
-                ),
-              }}
+          {pill && (
+            <StatusPill
+              label={pill.label}
+              tone={pill.tone}
             />
           )}
         </Stack>
@@ -97,9 +71,9 @@ function PauseRow({
             size="small"
             aria-label={`Eliminar pausa iniciada el ${startLabel}`}
             onClick={onRemove}
-            sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' }, flexShrink: 0 }}
+            sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' }, flexShrink: 0 }}
           >
-            <Delete sx={{ fontSize: 16 }} />
+            <Delete sx={{ fontSize: 17 }} />
           </IconButton>
         </Tooltip>
       )}
@@ -107,118 +81,128 @@ function PauseRow({
   );
 }
 
-function PausesEditor() {
+function PausesEditor({ pickOnOpen }: { pickOnOpen: boolean }) {
   const { control, register } = useFormContext<ProfileFormValues>();
   const { fields, append, remove } = useFieldArray({ control, name: 'pauseHistory' });
+  const addButton = useRef<HTMLButtonElement | null>(null);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
+  // Se entró con "Agregar pausa": el calendario ya sale abierto.
+  useEffect(() => {
+    if (pickOnOpen) setAnchorEl(addButton.current);
+  }, [pickOnOpen]);
+
   return (
-    <>
-      <Button
-        variant="outlined"
-        fullWidth
-        startIcon={<AddCircle />}
-        onClick={(event) => setAnchorEl(event.currentTarget)}
-        sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2, minHeight: 40, mb: 1 }}
-      >
-        Agregar pausa
-      </Button>
-      {anchorEl && (
-        <PauseRangePopover
-          anchorEl={anchorEl}
-          onClose={() => setAnchorEl(null)}
-          // La pausa entra a la lista al elegir el rango; el motivo se escribe en su fila.
-          onApply={(startDate, endDate) => append({ startDate, endDate, reason: '' })}
+    <Rows>
+      <Box sx={{ px: 2.25, py: 1.25 }}>
+        <Button
+          ref={addButton}
+          onClick={(event) => setAnchorEl(event.currentTarget)}
+          sx={cardButton.outline}
+        >
+          Elegir fechas de la pausa
+        </Button>
+        {anchorEl && (
+          <PauseRangePopover
+            anchorEl={anchorEl}
+            onClose={() => setAnchorEl(null)}
+            // La pausa entra a la lista al elegir el rango; el motivo se escribe en su fila.
+            onApply={(startDate, endDate) => append({ startDate, endDate, reason: '' })}
+          />
+        )}
+      </Box>
+
+      {fields.length === 0 && (
+        <InfoRow
+          label="Pausas"
+          empty="Sin pausas registradas"
         />
       )}
-
-      {fields.length === 0 ? (
-        <Typography
-          color="text.disabled"
-          sx={{ fontSize: 12.5, py: 1.5 }}
-        >
-          Sin pausas registradas.
-        </Typography>
-      ) : (
-        fields.map((pause, index) => {
-          const { ref, ...reasonField } = register(`pauseHistory.${index}.reason`);
-          return (
-            <PauseRow
-              key={pause.id}
-              pause={pause}
-              first={false}
-              onRemove={() => remove(index)}
-            >
-              <TextField
-                size="small"
-                fullWidth
-                label="Motivo"
-                placeholder="Remodelación, pausa de invierno…"
-                inputRef={ref}
-                {...reasonField}
-                // No controlado: la etiqueta no se entera del valor, así que va siempre arriba.
-                InputLabelProps={{ shrink: true }}
-                sx={{ mt: 1.25 }}
-              />
-            </PauseRow>
-          );
-        })
-      )}
-    </>
+      {fields.map((pause, index) => {
+        const { ref, ...reasonField } = register(`pauseHistory.${index}.reason`);
+        return (
+          <PauseRow
+            key={pause.id}
+            pause={pause}
+            onRemove={() => remove(index)}
+          >
+            <TextField
+              size="small"
+              fullWidth
+              label="Motivo"
+              placeholder="Remodelación, pausa de invierno…"
+              inputRef={ref}
+              {...reasonField}
+              // No controlado: la etiqueta no se entera del valor, así que va siempre arriba.
+              InputLabelProps={{ shrink: true }}
+              sx={{ mt: 1.25 }}
+            />
+          </PauseRow>
+        );
+      })}
+    </Rows>
   );
 }
 
 /** Pausas del servicio: bitácora de las pausas acordadas con la tienda. */
-export default function PausesSection({ saved, editing, action }: SectionProps) {
+export default function PausesSection({ saved, editing, actions }: SectionProps) {
   const pauses = saved.pauseHistory;
+  const [pickOnOpen, setPickOnOpen] = useState(false);
+
+  const open = (withPicker: boolean) => () => {
+    setPickOnOpen(withPicker);
+    actions.onEdit();
+  };
 
   return (
-    <PanelCard>
-      <SectionHeader
-        icon={<PauseCircleRounded sx={{ fontSize: 18, color: 'text.secondary' }} />}
-        title="Pausas del servicio"
-        count={pauses.length}
-        hint="Sólo registro"
-        action={action}
-      />
-      <Box sx={{ p: { xs: 2, sm: 2.25 } }}>
-        {editing ? (
-          <>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 1.25 }}>
-              {RECORD_ONLY_NOTE}
-            </Typography>
-            <PausesEditor />
-          </>
-        ) : pauses.length === 0 ? (
-          <EmptyBlock
-            title="Sin pausas registradas"
-            hint={`Anota aquí las pausas acordadas con la tienda. ${RECORD_ONLY_NOTE}`}
-          />
-        ) : (
-          <>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.5 }}>
-              {RECORD_ONLY_NOTE}
-            </Typography>
-            {pauses.map((pause, index) => (
+    <ProfileCard
+      title={SECTION_TITLE.pausas}
+      hint="Fechas en que la tienda pidió no recibir campañas."
+      noteTone="warning"
+      note={RECORD_ONLY_NOTE}
+      action={
+        <CardActions
+          {...actions}
+          onEdit={open(false)}
+          showEdit={pauses.length > 0}
+        >
+          <Button
+            onClick={open(true)}
+            disabled={actions.locked}
+            sx={cardButton.outline}
+          >
+            Agregar pausa
+          </Button>
+        </CardActions>
+      }
+    >
+      {editing ? (
+        <PausesEditor pickOnOpen={pickOnOpen} />
+      ) : (
+        <Rows>
+          {pauses.length === 0 ? (
+            <InfoRow
+              label="Pausas"
+              empty="Sin pausas registradas"
+            />
+          ) : (
+            pauses.map((pause, index) => (
               <PauseRow
                 key={`${pause.startDate}-${pause.endDate || 'indefinido'}-${pause.reason || ''}-${index}`}
                 pause={pause}
-                first={index === 0}
               >
                 {pause.reason && (
                   <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ fontSize: 12.5, mt: 0.25, overflowWrap: 'anywhere' }}
+                    sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.25, overflowWrap: 'anywhere' }}
                   >
                     {pause.reason}
                   </Typography>
                 )}
               </PauseRow>
-            ))}
-          </>
-        )}
-      </Box>
-    </PanelCard>
+            ))
+          )}
+        </Rows>
+      )}
+    </ProfileCard>
   );
 }

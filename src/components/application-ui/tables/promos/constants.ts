@@ -20,3 +20,30 @@ export const CATEGORY_KEY: Record<PromoCategory, string> = {
 
 export const formatPromoDate = (value: string, pattern = 'dd MMM yyyy') =>
   format(new Date(value), pattern, { locale: es });
+
+/** Dónde se muestra, con las palabras del panel de tienda. */
+export const PLACE_LABEL: Record<string, string> = {
+  tablet: 'Tablet',
+  kiosk: 'Kiosko',
+  app: 'App',
+};
+
+export const placeLabel = (type?: string) => PLACE_LABEL[type ?? ''] ?? type ?? '';
+
+/**
+ * Vigencia en una frase: "Del 17 al 23 de diciembre". Repite el mes sólo si
+ * cambia, y pone el año sólo cuando no es el de hoy.
+ */
+export function promoDateRange(start: string, end: string, today = new Date()): string {
+  const from = new Date(start);
+  const to = new Date(end);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return '';
+
+  const sameYear = from.getFullYear() === to.getFullYear();
+  const sameMonth = sameYear && from.getMonth() === to.getMonth();
+  const year = (d: Date) => (d.getFullYear() === today.getFullYear() ? '' : ` de ${d.getFullYear()}`);
+  const long = (d: Date) => `${format(d, "d 'de' MMMM", { locale: es })}${year(d)}`;
+
+  const fromText = sameMonth ? format(from, 'd') : sameYear ? format(from, "d 'de' MMMM", { locale: es }) : long(from);
+  return `Del ${fromText} al ${long(to)}`;
+}

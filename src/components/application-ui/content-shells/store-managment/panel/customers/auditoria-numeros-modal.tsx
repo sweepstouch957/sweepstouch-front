@@ -61,9 +61,10 @@ color="text.secondary"
 noWrap>
         {label}
       </Typography>
-      <Typography variant="h5"
-fontWeight={800}
-color={color || 'text.primary'}>
+      <Typography
+        sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3 }}
+        color={color || 'text.primary'}
+      >
         {value}
       </Typography>
     </Box>
@@ -118,11 +119,11 @@ spacing={1.5}>
             <Typography variant="h6"
 fontWeight={800}
 lineHeight={1.2}>
-              Depuración sin campaña
+              Validar con la operadora
             </Typography>
             <Typography variant="body2"
 color="text.secondary">
-              {storeName || 'Tienda'} · consulta a la operadora (Infobip)
+              {storeName || 'Tienda'} · se pregunta número por número, sin mandar mensajes
             </Typography>
           </Box>
         </Stack>
@@ -211,7 +212,7 @@ value={n(estimate.total)} />
                   value={n(estimate.structureInvalid)}
                   color={estimate.structureInvalid ? 'error.main' : undefined}
                 />
-                <Stat label="Consultas a Infobip"
+                <Stat label="Consultas a la operadora"
 value={n(estimate.toLookup)} />
                 <Stat label="Costo estimado"
 value={usd(estimate.estCostUsd)}
@@ -233,7 +234,7 @@ color="text.secondary"
 sx={{ mt: 0.5 }}>
                 Referencia {usd(estimate.costPerLookupUsd)} por consulta. "Estructura inválida" =
                 no parece un teléfono de EE. UU. (555, toll-free, dígitos repetidos); se
-                inactivan gratis. Que la estructura esté bien NO dice si el número existe: eso
+                inactivan gratis. Que la estructura esté bien no dice si el número existe: eso
                 lo responde la operadora.
               </Typography>
             )}
@@ -295,7 +296,7 @@ sx={{ height: 8, borderRadius: 1, mb: 2 }} />
               <Alert severity="info"
 sx={{ mb: 2 }}>
                 Puedes cerrar esta ventana: la validación sigue corriendo en el servidor. Vuelve a
-                abrir «Depuración sin campaña» para ver el avance o detenerla.
+                abrir «Validar con la operadora» para ver el avance o detenerla.
               </Alert>
             )}
             {job.error && (

@@ -59,10 +59,8 @@ function HistoryRow({
           flexWrap="wrap"
         >
           <Typography
-            variant="body2"
-            fontWeight={700}
             noWrap
-            sx={{ maxWidth: '100%' }}
+            sx={{ maxWidth: '100%', fontSize: 13.5, fontWeight: 700 }}
           >
             {label}
           </Typography>
@@ -70,7 +68,7 @@ function HistoryRow({
             <Chip
               size="small"
               variant="outlined"
-              label="Arriba"
+              label="El actual"
               sx={{ height: 22 }}
             />
           )}
@@ -106,7 +104,7 @@ function HistoryRow({
             disabled={extracting}
             onClick={() => onExtract(c)}
           >
-            Extraer
+            Leer productos
           </Button>
         )}
         {!!n && (
@@ -115,7 +113,7 @@ function HistoryRow({
             disabled={loading}
             onClick={() => onLoad(c)}
           >
-            Al catálogo
+            Pasar a la lista
           </Button>
         )}
         <Tooltip title={c.fileUrl ? 'Ver circular' : 'Sin archivo'}>

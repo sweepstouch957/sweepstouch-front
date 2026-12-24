@@ -1,39 +1,35 @@
 'use client';
 
-// Pre-RCS de la tienda desde el panel admin: la misma lógica que el merchant tiene en su
-// portal (circular + catálogo + validación de listas), más las métricas de compras por
-// recibo. Este archivo es sólo el shell de pestañas: cada módulo vive en su carpeta, con
-// su propio estado, y los datos compartidos salen de ./hooks (React Query los deduplica).
-import { Alert, Box, Skeleton } from '@mui/material';
+// Circular y listas de la tienda desde el panel admin: lo que el cliente ve hoy, lo que sale
+// después, subir el circular, las listas de los clientes y los ajustes. Este archivo es sólo
+// el armazón de las cinco pestañas: cada parte vive en su carpeta, con su propio estado, y
+// los datos compartidos salen de ./hooks (React Query los deduplica).
+import { Alert, Skeleton, Stack } from '@mui/material';
 import dynamic from 'next/dynamic';
-import { useCallback, useMemo } from 'react';
-import CircularTab from './circular-tab';
+import { useCallback } from 'react';
 import FlyerFab from './header/FlyerFab';
 import PanelHeader from './header/PanelHeader';
+import { sectionOf } from './header/tabs';
 import { usePanelTab } from './header/use-panel-tab';
 import { useUpcomingCount } from './hooks';
 import { type PanelProps } from './shared';
 
-// Las pestañas que no son la primera se bajan al abrirlas: Productos solo son 1300 líneas +
-// herramientas de imagen, y antes se parseaban todas al entrar a Circular.
+// Cada pestaña se baja al abrirla: la de Hoy sola son 1300 líneas + herramientas de imagen.
 const tabSkeleton = () => (
   <Skeleton
     variant="rounded"
     height={320}
-    sx={{ borderRadius: 3 }}
+    sx={{ borderRadius: '18px' }}
   />
 );
+const CatalogSection = dynamic(() => import('./catalog'), { ssr: false, loading: tabSkeleton });
 const UpcomingProductsSection = dynamic(() => import('./upcoming'), {
   ssr: false,
   loading: tabSkeleton,
 });
-const CatalogSection = dynamic(() => import('./catalog'), { ssr: false, loading: tabSkeleton });
-const ListsSection = dynamic(() => import('./lists'), { ssr: false, loading: tabSkeleton });
-const PostcardSection = dynamic(() => import('./postcard'), { ssr: false, loading: tabSkeleton });
-const PurchasesSection = dynamic(() => import('./purchases'), { ssr: false, loading: tabSkeleton });
-const MessagesSection = dynamic(() => import('./messages'), { ssr: false, loading: tabSkeleton });
-const AgentsSection = dynamic(() => import('./agents'), { ssr: false, loading: tabSkeleton });
-const ConfigSection = dynamic(() => import('./config'), { ssr: false, loading: tabSkeleton });
+const CircularTab = dynamic(() => import('./circular-tab'), { ssr: false, loading: tabSkeleton });
+const CustomersTab = dynamic(() => import('./customers'), { ssr: false, loading: tabSkeleton });
+const SettingsTab = dynamic(() => import('./settings'), { ssr: false, loading: tabSkeleton });
 
 export default function StoreCircularPanel({
   storeId,
@@ -51,29 +47,28 @@ export default function StoreCircularPanel({
   circularPriority,
 }: PanelProps) {
   const [tab, setTab] = usePanelTab();
+  const section = sectionOf(tab);
   const openUpcoming = useCallback(() => setTab('upcoming'), [setTab]);
   const openProducts = useCallback(() => setTab('products'), [setTab]);
   const openAgents = useCallback(() => setTab('agents'), [setTab]);
   const openConfig = useCallback(() => setTab('config'), [setTab]);
-  // Contador de Próximos: misma query que la sección (comparten caché) pero acá sólo se
-  // suscribe al número, y el sondeo por minuto corre sólo en Circular/Próximos.
-  const upcomingCount = useUpcomingCount(storeSlug, tab === 'circular' || tab === 'upcoming');
-  const badges = useMemo(() => ({ upcoming: upcomingCount }), [upcomingCount]);
+  // Contador de «Próximo»: misma query que la pestaña (comparten caché) pero acá sólo se
+  // suscribe al número; el sondeo por minuto corre en las pestañas donde se mira.
+  const upcomingCount = useUpcomingCount(
+    storeSlug,
+    section !== 'clientes' && section !== 'ajustes'
+  );
 
   if (!storeSlug) {
     return (
-      <Box p={3}>
-        <Alert severity="warning">Esta tienda no tiene slug: el Pre-RCS trabaja por slug.</Alert>
-      </Box>
+      <Alert severity="warning">
+        A esta tienda le falta su dirección web (slug): sin ella no se puede armar la lista.
+      </Alert>
     );
   }
 
   return (
-    <Box
-      px={{ xs: 1, md: 2 }}
-      pt={2}
-      pb={4}
-    >
+    <Stack gap={2}>
       <PanelHeader
         storeId={storeId}
         storeSlug={storeSlug}
@@ -82,11 +77,24 @@ export default function StoreCircularPanel({
         flyerOnly={flyerOnly}
         tab={tab}
         onTab={setTab}
-        badges={badges}
+        upcomingCount={upcomingCount}
       />
 
       {/* Sólo se monta la pestaña abierta: las demás no piden datos ni renderizan. */}
-      {tab === 'circular' && (
+      {section === 'hoy' && (
+        <CatalogSection
+          storeSlug={storeSlug}
+          onOpenAgents={openAgents}
+        />
+      )}
+      {section === 'proximo' && (
+        <UpcomingProductsSection
+          storeId={storeId}
+          storeSlug={storeSlug}
+          storeName={storeName}
+        />
+      )}
+      {section === 'subir' && (
         <CircularTab
           storeId={storeId}
           storeSlug={storeSlug}
@@ -101,19 +109,10 @@ export default function StoreCircularPanel({
           onOpenConfig={openConfig}
         />
       )}
-      {tab === 'upcoming' && <UpcomingProductsSection storeSlug={storeSlug} />}
-      {tab === 'products' && <CatalogSection storeSlug={storeSlug} />}
-      {/* Ver el flyer/circular en todo momento (también desde el teléfono). */}
-      <FlyerFab
-        storeId={storeId}
-        storeSlug={storeSlug}
-        upcoming={tab === 'upcoming'}
-      />
-      {tab === 'lists' && <ListsSection storeSlug={storeSlug} />}
-      {tab === 'postcard' && <PostcardSection storeSlug={storeSlug} />}
-      {tab === 'purchases' && <PurchasesSection storeSlug={storeSlug} />}
-      {tab === 'messages' && (
-        <MessagesSection
+      {section === 'clientes' && (
+        <CustomersTab
+          view={tab}
+          onView={setTab}
           storeId={storeId}
           storeSlug={storeSlug}
           storeName={storeName}
@@ -122,16 +121,13 @@ export default function StoreCircularPanel({
           address={address}
         />
       )}
-      {tab === 'agents' && (
-        <AgentsSection
-          storeSlug={storeSlug}
-          storeName={storeName}
-        />
-      )}
-      {tab === 'config' && (
-        <ConfigSection
+      {section === 'ajustes' && (
+        <SettingsTab
+          view={tab}
+          onView={setTab}
           storeId={storeId}
           storeSlug={storeSlug}
+          storeName={storeName}
           flyerOnly={flyerOnly}
           circularssUrl={circularssUrl}
           circularPriority={circularPriority}
@@ -141,6 +137,13 @@ export default function StoreCircularPanel({
           listsPhoneEnabled={listsPhoneEnabled}
         />
       )}
-    </Box>
+
+      {/* Ver el flyer o el circular en todo momento (también desde el teléfono). */}
+      <FlyerFab
+        storeId={storeId}
+        storeSlug={storeSlug}
+        upcoming={section === 'proximo'}
+      />
+    </Stack>
   );
 }

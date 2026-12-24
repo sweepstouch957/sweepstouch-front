@@ -1,34 +1,15 @@
 'use client';
 
-import * as React from 'react';
-import toast from 'react-hot-toast';
-import {
-  CheckRounded,
-  ContentCopyRounded,
-  OpenInNewRounded,
-  QrCode2Rounded,
-} from '@mui/icons-material';
-import {
-  alpha,
-  Box,
-  Chip,
-  IconButton,
-  Paper,
-  Skeleton,
-  Stack,
-  Tooltip,
-  Typography,
-  useTheme,
-  type Theme,
-} from '@mui/material';
 import { fetchQrFileBlob, type QrImage } from '@/services/qr.service';
-import type { SemanticRole } from '@/theme/semantic';
+import { alpha, Button, type Theme } from '@mui/material';
+import toast from 'react-hot-toast';
+import { kitButton } from '../../panel-kit';
 
 /* ─── Dominio ─────────────────────────────────────────────────────────────── */
 
 export type QrCardKind = 'store' | 'welcome' | 'sweepstake';
 
-/** Lo que comparten el QR de tienda y el de sorteo: alcanza para pintar tarjeta y vista previa. */
+/** Lo que comparten el QR de tienda y el de sorteo: alcanza para pintar la fila y la vista previa. */
 export interface QrDoc {
   slug: string;
   link: string;
@@ -38,29 +19,32 @@ export interface QrDoc {
   baseLink?: string;
 }
 
-/** Título, color y prefijo del archivo de cada QR generado. Un solo lugar para tarjeta y vista previa. */
-export const QR_CARDS: Record<QrCardKind, { title: string; role: SemanticRole; filePrefix: string }> = {
-  store: { title: 'QR genérico de la tienda', role: 'primary', filePrefix: 'store' },
-  welcome: { title: 'QR para postcards', role: 'secondary', filePrefix: 'welcome' },
-  sweepstake: { title: 'QR del sorteo activo', role: 'success', filePrefix: 'sweepstake' },
+/** Nombre, para qué sirve y prefijo del archivo de cada QR que se genera y se guarda. */
+export const QR_CARDS: Record<QrCardKind, { title: string; use: string; filePrefix: string }> = {
+  store: {
+    title: 'Registro en la tienda',
+    use: 'Para el póster y el mostrador. Lleva al formulario del sorteo.',
+    filePrefix: 'store',
+  },
+  sweepstake: {
+    title: 'Sorteo activo',
+    use: 'El QR del sorteo que corre hoy. Cambia solo cuando cambias de sorteo.',
+    filePrefix: 'sweepstake',
+  },
+  welcome: {
+    title: 'Postal de bienvenida',
+    use: 'Para las postales impresas que se reparten en la zona.',
+    filePrefix: 'welcome',
+  },
 };
-
-export const RASPA_ROLE: SemanticRole = 'warning';
 
 export const qrImageUrl = (doc?: QrDoc | null): string | undefined =>
   doc ? doc.qr.secureUrl || (doc.qr as QrImage & { url?: string }).url : undefined;
 
-/** Mismo nombre de archivo desde la tarjeta y desde la vista previa. */
+/** Mismo nombre de archivo desde la fila, la vista previa y «Descargar todos». */
 export function qrFileName(kind: QrCardKind, doc: QrDoc): string {
   const ext = String(doc.qr.format || 'png').toLowerCase() === 'svg' ? 'svg' : 'png';
   return `${QR_CARDS[kind].filePrefix}-${doc.slug}.${ext}`;
-}
-
-export function roleGradient(theme: Theme, role: SemanticRole): string {
-  const { dark, main } = theme.palette[role];
-  return theme.palette.mode === 'dark'
-    ? `linear-gradient(135deg, ${alpha(dark, 0.9)} 0%, ${alpha(main, 0.65)} 100%)`
-    : `linear-gradient(135deg, ${dark} 0%, ${main} 100%)`;
 }
 
 export function formatQrDate(value?: string | Date): string {
@@ -74,298 +58,68 @@ export function formatFileSize(bytes?: number): string | undefined {
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
+/** El link como se lee en un cartel: sin el `https://`. */
+export const displayLink = (href: string) => href.replace(/^https?:\/\//, '');
+
+/* ─── Descargas ───────────────────────────────────────────────────────────── */
+
+/** Baja al equipo algo que ya está en el navegador (un `blob:` o un `data:`). */
+export function saveLocalFile(href: string, filename: string) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 /** Descarga un archivo remoto; si el navegador no deja leerlo, lo abre en otra pestaña. */
 export async function downloadRemoteFile(url: string, filename: string) {
   try {
-    const blob = await fetchQrFileBlob(url);
-    const objectUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = objectUrl;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const objectUrl = URL.createObjectURL(await fetchQrFileBlob(url));
+    saveLocalFile(objectUrl, filename);
     URL.revokeObjectURL(objectUrl);
   } catch {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 }
 
+/** PNG de un QR dibujado en el navegador (`QRCodeCanvas`). */
+export function downloadCanvasPng(canvas: HTMLCanvasElement, filename: string) {
+  saveLocalFile(canvas.toDataURL('image/png'), filename);
+}
+
 /* ─── Piezas ──────────────────────────────────────────────────────────────── */
 
-export const qrCardSx = {
-  borderRadius: 3,
-  overflow: 'hidden',
-  height: '100%',
-  display: 'flex',
-  flexDirection: 'column',
+/** La acción propia de cada fila: rosa suave, para no competir con «Descargar todos». */
+export const rowActionSx = {
+  ...kitButton.outline,
+  borderColor: 'transparent',
+  fontWeight: 700,
+  color: 'primary.main',
+  bgcolor: (theme: Theme) => alpha(theme.palette.primary.main, 0.1),
+  '&:hover': {
+    borderColor: 'transparent',
+    bgcolor: (theme: Theme) => alpha(theme.palette.primary.main, 0.18),
+  },
 } as const;
 
-export function CopyButton({ value }: { value?: string }) {
-  const [copied, setCopied] = React.useState(false);
-  if (!value) return null;
-
+export function CopyLinkButton({ value }: { value: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      toast.success('Link copiado');
     } catch {
-      toast.error('No se pudo copiar. Selecciona el texto y cópialo a mano.');
+      toast.error('No se pudo copiar. Selecciona el link y cópialo a mano.');
     }
   };
 
   return (
-    <Tooltip title={copied ? 'Copiado' : 'Copiar'}>
-      <IconButton
-        size="small"
-        onClick={copy}
-        aria-label="Copiar"
-        sx={{ color: copied ? 'success.main' : 'action.active' }}
-      >
-        {copied ? <CheckRounded fontSize="inherit" /> : <ContentCopyRounded fontSize="inherit" />}
-      </IconButton>
-    </Tooltip>
-  );
-}
-
-export function LinkChip({ href }: { href?: string }) {
-  if (!href) return null;
-  const short = href.replace(/^https?:\/\//, '').slice(0, 48) + (href.length > 55 ? '…' : '');
-  return (
-    <Stack direction="row"
-alignItems="center"
-spacing={0.5}>
-      <Chip
-        label={short}
-        size="small"
-        component="a"
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        clickable
-        icon={<OpenInNewRounded style={{ fontSize: 12 }} />}
-        sx={{ fontFamily: 'monospace', fontSize: 11, maxWidth: '100%' }}
-      />
-      <CopyButton value={href} />
-    </Stack>
-  );
-}
-
-/** «URL destino» + link con copiar. */
-export function LinkField({ href }: { href?: string }) {
-  return (
-    <Stack spacing={0.75}
-mb={2}>
-      <Typography
-        variant="caption"
-        fontWeight={600}
-        color="text.secondary"
-        textTransform="uppercase"
-        letterSpacing={0.6}
-      >
-        URL destino
-      </Typography>
-      <LinkChip href={href} />
-    </Stack>
-  );
-}
-
-export function QrFrame({ src, loading, role }: { src?: string; loading?: boolean; role: SemanticRole }) {
-  const theme = useTheme();
-  return (
-    <Box
-      sx={{
-        position: 'relative',
-        mx: 'auto',
-        width: { xs: '100%', sm: 220 },
-        aspectRatio: '1 / 1',
-        borderRadius: 3,
-        overflow: 'hidden',
-        border: `3px solid ${alpha(theme.palette[role].main, 0.25)}`,
-        bgcolor: theme.palette.mode === 'dark' ? 'grey.900' : 'common.white',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+    <Button
+      onClick={copy}
+      sx={kitButton.outline}
     >
-      {loading ? (
-        <Skeleton variant="rectangular"
-width="100%"
-height="100%" />
-      ) : src ? (
-        <Box
-          component="img"
-          src={src}
-          alt="Código QR"
-          loading="lazy"
-          sx={{ width: '100%', height: '100%', objectFit: 'contain', p: 1.5 }}
-        />
-      ) : (
-        <Stack alignItems="center"
-spacing={1}
-sx={{ color: 'text.disabled', p: 2 }}>
-          <QrCode2Rounded sx={{ fontSize: 48, opacity: 0.3 }} />
-          <Typography variant="caption"
-textAlign="center">
-            Sin imagen
-          </Typography>
-        </Stack>
-      )}
-    </Box>
-  );
-}
-
-export function BannerBadge({ label }: { label: string }) {
-  return (
-    <Chip
-      label={label}
-      size="small"
-      sx={(theme) => ({
-        bgcolor: alpha(theme.palette.common.white, 0.2),
-        color: 'common.white',
-        fontWeight: 600,
-        fontSize: 11,
-      })}
-    />
-  );
-}
-
-export function CardBanner({
-  label,
-  role,
-  badge,
-}: {
-  label: string;
-  role: SemanticRole;
-  badge?: React.ReactNode;
-}) {
-  return (
-    <Box
-      sx={(theme) => ({
-        background: roleGradient(theme, role),
-        px: 2.5,
-        py: 2,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1.5,
-      })}
-    >
-      <Box
-        sx={(theme) => ({
-          width: 38,
-          height: 38,
-          borderRadius: 2,
-          bgcolor: alpha(theme.palette.common.white, 0.18),
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'common.white',
-          flexShrink: 0,
-        })}
-      >
-        <QrCode2Rounded sx={{ fontSize: 20 }} />
-      </Box>
-      <Typography variant="subtitle2"
-fontWeight={700}
-color="common.white"
-noWrap
-flex={1}
-minWidth={0}>
-        {label}
-      </Typography>
-      {badge}
-    </Box>
-  );
-}
-
-export function MetaRow({ label, value }: { label: string; value?: React.ReactNode }) {
-  return (
-    <Stack direction="row"
-spacing={1}
-alignItems="baseline">
-      <Typography variant="caption"
-color="text.disabled"
-sx={{ minWidth: 80, flexShrink: 0 }}>
-        {label}
-      </Typography>
-      <Typography variant="caption"
-color="text.secondary"
-sx={{ wordBreak: 'break-all' }}>
-        {value ?? '—'}
-      </Typography>
-    </Stack>
-  );
-}
-
-export function SkeletonQrCard() {
-  return (
-    <Paper variant="outlined"
-sx={{ borderRadius: 3, overflow: 'hidden' }}>
-      <Skeleton variant="rectangular"
-height={72} />
-      <Box p={2.5}>
-        <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
-          <Skeleton variant="rectangular"
-width={220}
-height={220}
-sx={{ borderRadius: 2 }} />
-        </Box>
-        <Stack spacing={1.2}>
-          <Skeleton variant="text"
-height={18} />
-          <Skeleton variant="text"
-height={18}
-width="75%" />
-          <Skeleton variant="text"
-height={18}
-width="55%" />
-        </Stack>
-      </Box>
-    </Paper>
-  );
-}
-
-/** Tarjeta sin QR que mostrar: no hay sorteo activo, o no se pudo consultar. */
-export function QrMessageCard({
-  title,
-  role,
-  badge,
-  heading,
-  text,
-  action,
-}: {
-  title: string;
-  role: SemanticRole;
-  badge: string;
-  heading: string;
-  text: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <Paper variant="outlined"
-sx={qrCardSx}>
-      <CardBanner label={title}
-role={role}
-badge={<BannerBadge label={badge} />} />
-      <Stack p={3}
-flex={1}
-alignItems="center"
-justifyContent="center"
-spacing={1}>
-        <QrCode2Rounded sx={{ fontSize: 56, color: 'text.disabled', opacity: 0.5 }} />
-        <Typography variant="subtitle2"
-color="text.secondary"
-textAlign="center">
-          {heading}
-        </Typography>
-        <Typography variant="caption"
-color="text.disabled"
-textAlign="center">
-          {text}
-        </Typography>
-        {action}
-      </Stack>
-    </Paper>
+      Copiar link
+    </Button>
   );
 }

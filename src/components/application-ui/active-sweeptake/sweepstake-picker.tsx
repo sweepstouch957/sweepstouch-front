@@ -17,13 +17,25 @@ interface Props {
   placeholder: string;
   width: number | string;
   disabled?: boolean;
+  /** Id del campo, para enlazarlo con una etiqueta visible (`htmlFor`). */
+  id?: string;
 }
 
 /** Buscador de sorteos: escribe parte del nombre (sin importar acentos/mayúsculas) o una fecha. */
-export function SweepstakePicker({ options, value, onChange, excludeId, placeholder, width, disabled }: Props) {
+export function SweepstakePicker({
+  options,
+  value,
+  onChange,
+  excludeId,
+  placeholder,
+  width,
+  disabled,
+  id,
+}: Props) {
   const list = (options || []).filter((o) => sweepstakeId(o) && sweepstakeId(o) !== excludeId);
   return (
     <Autocomplete
+      id={id}
       size="small"
       disabled={disabled}
       options={list}

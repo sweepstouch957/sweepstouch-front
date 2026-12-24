@@ -1,23 +1,31 @@
 'use client';
 
 /**
- * Listas Pre-RCS de los clientes: buscar, validar (toda o por producto), correr la
- * vigencia y reabrir. Lo que acredita puntos o no se puede deshacer se confirma antes,
- * con el cliente y los números a la vista.
+ * «Listas de los clientes»: buscar, validar (toda o por producto), dar más tiempo y reabrir.
+ * Lo que da puntos o no se puede deshacer se confirma antes, con el cliente y los números a
+ * la vista. Desde la cabecera se abren, debajo, las compras y la prueba de mensaje.
  */
 import {
+  kitButton,
   PanelCard,
-  SectionHeader,
+  panelDivider,
   StatusPill,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import { useConfirm } from '@/components/base/confirm';
 import DataState from '@/components/base/data-state';
 import { useDebouncedValue } from '@/hooks/useDebounceValue';
 import type { AdminShoppingList } from '@/services/shopping-lists.service';
-import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import { IconButton, InputAdornment, Stack, TablePagination, TextField } from '@mui/material';
+import {
+  Box,
+  Button,
+  IconButton,
+  InputAdornment,
+  TablePagination,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useCallback, useState } from 'react';
 import { fmtDate } from '../shared';
 import type { ListsFilter } from './constants';
@@ -26,7 +34,25 @@ import ListsFilters from './ListsFilters';
 import ListsTable from './ListsTable';
 import { useShoppingListActions, useShoppingLists } from './use-shopping-lists';
 
-export default function ListsSection({ storeSlug }: { storeSlug: string }) {
+type Props = {
+  storeSlug: string;
+  /** «Ver compras» está abierto debajo. */
+  purchasesOpen?: boolean;
+  onTogglePurchases?: () => void;
+  /** «Enviarme una prueba» está abierto debajo. */
+  testOpen?: boolean;
+  onToggleTest?: () => void;
+};
+
+const openSx = { ...kitButton.outline, borderColor: 'primary.main', color: 'primary.main' };
+
+export default function ListsSection({
+  storeSlug,
+  purchasesOpen = false,
+  onTogglePurchases,
+  testOpen = false,
+  onToggleTest,
+}: Props) {
   const confirm = useConfirm();
   const [status, setStatus] = useState<ListsFilter>('all');
   const [search, setSearch] = useState('');
@@ -41,8 +67,8 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
   const s = summary.data;
   const items = lists.data?.items ?? [];
   const total = lists.data?.total ?? 0;
-  // El detalle sigue a la lista fresca (tras validar o correr la vigencia); si salió de
-  // la página por un filtro, se queda con la última copia.
+  // El detalle sigue a la lista fresca (tras validar o darle más tiempo); si salió de la
+  // página por un filtro, se queda con la última copia.
   const detail = detailQr ? items.find((l) => l.qrCode === detailQr) || snapshot : null;
 
   const who = (l: AdminShoppingList) => l.customerName || l.customerPhone || l.qrCode;
@@ -52,7 +78,7 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
       confirm({
         title: picked ? '¿Validar sólo estos productos?' : '¿Validar toda la lista?',
         description:
-          'Se acreditan los puntos al cliente y se le avisa por mensaje. Es lo mismo que hace la cajera en la tablet.',
+          'El cliente gana sus puntos y se le avisa por mensaje. Es lo mismo que hace la cajera en la tablet.',
         details: [
           ['Cliente', who(l)],
           ['Lista', l.qrCode],
@@ -62,7 +88,7 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
           ],
         ],
         severity: 'primary',
-        confirmLabel: 'Validar y acreditar',
+        confirmLabel: 'Validar y dar puntos',
         action: () => validate.mutateAsync({ qrCode: l.qrCode, items: picked }),
       }),
     [confirm, validate]
@@ -73,11 +99,11 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
       confirm({
         title: '¿Reabrir esta lista?',
         description:
-          'Vuelve a quedar pendiente para validarla de nuevo. Los puntos que ya se acreditaron NO se descuentan solos: si hay que quitarlos, se ajusta en el saldo del cliente.',
+          'Vuelve a quedar por validar. Los puntos que ya ganó el cliente NO se descuentan solos: si hay que quitarlos, se ajusta en su saldo.',
         details: [
           ['Cliente', who(l)],
           ['Validada el', fmtDate(l.validatedAt)],
-          ['Puntos ya acreditados', `${l.pointsAwarded || 0} pts`],
+          ['Puntos que ya ganó', `${l.pointsAwarded || 0} pts`],
         ],
         confirmLabel: 'Reabrir',
         action: () => reopen.mutateAsync(l.qrCode),
@@ -99,25 +125,65 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
 
   return (
     <PanelCard>
-      <SectionHeader
-        icon={<ChecklistRoundedIcon sx={{ fontSize: 20, color: 'primary.main' }} />}
-        title="Listas de clientes"
-        hint="Toca una lista para ver sus productos, validar sólo algunos o cambiar su vigencia"
-        action={
-          s ? (
-            <StatusPill
-              label={`${s.pointsAwarded.toLocaleString('es')} pts acreditados`}
-              tone="success"
-            />
-          ) : undefined
-        }
-      />
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        alignItems={{ md: 'center' }}
-        gap={1.5}
-        sx={{ px: 2.25, pt: 2, pb: 1.5 }}
+      {/* Cabecera del diseño: qué es, en una línea, y las dos puertas a lo demás. */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 1.25,
+          px: 2.25,
+          py: 1.75,
+          borderBottom: (t) => `1px solid ${panelDivider(t)}`,
+        }}
       >
+        <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
+          <Typography
+            component="h2"
+            sx={{ m: 0, fontSize: 14.5, fontWeight: 700 }}
+          >
+            Listas de los clientes
+          </Typography>
+          <Typography sx={{ mt: 0.25, fontSize: 12.5, color: 'text.secondary' }}>
+            Al validar una lista el cliente gana sus puntos.
+          </Typography>
+        </Box>
+        {onTogglePurchases && (
+          <Button
+            aria-expanded={purchasesOpen}
+            onClick={onTogglePurchases}
+            sx={purchasesOpen ? openSx : kitButton.outline}
+          >
+            Ver compras
+          </Button>
+        )}
+        {onToggleTest && (
+          <Button
+            aria-expanded={testOpen}
+            onClick={onToggleTest}
+            sx={testOpen ? openSx : kitButton.outline}
+          >
+            Enviarme una prueba
+          </Button>
+        )}
+      </Box>
+
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 1.25,
+          px: 2.25,
+          py: 1.5,
+          borderBottom: (t) => `1px solid ${panelDivider(t)}`,
+        }}
+      >
+        <ListsFilters
+          value={status}
+          summary={s}
+          onChange={changeStatus}
+        />
         <TextField
           size="small"
           value={search}
@@ -126,9 +192,15 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
             setPage(0);
           }}
           onKeyDown={(e) => e.key === 'Escape' && setSearch('')}
-          placeholder="Buscar por cliente, teléfono o código QR"
+          placeholder="Buscar por cliente, teléfono o código…"
           inputProps={{ 'aria-label': 'Buscar listas' }}
-          sx={{ width: { xs: '100%', md: 340 } }}
+          sx={{
+            flex: '1 1 220px',
+            minWidth: 0,
+            maxWidth: 380,
+            '& .MuiOutlinedInput-root': { borderRadius: '12px' },
+            '& input': { fontSize: 13.5 },
+          }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -151,12 +223,15 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
             ) : undefined,
           }}
         />
-        <ListsFilters
-          value={status}
-          summary={s}
-          onChange={changeStatus}
-        />
-      </Stack>
+        {s && (
+          <Box sx={{ ml: 'auto' }}>
+            <StatusPill
+              label={`${s.pointsAwarded.toLocaleString('es')} puntos dados`}
+              tone="success"
+            />
+          </Box>
+        )}
+      </Box>
 
       <DataState
         loading={lists.isLoading}
@@ -166,7 +241,7 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
         emptyTitle={q ? `Ninguna lista con «${q}»` : 'Sin listas'}
         emptyHint={
           q
-            ? 'Prueba con el teléfono completo o el código del QR.'
+            ? 'Prueba con el teléfono completo o el código de la lista.'
             : 'Cuando un cliente arme su lista en esta tienda, aparece aquí para validarla.'
         }
       >
@@ -193,6 +268,12 @@ export default function ListsSection({ storeSlug }: { storeSlug: string }) {
           rowsPerPageOptions={[25, 50, 100]}
           labelRowsPerPage="Por página"
           labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
+          sx={{
+            borderTop: (t) => `1px solid ${panelDivider(t)}`,
+            '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': {
+              fontSize: 12.5,
+            },
+          }}
         />
       </DataState>
 

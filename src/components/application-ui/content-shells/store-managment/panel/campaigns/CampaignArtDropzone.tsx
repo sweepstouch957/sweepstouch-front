@@ -161,7 +161,7 @@ export default function CampaignArtDropzone({
           </Box>
           <Box>
             <Typography
-              variant="subtitle1"
+              fontSize={14}
               fontWeight={700}
             >
               {isDragActive ? 'Suelta el arte aquí' : 'Arrastra el arte de la campaña'}
@@ -276,7 +276,7 @@ export default function CampaignArtDropzone({
           >
             <Box>
               <Typography
-                variant="subtitle1"
+                fontSize={14}
                 fontWeight={700}
                 noWrap
                 title={file?.name}
@@ -392,7 +392,7 @@ export default function CampaignArtDropzone({
           }}
         >
           <Typography
-            variant="subtitle1"
+            fontSize={14}
             fontWeight={700}
             color="primary.main"
           >

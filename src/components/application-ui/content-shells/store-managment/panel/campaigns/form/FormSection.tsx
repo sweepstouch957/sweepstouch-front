@@ -1,7 +1,8 @@
 'use client';
 
-import { Avatar, Box, Card, Stack, Typography } from '@mui/material';
+import { alpha, Box, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
+import { PanelCard } from '../../../panel-kit';
 
 /** Tarjeta numerada del formulario: el número dice en qué paso va y cuántos faltan. */
 export default function FormSection({
@@ -19,49 +20,44 @@ export default function FormSection({
   children: ReactNode;
 }) {
   return (
-    <Card
-      component="section"
-      variant="outlined"
-      sx={{ p: { xs: 2, sm: 3 } }}
-    >
+    <PanelCard sx={{ p: { xs: 2, sm: 2.25 }, overflow: 'visible' }}>
       <Stack
         direction="row"
         alignItems="center"
-        gap={1.5}
-        sx={{ mb: 2.5 }}
+        gap={1.25}
+        sx={{ mb: 2 }}
       >
-        <Avatar
+        <Box
+          aria-hidden
           sx={{
-            width: 30,
-            height: 30,
-            fontSize: 14,
-            fontWeight: 800,
-            bgcolor: 'text.primary',
-            color: 'background.paper',
+            width: 26,
+            height: 26,
+            flexShrink: 0,
+            display: 'grid',
+            placeItems: 'center',
+            borderRadius: '50%',
+            fontSize: 12.5,
+            fontWeight: 700,
+            color: 'primary.main',
+            bgcolor: (t) => alpha(t.palette.primary.main, 0.12),
           }}
         >
           {step}
-        </Avatar>
+        </Box>
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography
-            variant="subtitle1"
-            fontWeight={800}
-            lineHeight={1.25}
+            component="h2"
+            sx={{ m: 0, fontSize: 14.5, fontWeight: 700, lineHeight: 1.3 }}
           >
             {title}
           </Typography>
           {hint && (
-            <Typography
-              variant="body2"
-              color="text.secondary"
-            >
-              {hint}
-            </Typography>
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{hint}</Typography>
           )}
         </Box>
         {action}
       </Stack>
       {children}
-    </Card>
+    </PanelCard>
   );
 }

@@ -3,38 +3,24 @@ import { z } from 'zod';
 
 export type HeaderStyle = 'classic' | 'modern' | 'minimal' | 'bold';
 
-/** Los cinco colores del tema, en el orden en que se muestran. */
+/** Los cinco colores del tema, en el orden en que se muestran, y dónde se usa cada uno. */
 export const COLOR_FIELDS = [
-  {
-    name: 'primaryColor',
-    label: 'Color primario',
-    description: 'Header, botones principales y stepper',
-  },
-  {
-    name: 'primaryDark',
-    label: 'Color primario oscuro',
-    description: 'Gradiente del hero y sombras de botón',
-  },
-  {
-    name: 'accentColor',
-    label: 'Color de acento',
-    description: 'Badges, fechas y elementos destacados',
-  },
-  {
-    name: 'textOnPrimary',
-    label: 'Texto sobre primario',
-    description: 'Color del texto encima de botones y header',
-  },
-  { name: 'footerBg', label: 'Fondo del footer', description: 'Fondo de la sección inferior' },
+  { name: 'primaryColor', label: 'Principal', where: 'Botones y encabezado' },
+  { name: 'primaryDark', label: 'Principal oscuro', where: 'Precios y títulos' },
+  { name: 'accentColor', label: 'Acento', where: 'Enlaces y bordes' },
+  { name: 'textOnPrimary', label: 'Texto sobre principal', where: 'Letras del botón' },
+  { name: 'footerBg', label: 'Fondo del pie', where: 'Franja de abajo' },
 ] as const;
 
 export type ColorName = (typeof COLOR_FIELDS)[number]['name'];
 
+export const COLOR_NAMES = COLOR_FIELDS.map((color) => color.name) as readonly ColorName[];
+
 export const HEADER_STYLE_LABEL: Record<HeaderStyle, string> = {
   classic: 'Clásico',
   modern: 'Moderno',
-  minimal: 'Minimalista',
-  bold: 'Destacado',
+  minimal: 'Mínimo',
+  bold: 'Fuerte',
 };
 
 /** Lo que edita "Marca y arte". El logo lleva su archivo pendiente: se sube al guardar. */
@@ -67,6 +53,31 @@ type ThemeKey = keyof typeof THEME_DEFAULTS;
 const THEME_KEYS = Object.keys(THEME_DEFAULTS) as ThemeKey[];
 
 export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+/** Luminancia relativa de un color hex completo (WCAG). */
+const luminance = (hex: string): number => {
+  const value = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [value >> 16, (value >> 8) & 255, value & 255].map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** Contraste entre dos colores, de 1 (iguales) a 21 (negro sobre blanco). */
+export const contrastRatio = (a: string, b: string): number => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+/** Mínimo para que un texto se lea sobre su fondo (WCAG AA). */
+const READABLE_CONTRAST = 4.5;
+
+/** El texto del botón casi no se lee sobre el color principal. Con un color a medias no opina. */
+export const isLowContrast = (background: string, text: string): boolean =>
+  HEX_COLOR.test(background) &&
+  HEX_COLOR.test(text) &&
+  contrastRatio(background, text) < READABLE_CONTRAST;
 
 /** `store.brand` llega como id; por si algún endpoint la trae poblada, se saca el id. */
 const brandId = (brand: unknown): string => {

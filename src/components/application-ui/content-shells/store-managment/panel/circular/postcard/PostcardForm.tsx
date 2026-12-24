@@ -18,6 +18,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useMemo } from 'react';
+import { kitButton } from '../../../panel-kit';
 import {
   useFieldArray,
   useForm,
@@ -99,7 +100,7 @@ function ItemRow({
         {...price}
         inputRef={priceRef}
         size="small"
-        label="Precio postcard"
+        label="Precio en la postal"
         error={!!rowErrors?.price}
         helperText={rowErrors?.price?.message}
         sx={{ flex: 1 }}
@@ -141,10 +142,10 @@ function SubmitBar({ control, saving }: { control: Control<Values>; saving: bool
     >
       <Button
         type="submit"
-        variant="contained"
         disabled={saving || !isDirty}
+        sx={kitButton.primary}
       >
-        {saving ? 'Guardando…' : 'Guardar postcard'}
+        {saving ? 'Guardando…' : 'Guardar postal'}
       </Button>
       {isDirty && !saving && (
         <Typography

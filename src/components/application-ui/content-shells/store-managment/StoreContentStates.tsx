@@ -5,7 +5,7 @@ import type { FC, ReactNode } from 'react';
 
 /** Mientras baja el código de una sección. */
 export const PanelSkeleton: FC = () => (
-  <Box p={3}>
+  <Box>
     <Skeleton
       variant="rounded"
       height={48}

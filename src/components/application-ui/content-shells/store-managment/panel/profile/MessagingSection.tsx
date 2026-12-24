@@ -1,58 +1,43 @@
 'use client';
 
 import { SHORT_CODE } from '@/services/store.service';
-import SensorsRounded from '@mui/icons-material/SensorsRounded';
-import { Switch } from '@mui/material';
-import { useController } from 'react-hook-form';
-import { FieldGrid, PanelCard, SectionHeader } from '../../panel-kit';
-import { providerMeta } from './constants';
-import { DataField, TextCell, type StoreSectionProps } from './form-fields';
-import type { ProfileFormValues } from './profile-form';
-
-function ShortCodeSwitch() {
-  const { field } = useController<ProfileFormValues, 'campaignShortCode'>({
-    name: 'campaignShortCode',
-  });
-  return (
-    <Switch
-      size="small"
-      checked={Boolean(field.value)}
-      onChange={(_, checked) => field.onChange(checked)}
-      onBlur={field.onBlur}
-      inputRef={field.ref}
-      inputProps={{ 'aria-label': `Campañas por short code ${SHORT_CODE}` }}
-    />
-  );
-}
+import { providerMeta, SECTION_TITLE } from './constants';
+import {
+  CardActions,
+  DataRow,
+  SwitchCell,
+  TextCell,
+  type StoreSectionProps,
+} from './form-fields';
+import { InfoRow, ProfileCard, Rows } from './profile-card';
 
 /** Mensajería: por dónde salen las campañas. */
-export default function MessagingSection({ store, saved, editing, action }: StoreSectionProps) {
+export default function MessagingSection({ store, saved, editing, actions }: StoreSectionProps) {
   const provider = providerMeta(store.provider);
 
   return (
-    <PanelCard>
-      <SectionHeader
-        icon={<SensorsRounded sx={{ fontSize: 18, color: 'info.main' }} />}
-        title="Mensajería"
-        hint="Por dónde salen las campañas"
-        action={action}
-      />
-      <FieldGrid min={150}>
-        {/* El proveedor no se edita acá. Uno que no es Infobip ya no existe: el
-            scheduler salta las campañas de esa tienda, y eso se dice. */}
-        <DataField
-          editing={false}
+    <ProfileCard
+      title={SECTION_TITLE.mensajeria}
+      hint="Por dónde salen las campañas de la tienda."
+      action={<CardActions {...actions} />}
+      // Un proveedor que no es Infobip ya no existe: las campañas de esa tienda se saltan.
+      noteTone="warning"
+      note={
+        provider.retired
+          ? `${provider.label} ya no está en uso: las campañas de esta tienda no salen hasta pasarla a Infobip.`
+          : undefined
+      }
+    >
+      <Rows>
+        {/* El proveedor no se edita acá. */}
+        <InfoRow
           label="Proveedor"
-          value={
-            provider.retired
-              ? `${provider.label} · retirado: las campañas de esta tienda no salen`
-              : provider.label
-          }
-          input={null}
+          value={provider.label}
         />
-        <DataField
+        <DataRow
           editing={editing}
-          label="Remitente"
+          label="Número que envía"
+          help={editing ? 'Vacío = el número global del sistema.' : undefined}
           value={saved.infobipSenderId}
           empty="Número global del sistema"
           mono
@@ -60,15 +45,16 @@ export default function MessagingSection({ store, saved, editing, action }: Stor
             <TextCell
               name="infobipSenderId"
               mono
-              placeholder="Vacío = número global"
+              placeholder="Número global"
             />
           }
         />
-        <DataField
+        <DataRow
           editing={editing}
-          label="Shortcode OTP"
+          label="Código corto para verificación"
+          help={editing ? 'Vacío = el del sistema.' : undefined}
           value={saved.infobipShortcode}
-          empty="Default del sistema"
+          empty="El del sistema"
           mono
           input={
             <TextCell
@@ -79,17 +65,13 @@ export default function MessagingSection({ store, saved, editing, action }: Stor
           }
         />
         {/* Prendido: TODAS las campañas de la tienda salen por el short code (scheduler-service). */}
-        <DataField
+        <DataRow
           editing={editing}
-          label="Campañas por short code"
-          value={
-            saved.campaignShortCode
-              ? `Sí · salen por ${SHORT_CODE}`
-              : 'No · salen por el remitente'
-          }
-          input={<ShortCodeSwitch />}
+          label={`Campañas por el ${SHORT_CODE}`}
+          value={saved.campaignShortCode ? 'Sí' : 'No'}
+          input={<SwitchCell name="campaignShortCode" />}
         />
-      </FieldGrid>
-    </PanelCard>
+      </Rows>
+    </ProfileCard>
   );
 }

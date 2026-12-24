@@ -2,14 +2,40 @@ import { BUSINESS_TYPE_META } from '@/components/audience/business-types';
 
 /** Las tarjetas del perfil que se pueden abrir a editar, de a una por vez. */
 export type SectionId =
+  | 'contactos'
+  | 'enlaces'
   | 'identidad'
   | 'ubicacion'
+  | 'zona'
   | 'plan'
-  | 'mensajeria'
-  | 'contactos'
-  | 'kiosko'
   | 'contratos'
-  | 'pausas';
+  | 'pausas'
+  | 'mensajeria'
+  | 'kiosko';
+
+/** Título de cada tarjeta: el que se lee en pantalla y en los avisos. */
+export const SECTION_TITLE: Record<SectionId, string> = {
+  contactos: 'Contactos',
+  enlaces: 'Enlaces públicos',
+  identidad: 'Identidad',
+  ubicacion: 'Ubicación',
+  zona: 'Zona sensible',
+  plan: 'Plan y cobro',
+  contratos: 'Contratos firmados',
+  pausas: 'Pausas del servicio',
+  mensajeria: 'Mensajería',
+  kiosko: 'Tablet del kiosko',
+};
+
+/** Las pestañas del perfil: cada una muestra sus tarjetas. */
+export const PROFILE_TABS = [
+  { value: 'resumen', label: 'Resumen' },
+  { value: 'datos', label: 'Datos' },
+  { value: 'comercial', label: 'Comercial' },
+  { value: 'accesos', label: 'Accesos y envío' },
+] as const;
+
+export type ProfileTab = (typeof PROFILE_TABS)[number]['value'];
 
 export type Tone = 'success' | 'warning' | 'error' | 'neutral';
 

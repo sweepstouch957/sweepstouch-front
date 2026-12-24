@@ -602,3 +602,242 @@ export function Eyebrow({ children }: { children: React.ReactNode }) {
     </Typography>
   );
 }
+
+/* ─── Store Info 3.0 ──────────────────────────────────────────────────────── */
+
+/**
+ * Botones del diseño 3.0: radio 12 y
+ * texto en negrita. `outline` para lo secundario y `primary` para la acción
+ * principal de la pantalla. Alto 40px: cómodo sin verse inflado.
+ */
+export const kitButton = {
+  outline: {
+    minHeight: 40,
+    px: 1.75,
+    borderRadius: '12px',
+    border: '1px solid',
+    borderColor: 'divider',
+    bgcolor: 'background.paper',
+    color: 'text.primary',
+    fontSize: 13.5,
+    fontWeight: 600,
+    textTransform: 'none',
+    whiteSpace: 'nowrap',
+    '&:hover': { borderColor: 'text.disabled', bgcolor: 'action.hover' },
+  },
+  primary: {
+    minHeight: 40,
+    px: 2,
+    borderRadius: '12px',
+    bgcolor: 'primary.main',
+    color: 'primary.contrastText',
+    fontSize: 13.5,
+    fontWeight: 700,
+    textTransform: 'none',
+    whiteSpace: 'nowrap',
+    boxShadow: 'none',
+    '&:hover': { bgcolor: 'primary.dark', boxShadow: 'none' },
+    '&.Mui-disabled': { bgcolor: 'action.disabledBackground', color: 'action.disabled' },
+  },
+} as const;
+
+/**
+ * Cabecera de una sección: grupo en versalitas, título grande, una línea que
+ * dice para qué sirve y las acciones a la derecha. Va sobre el lienzo, sin tarjeta.
+ */
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: string;
+  title: string;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 2 }}>
+      <Box sx={{ flex: '1 1 280px', minWidth: 0 }}>
+        {eyebrow && (
+          <Typography
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: 'primary.main',
+            }}
+          >
+            {eyebrow}
+          </Typography>
+        )}
+        <Typography
+          component="h1"
+          sx={{ m: 0, mt: 0.25, fontSize: 22, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.2 }}
+        >
+          {title}
+        </Typography>
+        {description && (
+          <Typography sx={{ mt: 0.5, fontSize: 13.5, color: 'text.secondary', maxWidth: 760 }}>
+            {description}
+          </Typography>
+        )}
+      </Box>
+      {actions}
+    </Box>
+  );
+}
+
+/** Número del resumen: etiqueta en versalitas, cifra grande y una línea de apoyo. */
+export function StatTile({
+  label,
+  value,
+  hint,
+  tone = 'neutral',
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: React.ReactNode;
+  tone?: 'neutral' | 'success' | 'warning' | 'error';
+}) {
+  return (
+    <Box
+      sx={{
+        bgcolor: 'background.paper',
+        border: '1px solid',
+        borderColor: 'divider',
+        borderRadius: `${PANEL.radiusKpi}px`,
+        px: 1.75,
+        py: 1.5,
+        minWidth: 0,
+      }}
+    >
+      <Typography
+        sx={{
+          fontSize: 11,
+          fontWeight: 700,
+          letterSpacing: '0.06em',
+          textTransform: 'uppercase',
+          color: 'text.secondary',
+        }}
+        noWrap
+      >
+        {label}
+      </Typography>
+      <Typography
+        sx={{
+          mt: 0.5,
+          fontSize: 20,
+          fontWeight: 700,
+          letterSpacing: '-0.01em',
+          lineHeight: 1.2,
+          fontVariantNumeric: 'tabular-nums',
+          color: tone === 'error' ? 'error.main' : 'text.primary',
+        }}
+        // Una cifra nunca se parte en dos renglones: si no cabe, se recorta y el
+        // valor completo queda en el title.
+        noWrap
+        title={typeof value === 'string' ? value : undefined}
+      >
+        {value}
+      </Typography>
+      {hint && (
+        <Typography
+          sx={{
+            mt: 0.25,
+            fontSize: 12,
+            fontWeight: tone === 'neutral' ? 400 : 600,
+            color: tone === 'neutral' ? 'text.secondary' : `${tone}.dark`,
+          }}
+        >
+          {hint}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+/** Fila de números que se reacomoda sola: 4 por fila en escritorio, 2 en teléfono. */
+export function StatRow({ min = 150, children }: { min?: number; children: React.ReactNode }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`,
+        gap: 1.5,
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+/** Usa T sin dejar que TypeScript lo infiera desde ahí (NoInfer llega en TS 5.4). */
+type Fixed<T> = [T][T extends unknown ? 0 : never];
+
+/**
+ * Pestañas en píldora del diseño 3.0 (ámbito, período, vista). La opción elegida
+ * va en blanco con texto rosa: nunca en negro. Son botones con `aria-pressed`.
+ */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+}: {
+  value: T;
+  // `Fixed<T>`: el tipo sale sólo de `value`, así `onChange={setTab}` compila directo.
+  onChange: (value: Fixed<T>) => void;
+  options: ReadonlyArray<{ value: Fixed<T>; label: React.ReactNode }>;
+  ariaLabel: string;
+}) {
+  return (
+    <Box
+      role="group"
+      aria-label={ariaLabel}
+      sx={{
+        display: 'inline-flex',
+        flexWrap: 'wrap',
+        gap: 0.5,
+        p: 0.5,
+        borderRadius: '12px',
+        bgcolor: (t) => alpha(t.palette.text.primary, 0.05),
+        maxWidth: '100%',
+      }}
+    >
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <Box
+            key={option.value}
+            component="button"
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(option.value)}
+            sx={{
+              minHeight: 34,
+              px: 1.5,
+              border: 0,
+              borderRadius: '9px',
+              fontFamily: 'inherit',
+              fontSize: 13,
+              fontWeight: on ? 700 : 600,
+              whiteSpace: 'nowrap',
+              cursor: 'pointer',
+              color: on ? 'primary.main' : 'text.secondary',
+              bgcolor: on ? 'background.paper' : 'transparent',
+              boxShadow: on ? (t) => `0 0 0 1px ${t.palette.divider}` : 'none',
+              transition: 'background-color .15s, color .15s',
+              '&:hover': { color: on ? 'primary.main' : 'text.primary' },
+              '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+              '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+            }}
+          >
+            {option.label}
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}

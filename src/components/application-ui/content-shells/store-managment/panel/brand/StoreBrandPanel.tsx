@@ -8,7 +8,7 @@ import { useSaveStoreBrand } from './use-save-store-brand';
 const NO_BRANDS: BrandOption[] = [];
 
 /**
- * Marca y arte (`?tag=brand`). Contenedor: trae las marcas del catálogo y
+ * Marca y colores (`?tag=brand`). Contenedor: trae las marcas del catálogo y
  * guarda; el formulario sólo pinta y valida.
  */
 export default function StoreBrandPanel({ storeId, store }: { storeId: string; store: Store }) {
@@ -18,6 +18,7 @@ export default function StoreBrandPanel({ storeId, store }: { storeId: string; s
   return (
     <BrandForm
       store={store}
+      storeName={store.name}
       brands={Array.isArray(brands.data) ? brands.data : NO_BRANDS}
       brandsLoading={brands.isLoading}
       brandsFailed={brands.isError}

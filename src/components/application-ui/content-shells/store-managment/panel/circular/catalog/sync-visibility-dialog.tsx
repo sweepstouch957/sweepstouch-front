@@ -91,7 +91,7 @@ export function SyncVisibilityDialog({
       maxWidth="sm"
       fullWidth
     >
-      <DialogTitle fontWeight={800}>Sincronizar las listas de los clientes</DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>Sincronizar las listas de los clientes</DialogTitle>
       <DialogContent>
         {/* Qué va a quedar, con números. */}
         <Stack

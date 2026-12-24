@@ -1,7 +1,8 @@
 'use client';
 
-/** Tabla del catálogo con arrastre para ordenar. En contenedores angostos cada fila pasa a
- *  ser una tarjeta (rótulo arriba de cada dato); en tablet van 2 tarjetas por fila. */
+/** Tabla de la lista con arrastre para ordenar: Producto | Oferta | Regular | Ahorro | En la
+ *  lista. En contenedores angostos cada fila pasa a ser una tarjeta (rótulo arriba de cada
+ *  dato); en tablet van 2 tarjetas por fila. */
 import type { StoreProduct } from '@/services/circular';
 import { DragDropContext, Droppable, type DropResult } from '@hello-pangea/dnd';
 import {
@@ -19,7 +20,6 @@ import {
 } from '@mui/material';
 import { EmptyBlock } from '../../../panel-kit';
 import { isGeneratingImage } from '../domain/catalog';
-import { cell } from '../shared';
 import { CatalogRow, type CatalogRowProps } from './catalog-row';
 import { DRAG_INSTRUCTIONS } from './constants';
 import { useWidthBucket } from './use-width-bucket';
@@ -37,17 +37,16 @@ type RowHandlers = Pick<
   | 'onDelete'
 >;
 
-const COLUMNS: { label: string; center?: boolean }[] = [
-  { label: 'Imagen' },
-  { label: 'Producto' },
-  { label: 'Precio oferta' },
-  { label: 'Precio regular' },
-  { label: 'Ahorro' },
-  { label: 'Categoría' },
-  { label: 'En oferta', center: true },
-  { label: 'Visible', center: true },
-  { label: '', center: true }, // eliminar
+const COLUMNS: { label: string; width: string; right?: boolean }[] = [
+  { label: 'Producto', width: '40%' },
+  { label: 'Oferta', width: '14%', right: true },
+  { label: 'Regular', width: '14%', right: true },
+  { label: 'Ahorro', width: '12%', right: true },
+  { label: 'En la lista', width: '20%' },
 ];
+
+/** Columnas 2 a 4: los tres precios (oferta, regular, ahorro). */
+const PRICE_COLUMNS = ':nth-child(n+2):nth-child(-n+4)';
 
 function tableSx(width: number): SxProps<Theme> {
   return {
@@ -57,15 +56,21 @@ function tableSx(width: number): SxProps<Theme> {
       whiteSpace: 'normal',
       overflowWrap: 'anywhere',
       verticalAlign: 'middle',
-      px: 1,
+      px: 2,
+      py: 1.25,
+      fontSize: 13.5,
+      fontWeight: 400,
+      borderBottom: '1px solid',
+      borderColor: 'divider',
     },
-    '& .MuiInputBase-root': { minWidth: 0, lineHeight: 1.5 },
+    '& tbody tr:last-child > *': { borderBottom: 0 },
+    '& .MuiInputBase-root': { minWidth: 0, lineHeight: 1.5, fontSize: 13.5 },
     '& textarea': { overflowWrap: 'anywhere' },
-    '& .MuiSelect-select': {
-      whiteSpace: 'normal',
-      overflowWrap: 'anywhere',
-      textOverflow: 'clip',
-    },
+    // Los precios: la oferta manda, el regular va apagado y el ahorro en verde.
+    '& tbody tr > :nth-child(2) input': { fontWeight: 700 },
+    '& tbody tr > :nth-child(3) input': { color: 'text.secondary' },
+    '& tbody tr > :nth-child(4) input': { fontWeight: 600, color: 'success.dark' },
+    [`& tbody tr > ${PRICE_COLUMNS}`]: { fontVariantNumeric: 'tabular-nums' },
     // Anchos sólo en modo tabla: en modo grilla ganaban (más específicos) al width:auto
     // y dejaban cada celda al 12% de su columna → texto en vertical en tablet/mobile.
     ...(width > 900
@@ -74,15 +79,21 @@ function tableSx(width: number): SxProps<Theme> {
             position: 'sticky',
             top: 0,
             zIndex: 3,
-            bgcolor: 'background.paper',
-            boxShadow: (t: Theme) => `inset 0 -1px 0 ${t.palette.divider}`,
+            py: 1,
+            fontSize: 11.5,
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+            color: 'text.secondary',
+            // Opaco: es fijo y las filas pasan por debajo.
+            bgcolor: 'background.default',
           },
-          '& tr > :nth-child(1)': { width: 116 },
-          '& tr > :nth-child(2)': { width: '23%' },
-          '& tr > :nth-child(3), & tr > :nth-child(4)': { width: '12%' },
-          '& tr > :nth-child(5)': { width: '14%' },
-          '& tr > :nth-child(7), & tr > :nth-child(8)': { width: 66 },
-          '& tr > :nth-child(9)': { width: 40 },
+          ...Object.fromEntries(
+            COLUMNS.map((c, i) => [`& tr > :nth-child(${i + 1})`, { width: c.width }])
+          ),
+          // Cifras a la derecha, cabecera incluida.
+          [`& tr > ${PRICE_COLUMNS}, & tr > ${PRICE_COLUMNS} input`]: { textAlign: 'right' },
         }
       : {
           '& thead': { display: 'none' },
@@ -98,93 +109,49 @@ function tableSx(width: number): SxProps<Theme> {
                 }
               : { display: 'block' },
           '& tbody tr:has(td[colspan])': { gridColumn: '1 / -1' },
-          // Cada producto = tarjeta: foto + nombre arriba, campos abajo, papelera en la esquina.
+          // Cada producto = tarjeta: foto + nombre arriba, los tres precios en una fila y el
+          // interruptor abajo.
           '& tbody tr:not([data-rfd-placeholder-context-id])': {
             display: 'grid',
-            position: 'relative',
             columnGap: 1,
-            rowGap: 0.25,
-            py: 0.5,
-            ...(width <= 420
-              ? {
-                  // Teléfono: foto angosta + producto ancho, los 3 precios en una fila y
-                  // categoría + switches en otra (antes eran 4 filas con media tarjeta vacía).
-                  gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-                  gridTemplateAreas:
-                    '"img img prod prod prod prod" "of of reg reg sav sav" "cat cat prom prom vis vis"',
-                }
-              : {
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gridTemplateAreas: '"img prod prod" "of reg sav" "cat prom vis"',
-                }),
-            ...(width === 900
-              ? {
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  borderRadius: 2,
-                  bgcolor: 'background.paper',
-                }
-              : {
-                  // Teléfono: cada producto es una tarjeta suelta, no un renglón con raya.
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  borderRadius: 3,
-                  bgcolor: 'background.paper',
-                  boxShadow: '0 1px 2px rgba(15,23,42,.05)',
-                  mx: 1,
-                  my: 1,
-                  p: 0.75,
-                }),
+            rowGap: 0.5,
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gridTemplateAreas: '"prod prod prod" "of reg sav" "vis vis vis"',
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: '14px',
+            bgcolor: 'background.paper',
+            p: 1,
+            ...(width === 900 ? {} : { mx: 1, my: 1 }),
           },
-          // Foto más grande en tarjeta.
-          '& .catalog-thumb': { width: 60, height: 60, borderRadius: 2 },
-          // Los tres precios como fichas: oferta resaltada, regular tachado, ahorro en verde.
-          '& tbody tr > td:nth-of-type(3), & tbody tr > td:nth-of-type(4), & tbody tr > td:nth-of-type(5)':
-            {
-              bgcolor: 'action.hover',
-              borderRadius: 2,
-              py: 0.5,
-              px: 1,
-            },
-          '& tbody tr > td:nth-of-type(3) input': {
-            fontWeight: 800,
-            fontSize: 17,
-            color: 'primary.main',
-          },
-          '& tbody tr > td:nth-of-type(4) input': {
-            textDecoration: 'line-through',
-            color: 'text.secondary',
-          },
-          '& tbody tr > td:nth-of-type(5) input': { fontWeight: 700, color: 'success.main' },
-          // Switches: etiqueta y switch centrados, pegados.
-          '& tbody tr > td:nth-of-type(7), & tbody tr > td:nth-of-type(8)': {
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            py: 0.25,
-          },
-          '& tbody tr > td': {
+          '& tbody tr > *': {
             display: 'block',
             width: 'auto',
             minWidth: 0,
+            px: 0.5,
+            py: 0.5,
             borderBottom: 0,
           },
           ...Object.fromEntries(
-            ['img', 'prod', 'of', 'reg', 'sav', 'cat', 'prom', 'vis'].map((area, i) => [
-              `& tbody tr > td:nth-of-type(${i + 1}):not([colspan])`,
+            ['prod', 'of', 'reg', 'sav', 'vis'].map((area, i) => [
+              `& tbody tr > :nth-child(${i + 1}):not([colspan])`,
               { gridArea: area },
             ])
           ),
-          '& tbody tr > td:nth-of-type(2)': { pr: 5 }, // aire para la papelera
-          '& tbody tr > td:nth-of-type(9)': { position: 'absolute', top: 4, right: 4, p: 0 },
+          // Los tres precios como fichas.
+          [`& tbody tr > ${PRICE_COLUMNS}:not([colspan])`]: {
+            bgcolor: 'action.hover',
+            borderRadius: '10px',
+            px: 1,
+          },
+          '& tbody tr > :nth-child(2) input': { fontWeight: 700, fontSize: 15 },
           // En 2 por fila el arrastre (lista vertical) no funciona: se ordena en pantalla grande.
           ...(width === 900 ? { '& [aria-label^="Mover "]': { display: 'none' } } : {}),
           '& tbody td[data-label]::before': {
             content: 'attr(data-label)',
             display: 'block',
             mb: 0.25,
-            fontSize: 10,
+            fontSize: 10.5,
             fontWeight: 700,
             letterSpacing: '0.05em',
             textTransform: 'uppercase',
@@ -249,11 +216,10 @@ export function CatalogTable({
         >
           <TableHead>
             <TableRow>
-              {COLUMNS.map((c, i) => (
+              {COLUMNS.map((c) => (
                 <TableCell
-                  key={i}
-                  sx={cell}
-                  align={c.center ? 'center' : undefined}
+                  key={c.label}
+                  scope="col"
                 >
                   {c.label}
                 </TableCell>
@@ -302,12 +268,10 @@ export function CatalogTable({
           justifyContent="space-between"
           gap={2}
           flexWrap="wrap"
-          sx={{ px: 2.25, py: 1.5 }}
+          sx={{ px: 2.25, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}
         >
           <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontVariantNumeric: 'tabular-nums' }}
+            sx={{ fontSize: 12.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
           >
             {total} productos · página {page} de {pages}
             {fetching ? ' · cargando…' : ''}

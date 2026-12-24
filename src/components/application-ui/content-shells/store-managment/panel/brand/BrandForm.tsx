@@ -1,40 +1,45 @@
 'use client';
 
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import AvatarUploadLogo from '@/components/application-ui/upload/avatar/avatar-upload-logo';
 import type { Store } from '@/services/store.service';
 import { zodResolver } from '@hookform/resolvers/zod';
-import BrandingWatermarkOutlined from '@mui/icons-material/BrandingWatermarkOutlined';
-import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
-import SaveOutlined from '@mui/icons-material/SaveOutlined';
-import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
-import TextFieldsOutlined from '@mui/icons-material/TextFieldsOutlined';
 import {
   Alert,
+  alpha,
   Autocomplete,
   Avatar,
   Box,
   Button,
   CircularProgress,
-  Divider,
-  MenuItem,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { Controller, FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  Controller,
+  FormProvider,
+  useForm,
+  useFormContext,
+  useFormState,
+  useWatch,
+} from 'react-hook-form';
 import toast from 'react-hot-toast';
-import { PanelCard, SectionHeader, StatusPill } from '../../panel-kit';
+import { FilterPill, kitButton, PanelCard, Segmented, StatusPill } from '../../panel-kit';
+import { SectionActions as HeaderActions } from '../../SectionFrame';
 import {
   brandSchema,
   buildBrandValues,
   COLOR_FIELDS,
+  COLOR_NAMES,
   HEADER_STYLE_LABEL,
+  isLowContrast,
   type BrandFormValues,
+  type HeaderStyle,
 } from './brand-form';
-import BrandPhonePreview from './BrandPhonePreview';
+import BrandPhonePreview, { type PreviewView } from './BrandPhonePreview';
 import ColorField from './ColorField';
+import LogoInput from './LogoInput';
 
 /** Una marca del catálogo, con lo que esta pantalla lee de ella. */
 export interface BrandOption {
@@ -46,22 +51,44 @@ export interface BrandOption {
 
 const optionId = (brand: BrandOption) => String(brand._id ?? brand.id ?? '');
 
-function Labeled({
-  label,
-  description,
-  children,
+const HEADER_STYLES = Object.entries(HEADER_STYLE_LABEL) as [HeaderStyle, string][];
+
+const PREVIEW_VIEWS: ReadonlyArray<{ value: PreviewView; label: string }> = [
+  { value: 'form', label: 'Formulario' },
+  { value: 'coupon', label: 'Cupón' },
+];
+
+const labelSx = { display: 'block', fontSize: 12.5, fontWeight: 600, mb: 0.75 } as const;
+const hintSx = { fontSize: 12, color: 'text.secondary', mt: 0.75, lineHeight: 1.45 } as const;
+const inputSx = {
+  '& .MuiOutlinedInput-root': { borderRadius: '12px' },
+  '& .MuiInputBase-input': { fontSize: 13.5 },
+} as const;
+
+/** Título de tarjeta con su aclaración debajo y, si hace falta, una acción a la derecha. */
+function CardHead({
+  title,
+  hint,
+  action,
 }: {
-  label: string;
-  description: string;
-  children: ReactNode;
+  title: string;
+  hint?: string;
+  action?: ReactNode;
 }) {
   return (
-    <Box>
-      <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>{label}</Typography>
-      <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mb: 1, lineHeight: 1.45 }}>
-        {description}
-      </Typography>
-      {children}
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25 }}>
+      <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
+        <Typography
+          component="h2"
+          sx={{ m: 0, fontSize: 14.5, fontWeight: 700 }}
+        >
+          {title}
+        </Typography>
+        {hint && (
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.25 }}>{hint}</Typography>
+        )}
+      </Box>
+      {action}
     </Box>
   );
 }
@@ -122,20 +149,16 @@ function BrandSelect({
                   variant="rounded"
                   sx={{ width: 28, height: 28, bgcolor: 'action.hover', flexShrink: 0 }}
                 />
-                <Typography
-                  variant="body2"
-                  fontWeight={500}
-                >
-                  {brand.name}
-                </Typography>
+                <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{brand.name}</Typography>
               </Box>
             )}
             renderInput={(params) => (
               <TextField
                 {...params}
-                placeholder={loading ? 'Cargando marcas…' : 'Sin marca. Buscar marca…'}
+                placeholder={loading ? 'Cargando marcas…' : 'Sin marca'}
                 size="small"
-                inputProps={{ ...params.inputProps, 'aria-label': 'Marca' }}
+                sx={inputSx}
+                inputProps={{ ...params.inputProps, 'aria-label': 'Marca del catálogo' }}
               />
             )}
           />
@@ -145,51 +168,176 @@ function BrandSelect({
   );
 }
 
-function LogoInput() {
+/** Los cinco colores, "Restaurar colores" y el aviso cuando el botón no se lee. */
+function ColorsCard() {
+  const { control, resetField } = useFormContext<BrandFormValues>();
+  const { dirtyFields } = useFormState({ control, name: COLOR_NAMES });
+  const [primary, textOnPrimary] = useWatch({ control, name: ['primaryColor', 'textOnPrimary'] });
+  const touched = COLOR_NAMES.some((name) => dirtyFields[name]);
+
+  return (
+    <PanelCard sx={{ p: 2.5 }}>
+      <CardHead
+        title="Colores"
+        hint="Toca un color para cambiarlo. La vista previa se actualiza sola."
+        action={
+          <Button
+            sx={kitButton.outline}
+            disabled={!touched}
+            // Vuelven a los colores guardados de la tienda; el resto del formulario no se toca.
+            onClick={() => COLOR_NAMES.forEach((name) => resetField(name))}
+          >
+            Restaurar colores
+          </Button>
+        }
+      />
+      <Box
+        sx={{
+          mt: 2,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(270px, 100%), 1fr))',
+          gap: 1.25,
+        }}
+      >
+        {COLOR_FIELDS.map((color) => (
+          <ColorField
+            key={color.name}
+            {...color}
+          />
+        ))}
+      </Box>
+      {isLowContrast(primary, textOnPrimary) && (
+        <Box
+          role="status"
+          sx={{
+            mt: 1.5,
+            px: 1.75,
+            py: 1.5,
+            borderRadius: '12px',
+            border: '1px solid',
+            borderColor: (theme) => alpha(theme.palette.warning.main, 0.45),
+            bgcolor: (theme) => alpha(theme.palette.warning.main, 0.12),
+            fontSize: 13,
+            lineHeight: 1.45,
+          }}
+        >
+          <Box
+            component="span"
+            sx={{ fontWeight: 700 }}
+          >
+            El texto del botón casi no se lee.
+          </Box>{' '}
+          Elige un color de texto más claro o más oscuro que el color principal.
+        </Box>
+      )}
+    </PanelCard>
+  );
+}
+
+/** Texto registrado sin controlar: escribir no repinta el formulario. */
+function TextInput({
+  name,
+  label,
+  hint,
+}: {
+  name: 'ctaText' | 'footerText';
+  label: string;
+  hint: string;
+}) {
+  const { register } = useFormContext<BrandFormValues>();
+  const { ref, ...field } = register(name);
+  const id = `brand-${name}`;
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography
+        component="label"
+        htmlFor={id}
+        sx={labelSx}
+      >
+        {label}
+      </Typography>
+      <TextField
+        id={id}
+        fullWidth
+        size="small"
+        inputRef={ref}
+        sx={inputSx}
+        {...field}
+      />
+      <Typography sx={hintSx}>{hint}</Typography>
+    </Box>
+  );
+}
+
+/** Los cuatro estilos a la vista: se elige tocando, sin abrir un desplegable. */
+function HeaderStylePicker() {
   const { control } = useFormContext<BrandFormValues>();
   return (
     <Controller
-      name="logo"
+      name="headerStyle"
       control={control}
       render={({ field }) => (
-        <AvatarUploadLogo
-          label="Logo de la tienda"
-          imagesOnly
-          initialUrl={field.value.url}
-          // Quitar el logo llega como (null, ''): se guarda vacío, no se ignora.
-          onSelect={(file, url) => field.onChange({ url: url || '', file })}
-        />
+        <Box
+          role="group"
+          aria-label="Estilo del encabezado"
+        >
+          <Typography sx={{ ...labelSx, mt: 2 }}>Estilo del encabezado</Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {HEADER_STYLES.map(([value, label]) => (
+              <FilterPill
+                key={value}
+                label={label}
+                active={field.value === value}
+                onClick={() => field.onChange(value)}
+              />
+            ))}
+          </Box>
+          <Typography sx={hintSx}>
+            Se guarda con la tienda. Las plantillas de hoy todavía no lo usan, así que por ahora
+            sólo cambia esta vista previa.
+          </Typography>
+        </Box>
       )}
     />
   );
 }
 
-/** Texto registrado sin controlar: escribir no repinta el formulario. */
-function TextInput({ name, label }: { name: 'ctaText' | 'footerText'; label: string }) {
-  const { register } = useFormContext<BrandFormValues>();
-  const { ref, ...field } = register(name);
+function PreviewCard({ storeName }: { storeName?: string }) {
+  const [view, setView] = useState<PreviewView>('form');
+  const values = useWatch<BrandFormValues>() as BrandFormValues;
+
   return (
-    <TextField
-      fullWidth
-      size="small"
-      inputRef={ref}
-      inputProps={{ 'aria-label': label }}
-      {...field}
-    />
+    <PanelCard sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
+      <CardHead
+        title="Vista previa"
+        action={
+          <Segmented
+            value={view}
+            onChange={(next) => setView(next)}
+            options={PREVIEW_VIEWS}
+            ariaLabel="Qué mostrar en la vista previa"
+          />
+        }
+      />
+      <BrandPhonePreview
+        values={values}
+        view={view}
+        storeName={storeName}
+      />
+      <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+        Refleja cada cambio: colores, frase, pie y estilo del encabezado.
+      </Typography>
+    </PanelCard>
   );
 }
 
-function LivePreview() {
-  const values = useWatch<BrandFormValues>() as BrandFormValues;
-  return <BrandPhonePreview values={values} />;
-}
-
 /**
- * Formulario de "Marca y arte". No sabe de red: recibe la tienda y las marcas,
- * y entrega los valores a guardar.
+ * Formulario de "Marca y colores". No sabe de red: recibe la tienda y las
+ * marcas, y entrega los valores a guardar.
  */
 export default function BrandForm({
   store,
+  storeName,
   brands,
   brandsLoading,
   brandsFailed,
@@ -197,6 +345,8 @@ export default function BrandForm({
   onSubmit,
 }: {
   store: Pick<Store, 'mmsTheme' | 'brand'>;
+  /** Nombre de la tienda, para el encabezado de la vista previa. */
+  storeName?: string;
   brands: BrandOption[];
   brandsLoading: boolean;
   brandsFailed: boolean;
@@ -237,208 +387,100 @@ export default function BrandForm({
 
   return (
     <FormProvider {...form}>
-      <Box sx={{ p: { xs: 2, sm: 3 } }}>
+      <HeaderActions>
+        <StatusPill
+          label={isDirty ? 'Tienes cambios sin guardar' : 'Todo está guardado'}
+          tone={isDirty ? 'warning' : 'neutral'}
+        />
+        <Button
+          onClick={() => form.reset(storeValues)}
+          disabled={!isDirty || saving}
+          sx={kitButton.outline}
+        >
+          Descartar
+        </Button>
+        <Button
+          sx={kitButton.primary}
+          onClick={submit}
+          disabled={!isDirty || saving}
+          startIcon={
+            saving ? (
+              <CircularProgress
+                size={16}
+                color="inherit"
+              />
+            ) : undefined
+          }
+        >
+          {saving ? 'Guardando…' : 'Guardar cambios'}
+        </Button>
+      </HeaderActions>
+
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 340px' },
+          gap: 2,
+          alignItems: 'start',
+        }}
+      >
         <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ sm: 'center' }}
-          justifyContent="space-between"
-          spacing={2}
-          sx={{ mb: 2 }}
+          gap={2}
+          sx={{ minWidth: 0 }}
         >
-          <Box>
-            <Typography
-              variant="h6"
-              fontWeight={700}
-            >
-              Marca y arte
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mt: 0.25 }}
-            >
-              Marca, logo, colores y textos de los mensajes y formularios del cliente
-            </Typography>
-          </Box>
-          <Stack
-            direction="row"
-            alignItems="center"
-            spacing={1}
-            sx={{ flexShrink: 0 }}
-          >
-            {isDirty && (
-              <>
-                <StatusPill
-                  label="Cambios sin guardar"
-                  tone="warning"
+          <PanelCard sx={{ p: 2.5 }}>
+            <CardHead
+              title="Marca y logo"
+              hint="El logo sale arriba del formulario y en los mensajes con imagen."
+            />
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 2 }}>
+              <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+                <Typography sx={labelSx}>Marca del catálogo</Typography>
+                <BrandSelect
+                  brands={brands}
+                  loading={brandsLoading}
+                  failed={brandsFailed}
                 />
-                <Button
-                  onClick={() => form.reset(storeValues)}
-                  disabled={saving}
-                  sx={{ color: 'text.secondary' }}
-                >
-                  Descartar
-                </Button>
-              </>
-            )}
-            <Button
-              variant="contained"
-              disableElevation
-              onClick={submit}
-              disabled={!isDirty || saving}
-              startIcon={
-                saving ? (
-                  <CircularProgress
-                    size={16}
-                    color="inherit"
-                  />
-                ) : (
-                  <SaveOutlined sx={{ fontSize: 18 }} />
-                )
-              }
-            >
-              {saving ? 'Guardando…' : 'Guardar cambios'}
-            </Button>
-          </Stack>
-        </Stack>
-
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', lg: '1fr 250px' },
-            gap: 1.5,
-            alignItems: 'start',
-          }}
-        >
-          <Stack spacing={1.5}>
-            <PanelCard>
-              <SectionHeader
-                icon={<BrandingWatermarkOutlined sx={{ fontSize: 18, color: 'primary.main' }} />}
-                title="Marca y logo"
-              />
-              <Stack
-                spacing={2.5}
-                sx={{ p: 2.25 }}
-              >
-                <Labeled
-                  label="Marca"
-                  description="Asocia esta tienda a una marca del catálogo. Vacía el campo para quitarla."
-                >
-                  <BrandSelect
-                    brands={brands}
-                    loading={brandsLoading}
-                    failed={brandsFailed}
-                  />
-                </Labeled>
-                <Divider />
-                <Labeled
-                  label="Logo para mensajes"
-                  description="Aparece en el encabezado del formulario del cliente y en los MMS."
-                >
-                  <LogoInput />
-                </Labeled>
-              </Stack>
-            </PanelCard>
-
-            <PanelCard>
-              <SectionHeader
-                icon={<PaletteOutlined sx={{ fontSize: 18, color: 'primary.main' }} />}
-                title="Colores"
-              />
-              <Box
-                sx={{
-                  p: 2.25,
-                  display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-                  gap: 2.5,
-                }}
-              >
-                {COLOR_FIELDS.map((color) => (
-                  <ColorField
-                    key={color.name}
-                    {...color}
-                  />
-                ))}
-              </Box>
-            </PanelCard>
-
-            <PanelCard>
-              <SectionHeader
-                icon={<TextFieldsOutlined sx={{ fontSize: 18, color: 'primary.main' }} />}
-                title="Textos y estilo"
-              />
-              <Stack
-                spacing={2.5}
-                sx={{ p: 2.25 }}
-              >
-                <Labeled
-                  label="Texto CTA"
-                  description="Instrucción que aparece sobre el código del cupón."
-                >
-                  <TextInput
-                    name="ctaText"
-                    label="Texto CTA"
-                  />
-                </Labeled>
-                <Labeled
-                  label="Texto del pie"
-                  description="Se muestra al pie del formulario y de los mensajes."
-                >
-                  <TextInput
-                    name="footerText"
-                    label="Texto del pie"
-                  />
-                </Labeled>
-                <Labeled
-                  label="Estilo del encabezado"
-                  description="Se guarda con la tienda, pero las plantillas actuales todavía no lo usan: hoy no cambia lo que ve el cliente."
-                >
-                  <Controller
-                    name="headerStyle"
-                    control={form.control}
-                    render={({ field: { ref, ...field } }) => (
-                      <TextField
-                        select
-                        size="small"
-                        inputRef={ref}
-                        inputProps={{ 'aria-label': 'Estilo del encabezado' }}
-                        sx={{ minWidth: 180 }}
-                        {...field}
-                      >
-                        {Object.entries(HEADER_STYLE_LABEL).map(([value, label]) => (
-                          <MenuItem
-                            key={value}
-                            value={value}
-                          >
-                            {label}
-                          </MenuItem>
-                        ))}
-                      </TextField>
-                    )}
-                  />
-                </Labeled>
-              </Stack>
-            </PanelCard>
-          </Stack>
-
-          <Box sx={{ position: { lg: 'sticky' }, top: { lg: 88 } }}>
-            <PanelCard>
-              <SectionHeader
-                icon={<SmartphoneOutlined sx={{ fontSize: 18, color: 'text.secondary' }} />}
-                title="Vista previa"
-              />
-              <Box sx={{ p: 2.25, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <LivePreview />
-                <Typography
-                  variant="caption"
-                  color="text.disabled"
-                  sx={{ mt: 2, lineHeight: 1.5, textAlign: 'center' }}
-                >
-                  Maqueta de referencia: muestra logo, colores y textos mientras los cambias.
+                <Typography sx={hintSx}>
+                  Déjalo vacío si la tienda no es de ninguna marca. Si la tienda no tiene logo, se
+                  usa el de la marca.
                 </Typography>
               </Box>
-            </PanelCard>
-          </Box>
+              <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+                <LogoInput />
+              </Box>
+            </Box>
+          </PanelCard>
+
+          <ColorsCard />
+
+          <PanelCard sx={{ p: 2.5 }}>
+            <CardHead title="Textos" />
+            <Box
+              sx={{
+                mt: 1.75,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
+                gap: 1.75,
+              }}
+            >
+              <TextInput
+                name="ctaText"
+                label="Frase del cupón"
+                hint="Lo que lee la cajera encima del código."
+              />
+              <TextInput
+                name="footerText"
+                label="Texto al pie"
+                hint="Sale al final del formulario y del cupón."
+              />
+            </Box>
+            <HeaderStylePicker />
+          </PanelCard>
+        </Stack>
+
+        <Box sx={{ position: { lg: 'sticky' }, top: { lg: 88 }, minWidth: 0 }}>
+          <PreviewCard storeName={storeName} />
         </Box>
       </Box>
     </FormProvider>

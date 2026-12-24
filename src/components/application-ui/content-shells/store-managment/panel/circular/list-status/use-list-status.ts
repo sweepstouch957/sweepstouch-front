@@ -28,7 +28,7 @@ export function useRetryImportJob(onDone: () => void) {
     onSuccess: () => {
       onDone();
       toast.success(
-        'Reintentando: los robots vuelven a leer el arte. Se ve avanzar en la oficina.'
+        'Reintentando: la IA vuelve a leer el arte. El aviso desaparece cuando termine.'
       );
     },
     onError: (e: any) => toast.error(errMsg(e, 'No se pudo reintentar')),
@@ -43,7 +43,7 @@ export function useRulingPreview(onOpen: (url: string, title: string) => void) {
       return (await circularService.getPreviewImage(r.id)).url;
     },
     onSuccess: (url, r) => onOpen(url, r?.title || 'Flyer vigente'),
-    onError: (e: any) => toast.error(errMsg(e, 'No se pudo abrir el flyer vigente')),
+    onError: (e: any) => toast.error(errMsg(e, 'No se pudo abrir el flyer de hoy')),
   });
 }
 
@@ -69,21 +69,23 @@ export function useAgentsFix(storeSlug: string) {
       return { ...v, audit };
     },
     onSuccess: (v) => {
-      const done = `Yami: ${v.inCircular} del flyer visibles · ${v.hidden} ocultados${
-        v.duplicates ? ` · ${v.duplicates} duplicados quitados` : ''
+      const done = `Listo: ${v.inCircular} del flyer visibles · ${v.hidden} ocultados${
+        v.duplicates ? ` · ${v.duplicates} repetidos quitados` : ''
       }.`;
       if (v.audit === 'failed')
-        toast(`${done} La auditoría de Vanessa no arrancó: córrela desde Agentes IA.`, {
+        toast(`${done} La revisión página por página no arrancó: pídela en Ajustes → Avanzado.`, {
           icon: '⚠️',
           duration: 9000,
         });
       else
         toast.success(
-          v.audit === 'running' ? `${done} Vanessa sigue auditando: míralo en Agentes IA.` : done,
+          v.audit === 'running'
+            ? `${done} La IA sigue revisando página por página; lo dudoso sale en «Hoy».`
+            : done,
           { duration: 9000 }
         );
     },
-    onError: (e: any) => toast.error(errMsg(e, 'No se pudo arrancar a los agentes')),
+    onError: (e: any) => toast.error(errMsg(e, 'La IA no pudo empezar el arreglo')),
     // También si falla a medias: la limpieza de Asta pudo haber cambiado productos.
     onSettled: refresh,
   });
@@ -98,15 +100,15 @@ export function useFixEndOfDay(storeSlug: string) {
     onSuccess: (v) => {
       refresh();
       if (!v.fixed.length)
-        toast.success('Las fechas ya terminan a las 23:59 de Nueva York: nada que corregir');
+        toast.success('Las fechas ya terminan a las 11:59 pm de Nueva York: nada que corregir');
       else
         toast.success(
-          `Vigencia corregida en ${v.fixed.length} (hasta las 23:59 NY)${
+          `Fechas corregidas en ${v.fixed.length} (hasta las 11:59 pm de Nueva York)${
             v.fixed.some((f) => f.revived) ? ' · productos de vuelta en la lista' : ''
           }`,
           { duration: 8000 }
         );
     },
-    onError: (e: any) => toast.error(errMsg(e, 'No se pudo corregir la vigencia')),
+    onError: (e: any) => toast.error(errMsg(e, 'No se pudieron corregir las fechas')),
   });
 }

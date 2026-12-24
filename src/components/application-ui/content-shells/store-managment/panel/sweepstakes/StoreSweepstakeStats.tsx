@@ -1,109 +1,57 @@
 'use client';
 
-import GroupRounded from '@mui/icons-material/GroupRounded';
-import PersonAddRounded from '@mui/icons-material/PersonAddRounded';
-import PersonRounded from '@mui/icons-material/PersonRounded';
-import TrendingUpRounded from '@mui/icons-material/TrendingUpRounded';
-import {
-  Alert,
-  alpha,
-  Avatar,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Grid,
-  Skeleton,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import type { ReactNode } from 'react';
+import { useActiveSweepstake } from '@/components/application-ui/active-sweeptake/use-active-sweepstake';
+import { Alert, Button, Stack } from '@mui/material';
+import { useState } from 'react';
+import { StatRow, StatTile } from '../../panel-kit';
+import { num } from './constants';
+import DailyRegistrationsCard from './DailyRegistrationsCard';
+import MethodShareCard from './MethodShareCard';
 import RecentParticipationsTable from './RecentParticipationsTable';
-import StatsCharts from './StatsCharts';
-import StatsFilterBar from './StatsFilterBar';
+import StatsToolbar, { type Scope } from './StatsToolbar';
 import { useStoreSweepstakeStats } from './use-store-sweepstake-stats';
-
-function StatCard({
-  label,
-  value,
-  sub,
-  icon,
-  color,
-  loading,
-}: {
-  label: string;
-  value: number;
-  sub?: string;
-  icon: ReactNode;
-  color: string;
-  loading?: boolean;
-}) {
-  return (
-    <Card
-      variant="outlined"
-      sx={{
-        borderLeft: `4px solid ${color}`,
-        height: '100%',
-        transition: 'border-color 0.2s, background-color 0.2s',
-        '&:hover': { borderColor: color, bgcolor: alpha(color, 0.04) },
-      }}
-    >
-      <CardContent sx={{ py: 2, px: 2.5 }}>
-        <Stack direction="row"
-alignItems="flex-start"
-justifyContent="space-between"
-mb={1}>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            fontWeight={600}
-            textTransform="uppercase"
-            letterSpacing={0.5}
-          >
-            {label}
-          </Typography>
-          <Avatar sx={{ width: 32, height: 32, bgcolor: alpha(color, 0.12), color }}>{icon}</Avatar>
-        </Stack>
-        <Typography variant="h4"
-fontWeight={800}
-color="text.primary">
-          {loading ? <Skeleton width={60} /> : value.toLocaleString('es')}
-        </Typography>
-        {sub && (
-          <Typography variant="caption"
-color="text.secondary"
-display="block"
-mt={0.25}>
-            {loading ? <Skeleton width={80} /> : sub}
-          </Typography>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-const share = (part: number, total: number) =>
-  total ? `${((part / total) * 100).toFixed(0)}% del total` : undefined;
 
 interface Props {
   storeId: string;
-  /** Con sorteo: sólo ese. Sin sorteo: todos los de la tienda. */
-  sweepstakeId?: string;
 }
 
-export default function StoreSweepstakeStats({ storeId, sweepstakeId }: Props) {
-  const theme = useTheme();
-  const stats = useStoreSweepstakeStats(storeId, sweepstakeId);
+/**
+ * Cuánta gente se registra: pestañas de sorteo y período, los 4 números, el
+ * gráfico por día, por dónde entran y los últimos registros. Todo sale del
+ * mismo filtro, así los bloques nunca se contradicen.
+ */
+export default function StoreSweepstakeStats({ storeId }: Props) {
+  const active = useActiveSweepstake(storeId);
+  const [pickedScope, setPickedScope] = useState<Scope>('active');
+  // Sin sorteo activo no hay "sólo el activo": se muestran todos. Mientras carga
+  // no se sabe, así que la pestaña elegida no cambia (ni se pide nada todavía).
+  const hasActive = active.isLoading || !!active.currentId;
+  const scope: Scope = hasActive ? pickedScope : 'all';
+
+  const stats = useStoreSweepstakeStats(
+    storeId,
+    scope === 'active' ? active.currentId : undefined,
+    !active.isLoading
+  );
+
+  /** Mientras carga o si falló no se pinta un cero que parezca real. */
+  const shown = (value: number) =>
+    stats.loadingMetrics || stats.metricsError ? '—' : num(value);
 
   return (
-    <Box>
-      <StatsFilterBar
-        scopeLabel={sweepstakeId ? 'Sólo el sorteo activo' : 'Todos los sorteos de la tienda'}
+    <Stack gap={2}>
+      <StatsToolbar
+        scope={scope}
+        onScopeChange={setPickedScope}
+        hasActiveSweepstake={hasActive}
+        period={stats.period}
+        onPeriodChange={stats.setPeriod}
         dateRange={stats.dateRange}
         onDateRangeChange={stats.setDateRange}
         method={stats.method}
         onMethodChange={stats.setMethod}
+        hasExtraFilters={stats.hasExtraFilters}
+        onResetFilters={stats.resetFilters}
         onExport={stats.exportCsv}
         exporting={stats.exporting}
       />
@@ -111,82 +59,70 @@ export default function StoreSweepstakeStats({ storeId, sweepstakeId }: Props) {
       {stats.metricsError && (
         <Alert
           severity="error"
-          sx={{ mb: 3 }}
           action={
-            <Button color="inherit"
-size="small"
-onClick={() => stats.retryMetrics()}>
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => stats.retryMetrics()}
+            >
               Reintentar
             </Button>
           }
         >
-          No se pudieron cargar las métricas. Los números de abajo no son reales hasta que carguen.
+          No se pudieron cargar los registros. Vuelve a intentarlo.
         </Alert>
       )}
 
-      <Grid container
-spacing={2}
-mb={3}>
-        <Grid item
-xs={6}
-md={3}>
-          <StatCard
-            label="Total participantes"
-            value={stats.total}
-            icon={<GroupRounded fontSize="small" />}
-            color={theme.palette.primary.main}
-            loading={stats.loadingMetrics}
-            sub="En el período seleccionado"
-          />
-        </Grid>
-        <Grid item
-xs={6}
-md={3}>
-          <StatCard
-            label="Usuarios nuevos"
-            value={stats.newUsers}
-            icon={<PersonAddRounded fontSize="small" />}
-            color={theme.palette.success.main}
-            loading={stats.loadingMetrics}
-            sub={share(stats.newUsers, stats.total)}
-          />
-        </Grid>
-        <Grid item
-xs={6}
-md={3}>
-          <StatCard
-            label="Usuarios existentes"
-            value={stats.existingUsers}
-            icon={<PersonRounded fontSize="small" />}
-            color={theme.palette.warning.main}
-            loading={stats.loadingMetrics}
-            sub={share(stats.existingUsers, stats.total)}
-          />
-        </Grid>
-        <Grid item
-xs={6}
-md={3}>
-          <StatCard
-            label="Métodos utilizados"
-            value={stats.byMethod.length}
-            icon={<TrendingUpRounded fontSize="small" />}
-            color={theme.palette.primary.dark}
-            loading={stats.loadingMetrics}
-            sub="Canales de registro"
-          />
-        </Grid>
-      </Grid>
+      <StatRow min={180}>
+        <StatTile
+          label="Registros"
+          value={shown(stats.total)}
+          hint={
+            stats.period === 'custom'
+              ? 'En las fechas elegidas'
+              : 'En el período elegido, hoy incluido'
+          }
+        />
+        <StatTile
+          label="Clientes nuevos"
+          value={shown(stats.newUsers)}
+          hint="Primera vez en la base"
+        />
+        <StatTile
+          label="Ya registrados"
+          value={shown(stats.existingUsers)}
+          hint="Volvieron a participar"
+        />
+        <StatTile
+          label="Promedio por día"
+          value={shown(stats.dailyAverage)}
+          hint={`Ayer: ${stats.yesterday === null ? '—' : num(stats.yesterday)}`}
+        />
+      </StatRow>
 
-      <StatsCharts
-        daily={stats.daily}
-        byMethod={stats.byMethod}
-        loadingDaily={stats.loadingDaily}
-        loadingMetrics={stats.loadingMetrics}
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        alignItems="stretch"
+        gap={2}
+      >
+        <DailyRegistrationsCard
+          points={stats.daily}
+          loading={stats.loadingDaily}
+          error={stats.dailyError}
+          onRetry={() => stats.retryDaily()}
+        />
+        <MethodShareCard
+          byMethod={stats.byMethod}
+          loading={stats.loadingMetrics}
+        />
+      </Stack>
+
+      <RecentParticipationsTable
+        rows={stats.recent}
+        total={stats.total}
+        loading={stats.loadingMetrics}
       />
-
-      <RecentParticipationsTable rows={stats.recent}
-total={stats.total}
-loading={stats.loadingMetrics} />
-    </Box>
+    </Stack>
   );
 }

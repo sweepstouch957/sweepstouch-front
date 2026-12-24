@@ -1,11 +1,10 @@
 'use client';
 
 /**
- * Poner a los agentes a trabajar sobre un flyer que todavía no salió. Se monta al abrir
+ * «Revisar otra vez con IA»: la IA vuelve a mirar un flyer que todavía no salió. Se monta al abrir
  * (`{group && <AgentsDialog/>}`): el form arranca con sus valores por defecto cada vez.
  */
 import type { UpcomingGroup } from '@/services/circular';
-import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import {
   Button,
   Checkbox,
@@ -73,10 +72,7 @@ export default function AgentsDialog({
       fullWidth
       PaperProps={{ component: 'form', onSubmit: handleSubmit(onSubmit) }}
     >
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <SmartToyOutlinedIcon color="primary" />
-        Revisar con los agentes
-      </DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>Revisar otra vez con IA</DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"
@@ -92,8 +88,8 @@ export default function AgentsDialog({
           disabled={pending}
           label={
             <>
-              <b>Yuno</b> vuelve a leer el arte por secciones y suma los productos que la primera
-              lectura se saltó. Lo que ya está no se toca.
+              <b>Buscar productos que falten.</b> Vuelve a leer el flyer por secciones y suma los
+              que la primera lectura se saltó. Lo que ya está no se toca.
             </>
           }
         />
@@ -101,8 +97,8 @@ export default function AgentsDialog({
           variant="body2"
           sx={{ mt: 1.5 }}
         >
-          <b>Vanessa</b> coteja precios, nombres y letra chica contra el arte. Lo seguro lo corrige;
-          lo dudoso queda en Agentes IA para decidir.
+          <b>Siempre:</b> compara precios, nombres y letra chica con el flyer. Lo seguro lo corrige
+          sola; lo dudoso queda en Ajustes → «Avanzado · agentes de IA» para decidir.
         </Typography>
         <AgentCheck
           field={register('photos')}
@@ -110,9 +106,9 @@ export default function AgentsDialog({
           disabled={pending}
           label={
             <>
-              <b>Gauche</b> rehace TODAS las fotos de este flyer buscando cada producto en su página
-              (una por producto, tarda varios minutos). Si sólo son una o dos, mejor el ícono de
-              cámara en la card.
+              <b>Rehacer todas las fotos.</b> Busca cada producto en su página del flyer (tarda
+              varios minutos). Si sólo son una o dos, mejor toca el producto y elige «La foto no
+              es: buscar otra».
             </>
           }
         />
@@ -129,7 +125,7 @@ export default function AgentsDialog({
           variant="contained"
           disabled={pending}
         >
-          {pending ? 'Arrancando…' : 'A trabajar'}
+          {pending ? 'Empezando…' : 'Revisar'}
         </Button>
       </DialogActions>
     </Dialog>

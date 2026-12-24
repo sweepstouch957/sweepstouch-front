@@ -6,7 +6,7 @@
 import type { StoreProduct } from '@/services/circular';
 import { Button, TableCell, TextField, Tooltip, Typography } from '@mui/material';
 import { regularFromPrice } from '../domain/prices';
-import { cell, fmtDate } from '../shared';
+import { fmtDate } from '../shared';
 import type { PatchFn, PendingPatchFn, Revert } from './constants';
 
 type PriceField = 'price' | 'originalPrice' | 'savings';
@@ -51,10 +51,7 @@ export function PriceCell({
       : null;
 
   return (
-    <TableCell
-      sx={cell}
-      data-label={label}
-    >
+    <TableCell data-label={label}>
       <Tooltip
         placement="top"
         enterDelay={400}

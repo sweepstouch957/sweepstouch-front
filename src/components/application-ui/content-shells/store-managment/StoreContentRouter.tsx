@@ -5,10 +5,15 @@ import BlockRoundedIcon from '@mui/icons-material/BlockRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import SearchOffRoundedIcon from '@mui/icons-material/SearchOffRounded';
-import { Box, Typography } from '@mui/material';
 import dynamic from 'next/dynamic';
 import type { FC } from 'react';
-import { DEFAULT_SECTION, type StoreSection } from './sections';
+import { SectionFrame } from './SectionFrame';
+import {
+  CAMPAIGN_ACTION_LABELS,
+  DEFAULT_SECTION,
+  findGroupTitle,
+  type StoreSection,
+} from './sections';
 import { ContentLoadingSkeleton, ContentNotice, PanelSkeleton } from './StoreContentStates';
 
 // Cada panel se baja y se parsea sólo cuando se abre su pestaña. Antes se importaban los 18
@@ -22,9 +27,6 @@ const lazy = <P extends object>(load: () => Promise<{ default: FC<P> } | FC<P>>)
     { ssr: false, loading: () => <PanelSkeleton /> }
   );
 const StoreProfilePanel = lazy<any>(() => import('./panel/profile/StoreProfilePanel'));
-const ActiveSweepstakeCard = lazy<any>(() =>
-  import('../../active-sweeptake').then((m) => m.ActiveSweepstakeCard)
-);
 const PromoDashboard = lazy<any>(() =>
   import('../../tables/promos/panel').then((m) => m.PromoDashboard)
 );
@@ -42,16 +44,9 @@ const StoreEquipmentPanel = lazy<any>(() =>
   import('./panel/equipment/StoreEquipmentPanel').then((m) => m.StoreEquipmentPanel)
 );
 const StoreOptinPanel = lazy<any>(() => import('./panel/optin/StoreOptinPanel'));
-const StoreQuickbooksPanel = lazy<any>(() => import('./panel/quickbooks/StoreQuickbooksPanel'));
+const StoreSweepstakesPanel = lazy<any>(() => import('./panel/sweepstakes/StoreSweepstakesPanel'));
 const QrDuetMUI = lazy<any>(() => import('./panel/qr/QrContainer'));
-const StoreAudienceOverview = lazy<any>(() => import('./panel/sweepstakes/StoreAudienceOverview'));
-const StoreSweepstakeStats = lazy<any>(() => import('./panel/sweepstakes/StoreSweepstakeStats'));
-const OptinConfirmationCard = lazy<any>(() => import('./panel/sweepstakes/OptinConfirmationCard'));
-const CampaignHoldCard = lazy<any>(() => import('./panel/sweepstakes/CampaignHoldCard'));
-const WelcomeCouponsPanel = lazy<any>(() => import('./panel/welcome-coupons/WelcomeCouponsPanel'));
-const ReferralRewardsPanel = lazy<any>(
-  () => import('./panel/referral-rewards/ReferralRewardsPanel')
-);
+const RewardsPanel = lazy<any>(() => import('./panel/rewards/RewardsPanel'));
 const StoreBrandPanel = lazy<any>(() => import('./panel/brand/StoreBrandPanel'));
 const StoreCircularPanel = lazy<any>(() => import('./panel/circular/StoreCircularPanel'));
 
@@ -61,6 +56,8 @@ interface Props {
   /** El rol del usuario puede entrar a esta sección. */
   canAccess: boolean;
   action: string | null;
+  /** Pestaña inicial cuando se llega por el link de una sección que se juntó con otra. */
+  tab?: string;
   /** Entró a crear campaña en una tienda desactivada. */
   createBlocked: boolean;
   storeId: string;
@@ -71,6 +68,15 @@ interface Props {
   onGoToSection: (id: string) => void;
   /** Al terminar de crear una campaña se vuelve a la lista. */
   onCampaignCreated: () => void;
+  campaignActions: CampaignActions;
+}
+
+/** Formas de crear una campaña; las ofrece la cabecera de Campañas. */
+export interface CampaignActions {
+  create: () => void;
+  createRcs: () => void;
+  quick: () => void;
+  mmsGenerator: () => void;
 }
 
 /** Sender real de la tienda. Alimenta el sourceTn de la campaña, así que nunca
@@ -82,50 +88,52 @@ function getProviderPhoneNumber(store: Store): string {
 const SectionContent: FC<{
   sectionId: string;
   action: string | null;
+  tab?: string;
   storeId: string;
   store: Store;
   onCampaignCreated: () => void;
-}> = ({ sectionId, action, storeId, store, onCampaignCreated }) => {
+  onGoToSection: (id: string) => void;
+  campaignActions: CampaignActions;
+}> = ({
+  sectionId,
+  action,
+  tab,
+  storeId,
+  store,
+  onCampaignCreated,
+  onGoToSection,
+  campaignActions,
+}) => {
   switch (sectionId) {
     case 'campaigns':
       if (action === 'create-rcs') {
         return (
-          <Box
-            px={{ xs: 1, md: 2 }}
-            pt={2}
-            pb={4}
-          >
-            <RcsCampaignBuilder
-              storeId={storeId}
-              storeSlug={store.slug || ''}
-              storeName={store.name || ''}
-              phoneNumber={getProviderPhoneNumber(store)}
-              totalAudience={store.customerCount || 0}
-              onCreate={onCampaignCreated}
-            />
-          </Box>
+          <RcsCampaignBuilder
+            storeId={storeId}
+            storeSlug={store.slug || ''}
+            storeName={store.name || ''}
+            phoneNumber={getProviderPhoneNumber(store)}
+            totalAudience={store.customerCount || 0}
+            onCreate={onCampaignCreated}
+          />
         );
       }
       if (action === 'create') {
         return (
-          <Box
-            px={{ xs: 1, md: 2 }}
-            pt={2}
-          >
-            <CreateCampaignContainer
-              provider={store.provider}
-              phoneNumber={getProviderPhoneNumber(store)}
-              totalAudience={store.customerCount || 0}
-              storeId={storeId}
-              onCreate={onCampaignCreated}
-            />
-          </Box>
+          <CreateCampaignContainer
+            provider={store.provider}
+            phoneNumber={getProviderPhoneNumber(store)}
+            totalAudience={store.customerCount || 0}
+            storeId={storeId}
+            onCreate={onCampaignCreated}
+          />
         );
       }
       return (
         <CampaignsPanel
           storeId={storeId}
           storeName={store.name || ''}
+          actions={campaignActions}
         />
       );
 
@@ -154,14 +162,7 @@ const SectionContent: FC<{
           storeId={storeId}
           storeName={store.name}
           pricing={(store as any)?.pricing}
-        />
-      );
-
-    case 'quickbooks':
-      return (
-        <StoreQuickbooksPanel
-          storeId={storeId}
-          storeName={store.name}
+          initialTab={tab}
         />
       );
 
@@ -172,7 +173,6 @@ const SectionContent: FC<{
           storeName={store.name}
           provider={store.provider}
           slug={store.slug}
-          linktreeStoreSlug={store.linktreeStoreSlug}
         />
       );
 
@@ -206,51 +206,38 @@ const SectionContent: FC<{
 
     case 'general-info':
       return (
-        <Box p={3}>
-          <StoreProfilePanel store={store} />
-        </Box>
+        <StoreProfilePanel
+          store={store}
+          onGoToSection={onGoToSection}
+        />
       );
 
     case 'sweepstakes':
       return (
-        <Box p={3}>
-          <Typography
-            variant="h5"
-            gutterBottom
-          >
-            Sorteo
-          </Typography>
-          <ActiveSweepstakeCard storeId={storeId} />
-          <Box mt={4}>
-            <OptinConfirmationCard store={store} />
-          </Box>
-          <Box mt={4}>
-            <CampaignHoldCard store={store} />
-          </Box>
-          <Box mt={4}>
-            <StoreAudienceOverview storeId={storeId} />
-          </Box>
-          <Box mt={4}>
-            <StoreSweepstakeStats storeId={storeId} />
-          </Box>
-        </Box>
+        <StoreSweepstakesPanel
+          storeId={storeId}
+          onGoToSection={onGoToSection}
+        />
       );
 
     case 'welcome-coupons':
-      return <WelcomeCouponsPanel storeId={storeId} />;
-
-    case 'referral-rewards':
-      return <ReferralRewardsPanel storeId={storeId} />;
+      return (
+        <RewardsPanel
+          storeId={storeId}
+          initialTab={tab}
+        />
+      );
 
     case 'opt-in':
-      return <StoreOptinPanel storeId={storeId} />;
+      return (
+        <StoreOptinPanel
+          storeId={storeId}
+          store={store}
+        />
+      );
 
     case 'qr':
-      return (
-        <Box p={3}>
-          <QrDuetMUI storeId={storeId} />
-        </Box>
-      );
+      return <QrDuetMUI storeId={storeId} />;
 
     default:
       return null;
@@ -266,6 +253,7 @@ export const StoreContentRouter: FC<Props> = ({
   section,
   canAccess,
   action,
+  tab,
   createBlocked,
   storeId,
   store,
@@ -274,6 +262,7 @@ export const StoreContentRouter: FC<Props> = ({
   onRetry,
   onGoToSection,
   onCampaignCreated,
+  campaignActions,
 }) => {
   if (isLoading) return <ContentLoadingSkeleton />;
 
@@ -328,13 +317,24 @@ export const StoreContentRouter: FC<Props> = ({
     );
   }
 
+  const creating = section.id === 'campaigns' && action ? CAMPAIGN_ACTION_LABELS[action] : undefined;
+
   return (
-    <SectionContent
-      sectionId={section.id}
-      action={action}
-      storeId={storeId}
-      store={store}
-      onCampaignCreated={onCampaignCreated}
-    />
+    <SectionFrame
+      eyebrow={creating ? section.label : findGroupTitle(section.id)}
+      title={creating || section.label}
+      description={creating ? undefined : section.description}
+    >
+      <SectionContent
+        sectionId={section.id}
+        action={action}
+        tab={tab}
+        storeId={storeId}
+        store={store}
+        onCampaignCreated={onCampaignCreated}
+        onGoToSection={onGoToSection}
+        campaignActions={campaignActions}
+      />
+    </SectionFrame>
   );
 };

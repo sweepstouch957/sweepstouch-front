@@ -2,207 +2,153 @@
 
 import type { FilterStatsResponse } from '@/services/campaing.service';
 import { useScreenHelp } from '@/slices/screen-help';
-import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
-import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
-import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
-import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
-import HourglassEmptyRoundedIcon from '@mui/icons-material/HourglassEmptyRounded';
-import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
-import MonetizationOnRoundedIcon from '@mui/icons-material/MonetizationOnRounded';
-import SendRoundedIcon from '@mui/icons-material/SendRounded';
-import SmsOutlinedIcon from '@mui/icons-material/SmsOutlined';
-import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
-import UnfoldLessRoundedIcon from '@mui/icons-material/UnfoldLessRounded';
-import UnfoldMoreRoundedIcon from '@mui/icons-material/UnfoldMoreRounded';
-import { Box, Button, Collapse, Stack, Typography, useTheme } from '@mui/material';
-import { useMemo, useState, type ReactNode } from 'react';
-import { tint, tintBorder } from 'src/theme/semantic';
-import { PANEL, panelBorder } from '../../content-shells/store-managment/panel-kit';
-import { buildCampaignKpis, type CampaignKpi } from './campaign-kpis';
-
-const ICONS: Record<string, ReactNode> = {
-  sent: <SendRoundedIcon />,
-  delivered: <CheckCircleOutlineRoundedIcon />,
-  failed: <ErrorOutlineRoundedIcon />,
-  rate: <TrendingUpRoundedIcon />,
-  cost: <MonetizationOnRoundedIcon />,
-  sms: <SmsOutlinedIcon />,
-  mms: <ImageOutlinedIcon />,
-  other: <CampaignRoundedIcon />,
-  campaigns: <CampaignRoundedIcon />,
-  queued: <HourglassEmptyRoundedIcon />,
-  notSent: <ErrorOutlineRoundedIcon />,
-};
-
-/* Preferencia "compacto", por navegador. Este bloque sólo se pinta en el cliente
-   (el listado espera su consulta), así que leerla al iniciar no descuadra nada. */
-const COMPACT_KEY = 'campaignKpis.compact';
-const readCompact = () => {
-  try {
-    return localStorage.getItem(COMPACT_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-const saveCompact = (on: boolean) => {
-  try {
-    localStorage.setItem(COMPACT_KEY, on ? '1' : '0');
-  } catch {
-    /* sin almacenamiento: dura lo que dure la pestaña */
-  }
-};
+import { Box, Button, Collapse, Stack, Typography } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { StatRow, StatTile } from '../../content-shells/store-managment/panel-kit';
+import { buildCampaignKpis, buildStoreMonthKpis, type CampaignKpi } from './campaign-kpis';
 
 const BOT_QUESTION =
   'Explícame con palabras sencillas los números del resumen de campañas de esta pantalla y dime si van bien.';
 
-const quietBtn = { textTransform: 'none' as const, fontWeight: 700, fontSize: 13, borderRadius: 2 };
+const linkBtn = {
+  minHeight: 28,
+  px: 1,
+  fontSize: 12.5,
+  fontWeight: 600,
+  textTransform: 'none',
+  color: 'text.secondary',
+  '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
+} as const;
 
-/** Tarjeta grande: icono, nombre claro, número y lo que quiere decir, sin siglas sueltas. */
-function KpiTile({ kpi, loading }: { kpi: CampaignKpi; loading: boolean }) {
-  const theme = useTheme();
-  return (
-    <Box
-      sx={{
-        borderRadius: `${PANEL.radiusKpi}px`,
-        bgcolor: 'background.paper',
-        border: panelBorder(theme),
-        p: 2,
-        minWidth: 0,
-      }}
-    >
-      <Stack
-        direction="row"
-        alignItems="center"
-        gap={1}
-        sx={{ mb: 1.25 }}
-      >
-        <Box
-          aria-hidden
-          sx={{
-            width: 30,
-            height: 30,
-            flexShrink: 0,
-            borderRadius: 2,
-            display: 'grid',
-            placeItems: 'center',
-            color: `${kpi.tone}.main`,
-            bgcolor: tint(theme, kpi.tone, 0.1),
-            '& svg': { fontSize: 17 },
-          }}
-        >
-          {ICONS[kpi.id]}
-        </Box>
-        <Typography sx={{ fontSize: 13.5, fontWeight: 700, color: 'text.secondary', lineHeight: 1.2 }}>
-          {kpi.label}
-        </Typography>
-      </Stack>
-      <Typography
-        sx={{
-          fontSize: 28,
-          fontWeight: 800,
-          letterSpacing: -0.8,
-          lineHeight: 1,
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        {loading ? '—' : kpi.value}
-      </Typography>
-      <Typography sx={{ mt: 0.75, fontSize: 12.5, fontWeight: 600, color: `${kpi.tone}.main` }}>
-        {loading ? 'cargando…' : kpi.hint}
-      </Typography>
-    </Box>
-  );
+const tileTone = (kpi: CampaignKpi) =>
+  kpi.tone === 'error' || kpi.tone === 'warning' || kpi.tone === 'success' ? kpi.tone : 'neutral';
+
+/** Lo del mes en curso de una tienda: campañas ya enviadas y cuántas faltan por salir. */
+export interface MonthNumbers {
+  sent: FilterStatsResponse;
+  scheduled: number;
+  loading: boolean;
 }
-
-function TileGrid({ kpis, loading }: { kpis: CampaignKpi[]; loading: boolean }) {
-  return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-        gap: PANEL.gap,
-      }}
-    >
-      {kpis.map((kpi) => (
-        <KpiTile
-          key={kpi.id}
-          kpi={kpi}
-          loading={loading}
-        />
-      ))}
-    </Box>
-  );
-}
-
-const groupTitle = { fontSize: 12, fontWeight: 800, letterSpacing: 0.4, color: 'text.secondary' };
 
 interface Props {
   stats: FilterStatsResponse;
   loading: boolean;
   scope: 'store' | 'network';
+  /**
+   * Sólo en el panel de una tienda: la fila principal pasa a ser la del mes (enviadas,
+   * personas alcanzadas, entrega media, costo) y los totales del filtro quedan en
+   * "Ver más números".
+   */
+  month?: MonthNumbers;
 }
 
 /**
- * Resumen de mensajes de las campañas filtradas. Vista completa (tarjetas) o
- * compacta (una sola franja), y una guía que explica cada número si la piden.
+ * Resumen de campañas en UNA fila. En la red: enviados, entrega, texto, imagen y costo del
+ * filtro. En una tienda: los cuatro números del mes. El resto y la explicación de cada uno
+ * aparecen sólo si se piden: la lista de campañas queda a la vista sin bajar.
  */
-export function CampaignKpis({ stats, loading, scope }: Props) {
-  const theme = useTheme();
-  const [compact, setCompact] = useState(readCompact);
+export function CampaignKpis({ stats, loading, scope, month }: Props) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const botReady = useScreenHelp((s) => s.botReady);
   const askBot = useScreenHelp((s) => s.askBot);
 
-  const kpis = useMemo(() => buildCampaignKpis(stats, scope), [stats, scope]);
-  const main = kpis.filter((k) => k.group === 'main');
-  const detail = kpis.filter((k) => k.group === 'detail');
-
-  const toggleCompact = () => {
-    saveCompact(!compact);
-    setCompact(!compact);
-  };
+  const filtered = useMemo(() => buildCampaignKpis(stats, scope), [stats, scope]);
+  const monthSent = month?.sent;
+  const monthScheduled = month?.scheduled ?? 0;
+  const monthKpis = useMemo(
+    () => (monthSent ? buildStoreMonthKpis(monthSent, monthScheduled) : null),
+    [monthSent, monthScheduled]
+  );
+  const main = monthKpis ?? filtered.filter((k) => k.group === 'main');
+  const mainLoading = month ? month.loading : loading;
+  // Con la fila del mes arriba, TODOS los totales del filtro bajan a "más números".
+  const detail = monthKpis ? filtered : filtered.filter((k) => k.group === 'detail');
+  const kpis = monthKpis ? [...monthKpis, ...filtered] : filtered;
 
   return (
     <Box
       component="section"
       aria-label="Resumen de mensajes"
     >
+      <StatRow>
+        {main.map((kpi) => (
+          <StatTile
+            key={kpi.id}
+            label={kpi.short || kpi.label}
+            value={mainLoading ? '—' : kpi.value}
+            hint={mainLoading ? ' ' : kpi.hint}
+            tone={kpi.id === 'rate' ? tileTone(kpi) : 'neutral'}
+          />
+        ))}
+      </StatRow>
+
       <Stack
         direction="row"
-        alignItems="center"
         flexWrap="wrap"
-        gap={1}
-        sx={{ mb: 1.25 }}
+        justifyContent="flex-end"
+        sx={{ mt: 0.5 }}
       >
-        <Box sx={{ flex: 1, minWidth: 200 }}>
-          <Typography sx={{ fontSize: 16, fontWeight: 800, letterSpacing: -0.2 }}>
-            Resumen de mensajes
-          </Typography>
-          <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-            Suma las campañas de la lista de abajo. Si cambias un filtro, estos números cambian.
-          </Typography>
-        </Box>
         <Button
           size="small"
-          color="inherit"
-          startIcon={<HelpOutlineRoundedIcon />}
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((o) => !o)}
+          sx={linkBtn}
+        >
+          {moreOpen ? 'Ocultar números' : 'Ver más números'}
+        </Button>
+        <Button
+          size="small"
           aria-expanded={guideOpen}
           onClick={() => setGuideOpen((o) => !o)}
-          sx={quietBtn}
+          sx={linkBtn}
         >
           {guideOpen ? 'Ocultar explicación' : '¿Qué significa cada número?'}
         </Button>
-        <Button
-          size="small"
-          color="inherit"
-          startIcon={compact ? <UnfoldMoreRoundedIcon /> : <UnfoldLessRoundedIcon />}
-          aria-pressed={compact}
-          onClick={toggleCompact}
-          sx={quietBtn}
-        >
-          {compact ? 'Ver completo' : 'Compactar'}
-        </Button>
       </Stack>
+
+      <Collapse
+        in={moreOpen}
+        unmountOnExit
+      >
+        <Stack
+          direction="row"
+          flexWrap="wrap"
+          columnGap={4}
+          rowGap={1.25}
+          sx={{
+            mt: 0.5,
+            px: 2,
+            py: 1.5,
+            borderRadius: '16px',
+            bgcolor: 'background.paper',
+            border: '1px solid',
+            borderColor: 'divider',
+          }}
+        >
+          {monthKpis && (
+            <Typography sx={{ flexBasis: '100%', fontSize: 12.5, color: 'text.secondary' }}>
+              Totales de las campañas que ves en la lista, no sólo las de este mes.
+            </Typography>
+          )}
+          {detail.map((kpi) => (
+            <Box key={kpi.id}>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{kpi.label}</Typography>
+              <Typography
+                sx={{
+                  fontSize: 15,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: kpi.tone === 'error' ? 'error.main' : 'text.primary',
+                }}
+              >
+                {loading ? '—' : kpi.value}
+              </Typography>
+              <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{kpi.hint}</Typography>
+            </Box>
+          ))}
+        </Stack>
+      </Collapse>
 
       <Collapse
         in={guideOpen}
@@ -210,11 +156,13 @@ export function CampaignKpis({ stats, loading, scope }: Props) {
       >
         <Box
           sx={{
-            mb: 1.5,
-            p: 2,
-            borderRadius: `${PANEL.radiusKpi}px`,
-            bgcolor: tint(theme, 'info', 0.06),
-            border: `1px solid ${tintBorder(theme, 'info', 0.25)}`,
+            mt: 1,
+            px: 2,
+            py: 1.5,
+            borderRadius: '16px',
+            bgcolor: 'background.paper',
+            border: '1px solid',
+            borderColor: 'divider',
           }}
         >
           <Box
@@ -224,20 +172,20 @@ export function CampaignKpis({ stats, loading, scope }: Props) {
               display: 'grid',
               gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
               columnGap: 3,
-              rowGap: 1.25,
+              rowGap: 1,
             }}
           >
             {kpis.map((kpi) => (
               <Box key={kpi.id}>
                 <Typography
                   component="dt"
-                  sx={{ fontSize: 13.5, fontWeight: 800 }}
+                  sx={{ fontSize: 13, fontWeight: 700 }}
                 >
                   {kpi.label}
                 </Typography>
                 <Typography
                   component="dd"
-                  sx={{ m: 0, fontSize: 13.5, color: 'text.secondary', lineHeight: 1.5 }}
+                  sx={{ m: 0, fontSize: 13, color: 'text.secondary', lineHeight: 1.5 }}
                 >
                   {kpi.help}
                 </Typography>
@@ -249,60 +197,13 @@ export function CampaignKpis({ stats, loading, scope }: Props) {
               size="small"
               variant="outlined"
               onClick={() => askBot(BOT_QUESTION)}
-              sx={{ ...quietBtn, mt: 1.75 }}
+              sx={{ mt: 1.5, textTransform: 'none', fontWeight: 600, borderRadius: '10px' }}
             >
               Que me lo explique Sweepstouch Bot
             </Button>
           )}
         </Box>
       </Collapse>
-
-      {compact ? (
-        <Stack
-          direction="row"
-          flexWrap="wrap"
-          columnGap={3}
-          rowGap={1}
-          sx={{
-            px: 2,
-            py: 1.5,
-            borderRadius: `${PANEL.radiusKpi}px`,
-            bgcolor: 'background.paper',
-            border: panelBorder(theme),
-          }}
-        >
-          {main.map((kpi) => (
-            <Box key={kpi.id}>
-              <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.secondary' }}>
-                {kpi.label}
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: 19,
-                  fontWeight: 800,
-                  lineHeight: 1.2,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: kpi.tone === 'error' ? 'error.main' : 'text.primary',
-                }}
-              >
-                {loading ? '—' : kpi.value}
-              </Typography>
-            </Box>
-          ))}
-        </Stack>
-      ) : (
-        <Stack gap={1.25}>
-          <TileGrid
-            kpis={main}
-            loading={loading}
-          />
-          <Typography sx={groupTitle}>EL DETALLE</Typography>
-          <TileGrid
-            kpis={detail}
-            loading={loading}
-          />
-        </Stack>
-      )}
     </Box>
   );
 }

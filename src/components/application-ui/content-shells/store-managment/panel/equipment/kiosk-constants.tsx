@@ -1,13 +1,4 @@
-import type { ReactNode } from 'react';
-import type { Theme } from '@mui/material';
-import {
-  Battery20, Battery50, BatteryAlert, BatteryChargingFull, BatteryFull,
-  CleaningServices, DeviceHub, PowerSettingsNew, Refresh, RestartAlt, Router,
-  Screenshot, SignalCellularAlt, SmartScreen, SpeakerPhone, SystemUpdate,
-  TvOff, VolumeUp, Wifi,
-} from '@mui/icons-material';
 import type { DeviceActionName, KioskDevice } from '@/services/kiosk.service';
-import type { SemanticRole } from '@/theme/semantic';
 
 /* ─── Types ───────────────────────────────────────────────────────────────── */
 export interface ActivityEntry {
@@ -28,9 +19,10 @@ export interface ScreenshotState {
 
 export interface ActionDef {
   label: string;
-  icon: ReactNode;
   action: DeviceActionName;
-  color: SemanticRole;
+  /** Deja la tablet fuera de servicio un rato: botón rojo y confirmación en rojo. */
+  danger?: boolean;
+  /** Pregunta que se hace antes de enviar la orden. Sin ella, se envía directo. */
   confirm?: string;
 }
 
@@ -46,6 +38,9 @@ export const DEVICE_FILTERS: { value: DeviceFilter; label: string }[] = [
 export const CAPTURE_TIMEOUT_S = 32;
 export const CAPTURE_POLL_MS = 4000;
 
+/** Por debajo de este porcentaje la batería cuenta como baja (el mismo umbral del reporte). */
+export const LOW_BATTERY = 40;
+
 /* ─── Formato ─────────────────────────────────────────────────────────────── */
 const LOCALE = 'es';
 
@@ -57,17 +52,37 @@ export function formatClock(date: Date, withSeconds = false): string {
   });
 }
 
+/** Fecha y hora exactas, para el archivo que se exporta. */
 export function formatLastSeen(iso?: string | null): string {
   return iso ? new Date(iso).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '—';
 }
 
-export function capturedLabel(iso?: string | null): string {
-  if (!iso) return 'CAPTURA';
-  const secs = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-  if (secs < 60) return `CAPTURA · HACE ${Math.max(secs, 0)} S`;
-  if (secs < 3600) return `CAPTURA · HACE ${Math.round(secs / 60)} MIN`;
-  const d = new Date(iso);
-  return `CAPTURA VIEJA · ${d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })} ${formatClock(d)}`.toUpperCase();
+const DAY_MS = 24 * 60 * 60 * 1000;
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+/** Hace cuánto se vio la tablet, como se dice hablando: "Hace 2 min", "Ayer, 21:14". */
+export function lastSeenLabel(iso?: string | null, now = new Date()): string {
+  const seen = iso ? new Date(iso) : null;
+  if (!seen || Number.isNaN(seen.getTime())) return 'Sin dato';
+
+  const mins = Math.floor((now.getTime() - seen.getTime()) / 60000);
+  if (mins < 1) return 'Hace un momento';
+  if (mins < 60) return `Hace ${mins} min`;
+
+  const days = Math.round((startOfDay(now) - startOfDay(seen)) / DAY_MS);
+  if (days === 0) return `Hoy, ${formatClock(seen)}`;
+  if (days === 1) return `Ayer, ${formatClock(seen)}`;
+  return `${seen.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}, ${formatClock(seen)}`;
+}
+
+/** De cuándo es la captura que se está viendo. */
+export function capturedLabel(iso?: string | null, now = new Date()): string {
+  if (!iso) return 'Captura real';
+  const taken = new Date(iso);
+  const secs = Math.round((now.getTime() - taken.getTime()) / 1000);
+  if (secs < 60) return `Captura real · hace ${Math.max(secs, 0)} s`;
+  if (secs < 3600) return `Captura real · hace ${Math.round(secs / 60)} min`;
+  return `Captura vieja · ${taken.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })} ${formatClock(taken)}`;
 }
 
 /**
@@ -86,105 +101,115 @@ export function hasWifi(device: Pick<KioskDevice, 'wiFiNetwork'>): boolean {
   return !!device.wiFiNetwork && device.wiFiNetwork !== '<unknown ssid>';
 }
 
-/* ─── Battery helpers ─────────────────────────────────────────────────────── */
-function batteryRole(level: number, charging: boolean): SemanticRole {
-  if (charging) return 'success';
-  if (level >= 50) return 'success';
-  if (level >= 20) return 'warning';
-  return 'error';
+/* ─── Batería ─────────────────────────────────────────────────────────────── */
+type BatteryInfo = Pick<KioskDevice, 'online' | 'batteryLevel' | 'isCharging'>;
+
+/** En línea, con poca batería y sin cargador: la que se va a apagar si nadie la conecta. */
+export const isBatteryAlert = (device: BatteryInfo) =>
+  device.online && !device.isCharging && device.batteryLevel < LOW_BATTERY;
+
+/** "92% · cargando". De una tablet sin conexión no se sabe: el último dato ya no vale. */
+export function batteryText(device: BatteryInfo): string {
+  if (!device.online) return 'Sin dato';
+  return `${device.batteryLevel}% · ${device.isCharging ? 'cargando' : 'desenchufada'}`;
 }
 
-export function batteryColor(theme: Theme, level: number, charging: boolean) {
-  return theme.palette[batteryRole(level, charging)].main;
+export function screenText(device: Pick<KioskDevice, 'online' | 'screenOn'>): string {
+  if (!device.online) return 'Sin dato';
+  return device.screenOn ? 'Encendida' : 'Apagada';
 }
 
-/**
- * Paleta EXCLUSIVA del mockup skeuomórfico de la tablet (`TabletFramePreview`).
- * No es design system: dibuja el hardware y una simulación de la pantalla del
- * dispositivo, siempre sobre negro, así que no debe seguir el theme del admin
- * (los tokens claros quedarían ilegibles sobre el negro del mockup).
- */
-export const SCREEN = {
-  batteryOk: '#4ade80',
-  batteryLow: '#fbbf24',
-  batteryCritical: '#f87171',
-  accent: '#a78bfa',
-  wifi: '#60a5fa',
-  wifiOff: '#6b7280',
-  body: 'linear-gradient(155deg, #1a1f2e 0%, #12151f 100%)',
-  bodyButton: '#1e2538',
-  camera: '#0a0c12',
-} as const;
-
-export function screenBatteryColor(level: number, charging: boolean) {
-  if (charging || level >= 50) return SCREEN.batteryOk;
-  if (level >= 20) return SCREEN.batteryLow;
-  return SCREEN.batteryCritical;
+/** El aviso de batería en dos partes: lo que pasa (en negrita) y qué hacer. */
+export function batteryAlertText(alerts: Pick<KioskDevice, 'name' | 'batteryLevel'>[]): {
+  lead: string;
+  rest: string;
+} {
+  if (alerts.length === 1) {
+    const [only] = alerts;
+    return {
+      lead: `${cajaLabel(only.name)} está en ${only.batteryLevel}% y desenchufada.`,
+      rest: 'Pídele a la tienda que la conecte antes de que se apague.',
+    };
+  }
+  const names = alerts.map((d) => cajaLabel(d.name));
+  const list = `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  return {
+    lead: `${list} tienen batería baja y están desenchufadas.`,
+    rest: 'Pídele a la tienda que las conecte antes de que se apaguen.',
+  };
 }
 
-export function BatteryIcon({ level, charging, size = 15 }: { level: number; charging: boolean; size?: number }) {
-  const sx = { fontSize: size };
-  if (charging) return <BatteryChargingFull sx={sx} />;
-  if (level >= 80) return <BatteryFull sx={sx} />;
-  if (level >= 40) return <Battery50 sx={sx} />;
-  if (level >= 15) return <Battery20 sx={sx} />;
-  return <BatteryAlert sx={sx} />;
-}
+/* ─── Órdenes ─────────────────────────────────────────────────────────────── */
 
-/* ─── Action definitions ──────────────────────────────────────────────────── */
-const ICON = { fontSize: 13 } as const;
-
-/** Un solo nombre por acción: el mismo en el botón, el aviso y el registro. */
+/** Un solo nombre por orden: el mismo en el botón, el aviso y el historial. */
 export const ACTION_LABELS: Record<DeviceActionName, string> = {
   'request-status':  'Pedir estado',
   'screen-on':       'Encender pantalla',
   'screen-off':      'Apagar pantalla',
-  'screenshot':      'Captura',
+  'screenshot':      'Tomar captura',
   'identify':        'Identificar',
-  'locate-sound':    'Localizar',
-  'restart-app':     'Reiniciar app',
+  'locate-sound':    'Hacerla sonar',
+  'restart-app':     'Reiniciar la app',
   'reload-home':     'Recargar inicio',
-  'clear-cache':     'Limpiar caché',
-  'clear-cookies':   'Limpiar cookies',
-  'clear-form-data': 'Limpiar formularios',
-  'update-kiosk':    'Actualizar app',
-  'clear-app-data':  'Borrar datos',
-  'open-wifi':       'Ajustes de WiFi',
-  'open-settings':   'Ajustes',
+  'clear-cache':     'Borrar caché',
+  'clear-cookies':   'Borrar cookies',
+  'clear-form-data': 'Borrar formularios',
+  'update-kiosk':    'Actualizar la app',
+  'clear-app-data':  'Borrar datos de la app',
+  'open-wifi':       'Abrir ajustes de WiFi',
+  'open-settings':   'Abrir ajustes',
   'upload-logs':     'Enviar registros',
-  'reboot':          'Reiniciar tablet',
+  'reboot':          'Reiniciar la tablet completa',
 };
 
-const def = (action: DeviceActionName, icon: ReactNode, color: SemanticRole, confirm?: string): ActionDef => ({
-  action, icon, color, confirm, label: ACTION_LABELS[action],
+const def = (action: DeviceActionName, extra: Partial<ActionDef> = {}): ActionDef => ({
+  action,
+  label: ACTION_LABELS[action],
+  ...extra,
 });
 
+/** La captura va aparte, junto a la pantalla de la tablet. */
+export const SCREENSHOT_ACTION = def('screenshot');
+
+/** Lo de todos los días, a la vista en el detalle de la tablet. */
 export const QUICK_ACTIONS: ActionDef[] = [
-  def('request-status', <Refresh sx={ICON} />, 'info'),
-  def('screen-on', <SmartScreen sx={ICON} />, 'success'),
-  def('screen-off', <TvOff sx={ICON} />, 'warning'),
-  def('screenshot', <Screenshot sx={ICON} />, 'primary'),
-  def('identify', <SpeakerPhone sx={ICON} />, 'info'),
-  def('locate-sound', <VolumeUp sx={ICON} />, 'info'),
+  def('screen-on'),
+  def('screen-off'),
+  def('restart-app', { confirm: '¿Reiniciar la aplicación del kiosko en esta tablet?' }),
+  def('locate-sound'),
+  def('request-status'),
+  def('identify'),
 ];
 
+/** Soporte: plegado, para quien sabe qué está haciendo. */
 export const ADVANCED_ACTIONS: ActionDef[] = [
-  def('restart-app', <RestartAlt sx={ICON} />, 'warning', '¿Reiniciar la aplicación del kiosko en esta tablet?'),
-  def('reload-home', <Router sx={ICON} />, 'warning'),
-  def('clear-cache', <CleaningServices sx={ICON} />, 'warning', '¿Limpiar la caché del navegador del kiosko?'),
-  def('clear-cookies', <CleaningServices sx={ICON} />, 'warning', '¿Limpiar las cookies?'),
-  def('update-kiosk', <SystemUpdate sx={ICON} />, 'info', '¿Actualizar la app del kiosko?'),
-  def('clear-app-data', <DeviceHub sx={ICON} />, 'warning', '¿Borrar los datos de la app? Esto cierra la sesión de la tablet.'),
-  def('open-wifi', <Wifi sx={ICON} />, 'info'),
-  def('upload-logs', <SignalCellularAlt sx={ICON} />, 'info'),
-  def('reboot', <PowerSettingsNew sx={ICON} />, 'error', '¿Reiniciar la tablet completa? Queda fuera de servicio hasta que vuelva a encender.'),
+  def('clear-cache', { confirm: '¿Limpiar la caché del navegador del kiosko?' }),
+  def('clear-cookies', { confirm: '¿Limpiar las cookies?' }),
+  def('update-kiosk', { confirm: '¿Actualizar la app del kiosko?' }),
+  def('upload-logs'),
+  def('reload-home'),
+  def('open-wifi'),
+  def('clear-app-data', { confirm: '¿Borrar los datos de la app? Esto cierra la sesión de la tablet.' }),
 ];
 
+export const REBOOT_ACTION = def('reboot', {
+  danger: true,
+  confirm: '¿Reiniciar la tablet completa? Queda fuera de servicio hasta que vuelva a encender.',
+});
+
+/** Órdenes para todas las tablets de la tienda, con el nombre en plural. */
 export const GROUP_ACTIONS: ActionDef[] = [
-  def('request-status', <Refresh sx={ICON} />, 'info'),
-  def('screen-on', <SmartScreen sx={ICON} />, 'success'),
-  def('screen-off', <TvOff sx={ICON} />, 'warning'),
-  def('restart-app', <RestartAlt sx={ICON} />, 'warning', '¿Reiniciar la app del kiosko en TODAS las tablets de la tienda?'),
-  def('clear-cache', <CleaningServices sx={ICON} />, 'warning', '¿Limpiar la caché en TODAS las tablets de la tienda?'),
-  def('reboot', <PowerSettingsNew sx={ICON} />, 'error', '¿Reiniciar por completo TODAS las tablets de la tienda? Quedan fuera de servicio hasta que vuelvan a encender.'),
+  def('request-status'),
+  def('screen-on', { label: 'Encender pantallas' }),
+  def('screen-off', { label: 'Apagar pantallas' }),
+  def('restart-app', {
+    confirm: '¿Reiniciar la app del kiosko en TODAS las tablets de la tienda?',
+  }),
+  def('clear-cache', { confirm: '¿Limpiar la caché en TODAS las tablets de la tienda?' }),
+  def('reboot', {
+    label: 'Reiniciar las tablets',
+    danger: true,
+    confirm:
+      '¿Reiniciar por completo TODAS las tablets de la tienda? Quedan fuera de servicio hasta que vuelvan a encender.',
+  }),
 ];

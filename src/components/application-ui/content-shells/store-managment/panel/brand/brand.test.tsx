@@ -2,7 +2,7 @@ import { api } from '@/libs/axios';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderHookWithClient, renderWithProviders } from 'src/test-utils/render';
-import { buildBrandChanges, buildBrandValues } from './brand-form';
+import { buildBrandChanges, buildBrandValues, contrastRatio, isLowContrast } from './brand-form';
 import BrandForm from './BrandForm';
 import { useSaveStoreBrand } from './use-save-store-brand';
 
@@ -54,6 +54,19 @@ describe('marca: lo que se guarda', () => {
   });
 });
 
+describe('marca: contraste del botón', () => {
+  it('blanco sobre negro es el máximo (21) y un color consigo mismo el mínimo (1)', () => {
+    expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
+    expect(contrastRatio('#DC1F26', '#DC1F26')).toBeCloseTo(1, 5);
+  });
+
+  it('avisa por debajo de 4.5 y no opina con un color a medias', () => {
+    expect(isLowContrast('#FFD700', '#FFFFFF')).toBe(true);
+    expect(isLowContrast('#0B6B43', '#FFFFFF')).toBe(false);
+    expect(isLowContrast('#12', '#FFFFFF')).toBe(false);
+  });
+});
+
 describe('guardar la marca', () => {
   it('manda cada clave como mmsTheme.<clave>, actualiza la caché e invalida la tienda', async () => {
     patch.mockResolvedValue({ data: { ...store, mmsTheme: { ...store.mmsTheme, logoUrl: '' } } });
@@ -92,17 +105,53 @@ describe('formulario de marca', () => {
     return { onSubmit, save: () => screen.getByRole('button', { name: 'Guardar cambios' }) };
   };
 
-  it('sin cambios no deja guardar', () => {
+  it('sin cambios no deja guardar y dice que todo está guardado', () => {
     const { save } = setup();
     expect(save()).toBeDisabled();
+    expect(screen.getByText('Todo está guardado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Descartar' })).toBeDisabled();
+  });
+
+  it('avisa cuando el texto del botón no se lee y «Restaurar colores» lo deshace', async () => {
+    const user = userEvent.setup();
+    setup();
+    expect(screen.queryByText(/casi no se lee/i)).not.toBeInTheDocument();
+
+    // Texto casi del mismo color que el principal (#111111).
+    const text = screen.getByRole('textbox', { name: 'Texto sobre principal' });
+    await user.clear(text);
+    await user.type(text, '#222222');
+    expect(await screen.findByText(/casi no se lee/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Restaurar colores' }));
+    await waitFor(() => expect(screen.queryByText(/casi no se lee/i)).not.toBeInTheDocument());
+    expect(text).toHaveValue('#FFFFFF');
+    expect(screen.getByText('Todo está guardado')).toBeInTheDocument();
+  });
+
+  it('el estilo del encabezado se elige a la vista y la vista previa cambia de pestaña', async () => {
+    const user = userEvent.setup();
+    const { onSubmit, save } = setup();
+
+    expect(screen.getByRole('button', { name: 'Clásico' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Fuerte' }));
+
+    expect(screen.getByText('Participar')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cupón' }));
+    expect(screen.queryByText('Participar')).not.toBeInTheDocument();
+    expect(screen.getByText('SHOW THIS AT CHECKOUT:')).toBeInTheDocument();
+
+    await user.click(save());
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].headerStyle).toBe('bold');
   });
 
   it('quitar el logo y guardar entrega el logo vacío', async () => {
     const user = userEvent.setup();
     const { onSubmit, save } = setup();
 
-    await user.click(screen.getByRole('button', { name: 'Quitar imagen' }));
-    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Quitar logo' }));
+    expect(screen.getByText('Tienes cambios sin guardar')).toBeInTheDocument();
     await user.click(save());
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
@@ -113,7 +162,7 @@ describe('formulario de marca', () => {
     const user = userEvent.setup();
     const { onSubmit, save } = setup();
 
-    const input = screen.getByRole('textbox', { name: 'Color primario' });
+    const input = screen.getByRole('textbox', { name: 'Principal' });
     await user.clear(input);
     await user.type(input, '#12');
     await user.click(save());
@@ -126,7 +175,7 @@ describe('formulario de marca', () => {
     const user = userEvent.setup();
     const { onSubmit, save } = setup(jest.fn().mockRejectedValue(new Error('boom')));
 
-    const cta = screen.getByRole('textbox', { name: 'Texto CTA' });
+    const cta = screen.getByRole('textbox', { name: 'Frase del cupón' });
     await user.clear(cta);
     await user.type(cta, 'NUEVO');
     await user.click(save());

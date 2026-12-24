@@ -8,11 +8,12 @@ import { useConfirm } from '@/components/base/confirm';
  */
 import { api } from '@/libs/axios';
 import { uploadCampaignImage } from '@/services/upload.service';
-import ImageRoundedIcon from '@mui/icons-material/ImageRounded';
-import { Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Stack, TextField } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import { kitButton } from '../../panel-kit';
+import { ToolSection } from './more-tools';
 
 type StoreFlyer = { image: string; title?: string; expiresAt?: string | null; updatedAt: string };
 
@@ -59,26 +60,18 @@ export default function StoreFlyerCard({ storeId }: { storeId: string }) {
   const vencido = !!flyer?.expiresAt && new Date(flyer.expiresAt) < new Date();
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ p: { xs: 1.5, sm: 2 }, mb: 3, borderRadius: 3 }}
+    <ToolSection
+      title="Flyer del linktree"
+      hint={
+        flyer
+          ? `Flyer puesto a mano${flyer.title ? ` (“${flyer.title}”)` : ''}${
+              flyer.expiresAt
+                ? ` · ${vencido ? 'venció' : 'hasta'} ${new Date(flyer.expiresAt).toLocaleDateString()}`
+                : ''
+            }. Si después se manda una campaña, sale el de la campaña.`
+          : 'Sale el arte de la última campaña. Sube una imagen para cambiarlo sin mandar campaña.'
+      }
     >
-      <Stack
-        direction="row"
-        alignItems="center"
-        gap={1}
-        mb={1}
-        color="text.secondary"
-      >
-        <ImageRoundedIcon fontSize="small" />
-        <Typography
-          variant="overline"
-          fontWeight={700}
-          letterSpacing={0.8}
-        >
-          Flyer actual
-        </Typography>
-      </Stack>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         gap={2}
@@ -96,26 +89,14 @@ export default function StoreFlyerCard({ storeId }: { storeId: string }) {
           gap={1.5}
           flex={1}
         >
-          <Typography
-            variant="body2"
-            color="text.secondary"
-          >
-            {flyer
-              ? `Flyer puesto a mano${flyer.title ? ` (“${flyer.title}”)` : ''}${
-                  flyer.expiresAt
-                    ? ` · ${vencido ? 'venció' : 'hasta'} ${new Date(flyer.expiresAt).toLocaleDateString()}`
-                    : ''
-                }. Si después se manda una campaña, sale el de la campaña.`
-              : 'Sale el arte de la última campaña. Subí una imagen para cambiarlo sin mandar campaña.'}
-          </Typography>
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             gap={1.5}
           >
             <TextField
               size="small"
-              label="Título de campaña (titular de Mi cuenta y el flyer)"
-              helperText="Vacío = queda el título de la última campaña"
+              label="Título (se ve en Mi cuenta y sobre el flyer)"
+              helperText="Vacío: queda el título de la última campaña"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               sx={{ flex: 1 }}
@@ -135,12 +116,16 @@ export default function StoreFlyerCard({ storeId }: { storeId: string }) {
           >
             <Button
               component="label"
-              variant="contained"
-              disableElevation
               disabled={save.isPending}
-              startIcon={save.isPending ? <CircularProgress size={14}
-color="inherit" /> : undefined}
-              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700 }}
+              startIcon={
+                save.isPending ? (
+                  <CircularProgress
+                    size={14}
+                    color="inherit"
+                  />
+                ) : undefined
+              }
+              sx={kitButton.outline}
             >
               {flyer ? 'Cambiar imagen' : 'Subir flyer'}
               <input
@@ -156,7 +141,6 @@ color="inherit" /> : undefined}
             </Button>
             {flyer && (
               <Button
-                color="inherit"
                 disabled={remove.isPending}
                 onClick={() =>
                   void confirm({
@@ -165,7 +149,7 @@ color="inherit" /> : undefined}
                     confirmLabel: 'Quitar',
                   }).then((ok) => ok && remove.mutate())
                 }
-                sx={{ borderRadius: 2, textTransform: 'none' }}
+                sx={kitButton.outline}
               >
                 Quitar (usar la de la última campaña)
               </Button>
@@ -173,6 +157,6 @@ color="inherit" /> : undefined}
           </Stack>
         </Stack>
       </Stack>
-    </Paper>
+    </ToolSection>
   );
 }

@@ -1,136 +1,72 @@
 'use client';
 
-import { alpha, Box, Button, Paper, Skeleton, Stack, Typography, useTheme } from '@mui/material';
-import { LabelOutlined, PhoneAndroid, Refresh, SettingsRemote } from '@mui/icons-material';
+import { Box, Button, Skeleton, Stack, Typography } from '@mui/material';
+import { EmptyBlock, kitButton, PanelCard, SectionHeader } from '../../panel-kit';
 
-/** Estados de carga, error y vacío del panel de tablets. Presentacionales. */
+/** Estados de carga, error y vacío de las tablets. Presentacionales. */
 
 export function KioskPanelSkeleton() {
   return (
-    <Box>
-      <Stack direction="row"
-spacing={1.5}
-mb={3}
-alignItems="center">
-        <Skeleton variant="circular"
-width={40}
-height={40} />
-        <Box><Skeleton variant="text"
-width={180}
-height={22} /><Skeleton variant="text"
-width={120}
-height={16} /></Box>
+    <PanelCard aria-busy="true">
+      <SectionHeader
+        title="Tablets de la tienda"
+        hint="Buscando las tablets…"
+      />
+      <Stack
+        gap={1}
+        sx={{ px: 2.25, py: 1.75 }}
+      >
+        {[0, 1, 2].map((i) => (
+          <Skeleton
+            key={i}
+            variant="rounded"
+            height={32}
+          />
+        ))}
       </Stack>
-      <Box sx={{ display: 'flex', gap: 2 }}>
-        <Box sx={{ width: 240, flexShrink: 0 }}>
-          {[1, 2, 3].map((i) => <Skeleton key={i}
-variant="rectangular"
-height={70}
-sx={{ borderRadius: 2, mb: 1 }} />)}
+    </PanelCard>
+  );
+}
+
+export function KioskPanelError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <PanelCard role="alert">
+      <SectionHeader title="Tablets de la tienda" />
+      <Stack
+        alignItems="center"
+        textAlign="center"
+        gap={0.75}
+        sx={{ px: 2.25, py: 3.25 }}
+      >
+        <Typography sx={{ fontSize: 13, fontWeight: 700 }}>No se pudieron consultar las tablets</Typography>
+        <Typography sx={{ fontSize: 12.5, color: 'text.secondary', maxWidth: 420, lineHeight: 1.5 }}>
+          {message}
+        </Typography>
+        <Box sx={{ mt: 0.75 }}>
+          <Button
+            onClick={onRetry}
+            sx={kitButton.outline}
+          >
+            Reintentar
+          </Button>
         </Box>
-        <Skeleton variant="rectangular"
-sx={{ flex: 1, borderRadius: 3 }}
-height={480} />
-      </Box>
-    </Box>
-  );
-}
-
-export function KioskPanelError({
-  message,
-  onRetry,
-  onEditAlias,
-}: {
-  message: string;
-  onRetry: () => void;
-  onEditAlias: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Paper variant="outlined"
-sx={{ p: 4, borderRadius: 3, textAlign: 'center', borderColor: alpha(theme.palette.error.main, 0.25) }}>
-      <SettingsRemote sx={{ fontSize: 40, color: 'error.main', mb: 1.5 }} />
-      <Typography variant="h6"
-color="error"
-fontWeight={700}
-gutterBottom>No se pudo consultar Kiosk Manager</Typography>
-      <Typography variant="body2"
-color="text.secondary"
-mb={2.5}>{message}</Typography>
-      <Stack direction="row"
-justifyContent="center"
-spacing={1.5}
-flexWrap="wrap">
-        <Button variant="outlined"
-color="error"
-size="small"
-onClick={onRetry}
-startIcon={<Refresh />}
-sx={{ borderRadius: 2 }}>
-          Reintentar
-        </Button>
-        <Button variant="outlined"
-color="inherit"
-size="small"
-onClick={onEditAlias}
-startIcon={<LabelOutlined />}
-sx={{ borderRadius: 2 }}>
-          Alias de las tablets
-        </Button>
       </Stack>
-    </Paper>
+    </PanelCard>
   );
 }
 
-export function KioskPanelEmpty({
-  slug,
-  alias,
-  onEditAlias,
-}: {
-  slug?: string;
-  alias?: string;
-  onEditAlias: () => void;
-}) {
-  const theme = useTheme();
-  const mono = { fontFamily: 'monospace', wordBreak: 'break-all' } as const;
+export function KioskPanelEmpty({ alias }: { alias?: string }) {
   return (
-    <Paper variant="outlined"
-sx={{ p: 5, borderRadius: 3, textAlign: 'center', border: `1px dashed ${alpha(theme.palette.primary.main, 0.2)}` }}>
-      <PhoneAndroid sx={{ fontSize: 48, color: alpha(theme.palette.primary.main, 0.25), mb: 1.5 }} />
-      <Typography variant="h6"
-fontWeight={700}
-gutterBottom>Sin tablets ligadas a esta tienda</Typography>
-      <Typography variant="body2"
-color="text.secondary"
-sx={{ maxWidth: 520, mx: 'auto', mb: 1 }}>
-        Una tablet aparece aquí cuando su nombre en Kiosk Manager es el slug de la tienda más la caja
-        {slug ? (
-          <>
-            , por ejemplo <Box component="span"
-sx={mono}>{slug}_caja01</Box>
-          </>
-        ) : null}
-        .
-      </Typography>
-      <Typography variant="body2"
-color="text.secondary"
-sx={{ maxWidth: 520, mx: 'auto', mb: 2.5 }}>
-        {alias ? (
-          <>
-            También se buscan con el alias <Box component="span"
-sx={mono}>{alias}</Box>, y ninguna coincide.
-          </>
-        ) : (
-          'Si las tablets de esta tienda se nombraron de otra forma, configura ese nombre como alias.'
-        )}
-      </Typography>
-      <Button variant="outlined"
-size="small"
-onClick={onEditAlias}
-startIcon={<LabelOutlined />}
-sx={{ borderRadius: 2 }}>
-        {alias ? 'Cambiar alias' : 'Configurar alias'}
-      </Button>
-    </Paper>
+    <PanelCard>
+      <SectionHeader title="Tablets de la tienda" />
+      <EmptyBlock
+        title="Esta tienda no tiene tablets ligadas"
+        hint={
+          alias
+            ? `Ninguna tablet se llama como la tienda ni como «${alias}». Revisa el nombre alternativo de abajo.`
+            : 'Si sus tablets se llaman distinto a la tienda, escribe ese nombre abajo, en «¿No aparece una tablet?».'
+        }
+      />
+    </PanelCard>
   );
 }

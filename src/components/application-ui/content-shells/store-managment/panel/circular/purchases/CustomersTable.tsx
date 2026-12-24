@@ -7,98 +7,84 @@ import {
   StatusPill,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { PurchasesByCustomer } from '@/services/shopping-lists.service';
-import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
-import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import { memo } from 'react';
-import { cell, fmtDate, money } from '../shared';
+import { designTable, numCell } from '../customers/table-style';
+import { fmtDate, money } from '../shared';
 
 const CustomerRow = memo(function CustomerRow({ c }: { c: PurchasesByCustomer }) {
   return (
     <TableRow hover>
-      <TableCell sx={cell}>
-        <Typography
-          variant="body2"
-          fontWeight={600}
+      <TableCell
+        component="th"
+        scope="row"
+      >
+        <Stack
+          direction="row"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={1}
         >
-          {c.customerName || c.customerPhone || c.customerId}
-        </Typography>
-        {!c.inDatabase && <StatusPill label="Fuera de la base" />}
+          <Box sx={{ fontWeight: 700 }}>{c.customerName || c.customerPhone || c.customerId}</Box>
+          {!c.inDatabase && <StatusPill label="No está registrado" />}
+        </Stack>
       </TableCell>
-      <TableCell
-        sx={cell}
-        align="right"
-      >
-        {c.receipts}
+      <TableCell sx={numCell}>{c.receipts}</TableCell>
+      <TableCell sx={numCell}>{c.products}</TableCell>
+      <TableCell sx={numCell}>{c.points}</TableCell>
+      <TableCell sx={numCell}>{money(c.spend)}</TableCell>
+      <TableCell sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+        {fmtDate(c.lastReceiptAt)}
       </TableCell>
-      <TableCell
-        sx={cell}
-        align="right"
-      >
-        {c.products}
-      </TableCell>
-      <TableCell
-        sx={cell}
-        align="right"
-      >
-        {c.points}
-      </TableCell>
-      <TableCell
-        sx={cell}
-        align="right"
-      >
-        {money(c.spend)}
-      </TableCell>
-      <TableCell sx={cell}>{fmtDate(c.lastReceiptAt)}</TableCell>
     </TableRow>
   );
 });
 
-/** Qué compró cada cliente, tenga o no puntos, esté o no en la base. */
+/** Qué compró cada cliente, tenga o no puntos, esté o no registrado en la tienda. */
 export default function CustomersTable({ customers }: { customers: PurchasesByCustomer[] }) {
   return (
     <PanelCard>
       <SectionHeader
-        icon={<PeopleAltOutlinedIcon sx={{ fontSize: 20, color: 'primary.main' }} />}
         title="Qué compró cada cliente"
-        hint="Tenga o no puntos, esté o no en la base"
+        hint="Sale de los recibos que escanean"
         count={customers.length || undefined}
       />
       {!customers.length ? (
         <EmptyBlock
           title="Todavía no hay recibos escaneados"
-          hint="Cuando un cliente escanee su recibo en el Pre-RCS, su compra aparece acá."
+          hint="Cuando un cliente escanee su recibo desde su lista, su compra aparece aquí."
         />
       ) : (
         <Box sx={{ overflowX: 'auto' }}>
-          <Table size="small">
+          <Table sx={{ ...designTable, minWidth: 640 }}>
             <TableHead>
               <TableRow>
-                <TableCell sx={cell}>Cliente</TableCell>
+                <TableCell scope="col">Cliente</TableCell>
                 <TableCell
-                  sx={cell}
-                  align="right"
+                  scope="col"
+                  sx={numCell}
                 >
                   Recibos
                 </TableCell>
                 <TableCell
-                  sx={cell}
-                  align="right"
+                  scope="col"
+                  sx={numCell}
                 >
                   Productos
                 </TableCell>
                 <TableCell
-                  sx={cell}
-                  align="right"
+                  scope="col"
+                  sx={numCell}
                 >
                   Puntos
                 </TableCell>
                 <TableCell
-                  sx={cell}
-                  align="right"
+                  scope="col"
+                  sx={numCell}
                 >
                   Gasto
                 </TableCell>
-                <TableCell sx={cell}>Último recibo</TableCell>
+                <TableCell scope="col">Último recibo</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>

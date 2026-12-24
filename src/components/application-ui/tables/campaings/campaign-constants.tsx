@@ -2,6 +2,7 @@
 import type { Campaing, CampaingStatus } from '@/models/campaing';
 import { Chip } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
+import { es } from 'date-fns/locale';
 import { formatInTimeZone } from 'date-fns-tz';
 
 type ChipColor = 'warning' | 'success' | 'info' | 'primary' | 'error' | 'default';
@@ -68,6 +69,35 @@ export const nyStart = (startDate?: Date | string | null, dayFormat = 'dd/MM/yy'
         time: formatInTimeZone(new Date(startDate), NY, 'hh:mm a'),
       }
     : null;
+
+/**
+ * "Sale" en el panel de una tienda: día en español ("Jue 24 dic") y hora ("10:00 am"), los dos
+ * en hora de Nueva York. El año sólo aparece si no es el año en curso.
+ */
+export const nySale = (startDate?: Date | string | null, now: Date = new Date()) => {
+  if (!startDate) return null;
+  const date = new Date(startDate);
+  if (Number.isNaN(date.getTime())) return null;
+  const sameYear = formatInTimeZone(date, NY, 'yyyy') === formatInTimeZone(now, NY, 'yyyy');
+  const day = formatInTimeZone(date, NY, sameYear ? 'EEE d MMM' : 'EEE d MMM yyyy', { locale: es });
+  return {
+    day: day.charAt(0).toUpperCase() + day.slice(1),
+    time: formatInTimeZone(date, NY, 'h:mm a').toLowerCase(),
+  };
+};
+
+/** Estado en palabras del diseño del panel de tienda y el tono de su píldora. */
+export const STORE_STATUS: Record<
+  string,
+  { label: string; tone: 'neutral' | 'success' | 'warning' | 'error' | 'info' }
+> = {
+  scheduled: { label: 'Programada', tone: 'info' },
+  completed: { label: 'Enviada', tone: 'success' },
+  draft: { label: 'Borrador', tone: 'neutral' },
+  active: { label: 'En curso', tone: 'warning' },
+  progress: { label: 'En curso', tone: 'warning' },
+  cancelled: { label: 'Cancelada', tone: 'error' },
+};
 
 export const storeHref = (storeId: string) => `/admin/management/stores/edit/${storeId}`;
 export const statsHref = (campaignId: string) => `/admin/management/campaings/stats/${campaignId}`;

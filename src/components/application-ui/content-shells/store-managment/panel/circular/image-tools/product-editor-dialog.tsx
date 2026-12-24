@@ -126,7 +126,7 @@ export function ProductEditorDialog({
       PaperProps={{ component: 'form', noValidate: true, onSubmit: handleSubmit(onSubmit) }}
     >
       <FormProvider {...form}>
-        <DialogTitle sx={{ pb: 0.5 }}>
+        <DialogTitle sx={{ pb: 0.5, fontSize: 15, fontWeight: 700 }}>
           {titleFor(cropping, isNew)}
           {!cropping && (
             <Typography

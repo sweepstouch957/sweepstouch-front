@@ -14,7 +14,12 @@ import { Box, Button, Chip, Collapse, IconButton, Stack, Tooltip, Typography, us
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { KpiCard, KpiRow } from '../../content-shells/store-managment/panel-kit';
+import {
+  KpiCard as BigKpiCard,
+  KpiRow as BigKpiRow,
+  StatRow,
+  StatTile,
+} from '../../content-shells/store-managment/panel-kit';
 
 export const isMixed = (c?: Partial<Campaing> | null) => c?.type === 'MIXED' || c?.channel === 'mixed';
 
@@ -124,8 +129,38 @@ export function sumRcs(list: RcsCampaignSummary[]): RcsCampaignSummary {
   return t;
 }
 
-/** Los 6 KPIs RCS con el kit del panel (mismo look que los KPIs de arriba del listado). */
-export function RcsKpis({ t, campaigns }: { t: RcsCampaignSummary; campaigns?: Campaing[] }) {
+type RcsTileProps = {
+  label: string;
+  value: string;
+  delta?: string;
+  tone?: 'neutral' | 'success' | 'warning' | 'error';
+};
+
+/** La misma cifra con la pieza chica del panel de tienda (20px), sin letras grandes. */
+const SmallTile = ({ label, value, delta, tone = 'neutral' }: RcsTileProps) => (
+  <StatTile
+    label={label}
+    value={value}
+    hint={delta}
+    tone={tone === 'success' ? 'neutral' : tone}
+  />
+);
+
+/**
+ * Los KPIs RCS con el kit del panel (mismo look que los KPIs de arriba del listado).
+ * `small` = dentro del panel de una tienda: cifras de 20px en vez de 25.
+ */
+export function RcsKpis({
+  t,
+  campaigns,
+  small = false,
+}: {
+  t: RcsCampaignSummary;
+  campaigns?: Campaing[];
+  small?: boolean;
+}) {
+  const KpiCard = small ? SmallTile : BigKpiCard;
+  const KpiRow = small ? StatRow : BigKpiRow;
   const pct = (n: number) => (t.picked > 0 ? `${Math.round((n / t.picked) * 100)}% de los elegidos` : undefined);
   // Todos los canales, desde la propia campaña: `audience` = un mensaje por cliente
   // (SMS/MMS o RCS a los elegidos) y `sent` = entregados de cualquier canal (el cron
@@ -214,6 +249,15 @@ export function RcsKpis({ t, campaigns }: { t: RcsCampaignSummary; campaigns?: C
 
 const COLLAPSE_KEY = 'campaigns.mixedBar.open';
 
+const simpleLink = {
+  minHeight: 28,
+  px: 0.75,
+  fontSize: 12.5,
+  fontWeight: 700,
+  textTransform: 'none',
+  flexShrink: 0,
+} as const;
+
 /**
  * Franja del piloto mixed en el listado: una línea neutra (sin fondo de color),
  * colapsable, con acceso a la página de detalle. Cerrada por defecto para no
@@ -223,11 +267,14 @@ export function MixedSummaryBar({
   summary,
   mixedCount,
   campaigns,
+  simple = false,
 }: {
   summary: Record<string, RcsCampaignSummary>;
   mixedCount: number;
   /** Las campañas mixed de la página, para los totales de todos los canales. */
   campaigns?: Campaing[];
+  /** Panel de una tienda: una línea chica en palabras simples, sin jerga del piloto. */
+  simple?: boolean;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -243,6 +290,66 @@ export function MixedSummaryBar({
 
   if (!mixedCount) return null;
   const t = sumRcs(Object.values(summary));
+
+  if (simple) {
+    return (
+      <Box sx={{ borderBottom: `1px solid ${theme.palette.divider}` }}>
+        <Stack
+          direction="row"
+          alignItems="center"
+          flexWrap="wrap"
+          columnGap={1.5}
+          sx={{ px: 2, py: 0.5 }}
+        >
+          <Typography
+            sx={{ flex: '1 1 260px', minWidth: 0, fontSize: 12.5, color: 'text.secondary' }}
+          >
+            <Box
+              component="span"
+              sx={{ fontWeight: 700, color: 'text.primary' }}
+            >
+              Piloto mixed · RCS
+            </Box>{' '}
+            {mixedCount === 1
+              ? '1 campaña de esta página también salió con tarjetas RCS'
+              : `${mixedCount} campañas de esta página también salieron con tarjetas RCS`}
+            {t.picked > 0
+              ? ` · llegaron ${t.rcsDelivered.toLocaleString()} de ${t.picked.toLocaleString()}`
+              : ''}
+            {t.failed > 0 ? ` · ${t.failed.toLocaleString()} fallaron` : ''}
+          </Typography>
+          <Button
+            size="small"
+            onClick={toggle}
+            aria-expanded={open}
+            sx={simpleLink}
+          >
+            {open ? 'Ocultar números' : 'Ver números'}
+          </Button>
+          <Button
+            component={Link}
+            href={MIXED_DETAIL_HREF}
+            size="small"
+            sx={simpleLink}
+          >
+            Ver detalle
+          </Button>
+        </Stack>
+        <Collapse
+          in={open}
+          unmountOnExit
+        >
+          <Box sx={{ px: 2, pb: 1.5 }}>
+            <RcsKpis
+              t={t}
+              campaigns={campaigns}
+              small
+            />
+          </Box>
+        </Collapse>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ borderBottom: `1px solid ${theme.palette.divider}` }}>

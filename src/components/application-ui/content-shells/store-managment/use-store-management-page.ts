@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { selectHasUnsaved, useStoreManagementStore } from '@/slices/store_managment';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { kioskUrl, kioskUrlByAccessCode, merchantSwitchUrl } from 'src/utils/sweepstouch-urls';
 import { canAccessSection, DEFAULT_SECTION, findSection, STORES_HREF } from './sections';
 
 /** Acciones de Campañas que abren un formulario de creación. */
@@ -71,6 +72,14 @@ export function useStoreManagementPage() {
         leave(() => router.push(`/admin/management/mms?storeId=${storeId}`))
       ),
       openQuick: whenActive(() => setQuickOpen(true)),
+      openMerchant: () => {
+        if (store?.accessCode) window.open(merchantSwitchUrl(store.accessCode), '_blank');
+      },
+      openKiosk: () => {
+        // Normalizar: quitar comas y "_" final (formato ConfigurationName de tablets).
+        const slug = store?.slug ? store.slug.replace(/,/g, '').replace(/_+$/, '') : null;
+        window.open(slug ? kioskUrl(slug) : kioskUrlByAccessCode(storeId), '_blank');
+      },
     };
   }, [router, store, storeId]);
 
@@ -84,6 +93,8 @@ export function useStoreManagementPage() {
     /** Entró por URL a crear campaña en una tienda desactivada. */
     createBlocked: isCreating && !!store && !store.active,
     store,
+    /** Sin código de acceso no hay a qué Merchant entrar. */
+    merchantBlocked: store && !store.accessCode ? 'La tienda no tiene código de acceso' : '',
     isLoading,
     error,
     retry: () => void refetch(),

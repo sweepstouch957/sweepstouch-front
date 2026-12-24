@@ -2,13 +2,11 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
-import { isPanelTab, type PanelTab } from './tabs';
-
-const DEFAULT_TAB: PanelTab = 'products';
+import { DEFAULT_TAB, parsePanelTab, type PanelTab } from './tabs';
 
 /**
- * La pestaña abierta vive en la URL (?tab=): soporte puede pasar el link exacto y recargar no
- * devuelve a Productos. Se escribe con history.replaceState, que Next sincroniza con
+ * La vista abierta vive en la URL (?tab=): soporte puede pasar el link exacto y recargar no
+ * devuelve a Hoy. Se escribe con history.replaceState, que Next sincroniza con
  * useSearchParams sin volver a pedir la página al servidor.
  */
 export function usePanelTab(): [PanelTab, (tab: PanelTab) => void] {
@@ -19,5 +17,5 @@ export function usePanelTab(): [PanelTab, (tab: PanelTab) => void] {
     else q.set('tab', next);
     window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
   }, []);
-  return [isPanelTab(raw) ? raw : DEFAULT_TAB, setTab];
+  return [parsePanelTab(raw) ?? DEFAULT_TAB, setTab];
 }

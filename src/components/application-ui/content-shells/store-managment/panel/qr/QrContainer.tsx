@@ -1,186 +1,228 @@
 'use client';
 
-import * as React from 'react';
-import { QrCodeRounded, RefreshRounded } from '@mui/icons-material';
-import { Box, Button, CircularProgress, Grid, IconButton, Stack, Tooltip, Typography } from '@mui/material';
-import { tint } from '@/theme/semantic';
-import { GeneratedQrCard } from './GeneratedQrCard';
-import { LinktreeShortCard } from './LinktreeShortCard';
+import { Box, Button, CircularProgress, Stack } from '@mui/material';
+import { QRCodeCanvas } from 'qrcode.react';
+import { useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import { kitButton, PanelCard } from '../../panel-kit';
+import { SectionActions } from '../../SectionFrame';
+import { GeneratedQrRow } from './GeneratedQrRow';
+import { LinktreeAliasCard } from './LinktreeAliasCard';
+import { LinktreeRow, NoSweepstakeRow, RaspaRow } from './OtherQrRows';
 import { QrPreviewDialog } from './QrPreviewDialog';
-import { QR_CARDS, QrMessageCard, roleGradient, SkeletonQrCard, type QrCardKind } from './qr-parts';
-import { RaspaQrCard } from './RaspaQrCard';
+import {
+  downloadCanvasPng,
+  downloadRemoteFile,
+  QR_CARDS,
+  qrFileName,
+  qrImageUrl,
+  saveLocalFile,
+  type QrCardKind,
+} from './qr-parts';
+import { QrRow } from './QrRow';
 import { useStoreQrs } from './use-store-qrs';
 
 export interface QrDuetMUIProps {
   storeId: string;
 }
 
-const NEEDS_SLUG = 'Esta tienda necesita un slug para generar este QR.';
+const NEEDS_SLUG = 'Esta tienda todavía no tiene identificador, así que no se puede crear este código.';
 
-/** Sección «Códigos QR»: link corto + los QR de la tienda (genérico, postcards, raspa y sorteo). */
+/** Lado del PNG del linktree, en píxeles: grande para imprenta. */
+const PRINT_SIZE = 1024;
+
+/** Los navegadores descartan descargas disparadas todas a la vez: van de a una. */
+const pause = () => new Promise((resolve) => setTimeout(resolve, 350));
+
+/**
+ * Sección «Links y QR»: una fila por cada código o enlace de la tienda (registro,
+ * sorteo, postal, linktree y raspa) y, abajo, de quién es el linktree que muestra.
+ */
 export default function QrDuetMUI({ storeId }: QrDuetMUIProps) {
-  const [previewKind, setPreviewKind] = React.useState<QrCardKind | null>(null);
+  const [previewKind, setPreviewKind] = useState<QrCardKind | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const linktreeCanvas = useRef<HTMLCanvasElement>(null);
   const {
-    slug, generic, welcome, sweepstake, sweepstakeQr, raspa, generate, refreshAll, isRefreshing,
+    slug,
+    generic,
+    welcome,
+    sweepstake,
+    sweepstakeQr,
+    raspa,
+    linktree,
+    generate,
+    refreshAll,
+    isRefreshing,
   } = useStoreQrs(storeId);
 
-  const docs = { store: generic.doc, welcome: welcome.doc, sweepstake: sweepstakeQr.doc };
-  const previewDoc = previewKind ? docs[previewKind] : null;
-  const sweepstakeCard = QR_CARDS.sweepstake;
+  const generated = { store: generic, sweepstake: sweepstakeQr, welcome };
+  // El QR del sorteo se arma con el sorteo, no con el identificador: nunca queda viejo.
+  const outdated = { store: generic.outdated, sweepstake: false, welcome: welcome.outdated };
+  const previewDoc = previewKind ? generated[previewKind].doc : null;
+
+  const downloadLinktree = () => {
+    if (linktreeCanvas.current) downloadCanvasPng(linktreeCanvas.current, `linktree-${slug}.png`);
+  };
+
+  // Sólo lo que está listo para imprimir: un QR desactualizado no se baja en lote.
+  const downloads: Array<() => void | Promise<void>> = [];
+  (Object.keys(generated) as QrCardKind[]).forEach((kind) => {
+    const { doc } = generated[kind];
+    const image = qrImageUrl(doc);
+    if (doc && image && !outdated[kind]) {
+      downloads.push(() => downloadRemoteFile(image, qrFileName(kind, doc)));
+    }
+  });
+  if (linktree.data) downloads.push(downloadLinktree);
+  if (raspa.image) {
+    const { image } = raspa;
+    downloads.push(() => saveLocalFile(image, `raspa-y-gana-${slug}.png`));
+  }
+
+  const downloadAll = async () => {
+    setDownloading(true);
+    try {
+      await downloads.reduce<Promise<unknown>>(
+        (queue, download) => queue.then(download).then(pause),
+        Promise.resolve()
+      );
+      toast.success(
+        downloads.length === 1 ? 'Se descargó 1 código' : `Se descargaron ${downloads.length} códigos`
+      );
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const generatedRow = (kind: QrCardKind, extra?: { use?: string; blockedReason?: string }) => (
+    <GeneratedQrRow
+      kind={kind}
+      doc={generated[kind].doc}
+      loading={generated[kind].loading}
+      loadError={generated[kind].error}
+      expectedLink={generated[kind].expectedLink}
+      outdated={outdated[kind]}
+      generating={generate[kind].isPending}
+      onGenerate={() => generate[kind].mutate()}
+      onPreview={() => setPreviewKind(kind)}
+      onRetry={refreshAll}
+      {...extra}
+    />
+  );
 
   return (
-    <Box sx={{ width: '100%' }}>
-      <Stack direction="row"
-alignItems="center"
-justifyContent="space-between"
-mb={3}
-gap={1.5}>
-        <Stack direction="row"
-spacing={1.5}
-alignItems="center">
-          <Box
-            sx={(theme) => ({
-              width: 44,
-              height: 44,
-              borderRadius: 2.5,
-              background: roleGradient(theme, 'primary'),
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'common.white',
-              flexShrink: 0,
-            })}
-          >
-            <QrCodeRounded sx={{ fontSize: 22 }} />
-          </Box>
-          <Box>
-            <Typography variant="h6"
-fontWeight={700}
-lineHeight={1.2}>
-              Códigos QR
-            </Typography>
-            <Typography variant="caption"
-color="text.secondary">
-              Link corto y códigos QR de la tienda, listos para descargar
-            </Typography>
-          </Box>
-        </Stack>
+    <Stack gap={2}>
+      <SectionActions>
+        <Button
+          onClick={refreshAll}
+          disabled={isRefreshing}
+          sx={kitButton.outline}
+          startIcon={
+            isRefreshing ? (
+              <CircularProgress
+                size={14}
+                color="inherit"
+              />
+            ) : undefined
+          }
+        >
+          {isRefreshing ? 'Actualizando…' : 'Actualizar'}
+        </Button>
+        <Button
+          onClick={downloadAll}
+          disabled={downloading || downloads.length === 0}
+          sx={kitButton.primary}
+        >
+          {downloading ? 'Descargando…' : 'Descargar todos'}
+        </Button>
+      </SectionActions>
 
-        <Tooltip title={isRefreshing ? 'Actualizando…' : 'Refrescar todo'}>
-          <span>
-            <IconButton
-              onClick={refreshAll}
-              disabled={isRefreshing}
-              aria-label="Refrescar todo"
-              sx={(theme) => ({ bgcolor: tint(theme, 'primary', 0.06) })}
-            >
-              {isRefreshing ? <CircularProgress size={20} /> : <RefreshRounded />}
-            </IconButton>
-          </span>
-        </Tooltip>
-      </Stack>
+      <PanelCard>
+        {generatedRow('store')}
 
-      {/* El link corto va arriba: es lo que más se copia de esta pantalla. */}
-      <LinktreeShortCard storeId={storeId} />
-
-      <Grid container
-spacing={3}>
-        <Grid item
-xs={12}
-md={6}>
-          <GeneratedQrCard
-            kind="store"
-            doc={generic.doc}
-            loading={generic.loading}
-            loadError={generic.error}
-            expectedLink={generic.expectedLink}
-            outdated={generic.outdated}
-            generating={generate.store.isPending}
-            onGenerate={() => generate.store.mutate()}
-            onPreview={() => setPreviewKind('store')}
+        {sweepstake.loading ? (
+          <QrRow
+            name={QR_CARDS.sweepstake.title}
+            use={QR_CARDS.sweepstake.use}
+            loading
           />
-        </Grid>
-
-        <Grid item
-xs={12}
-md={6}>
-          <GeneratedQrCard
-            kind="welcome"
-            doc={welcome.doc}
-            loading={welcome.loading}
-            loadError={welcome.error}
-            expectedLink={welcome.expectedLink}
-            outdated={welcome.outdated}
-            blockedReason={!slug && !welcome.error ? NEEDS_SLUG : undefined}
-            generating={generate.welcome.isPending}
-            onGenerate={() => generate.welcome.mutate()}
-            onPreview={() => setPreviewKind('welcome')}
+        ) : sweepstake.id ? (
+          generatedRow('sweepstake', {
+            use: sweepstake.name
+              ? `«${sweepstake.name}». ${QR_CARDS.sweepstake.use}`
+              : undefined,
+          })
+        ) : (
+          <NoSweepstakeRow
+            storeId={storeId}
+            failed={sweepstake.error}
+            onRetry={sweepstake.retry}
           />
-        </Grid>
+        )}
 
-        <Grid item
-xs={12}
-md={6}>
-          <RaspaQrCard
-            slug={slug}
-            image={raspa.image}
-            link={raspa.link}
-            loading={raspa.loading}
-            notActive={raspa.notActive}
-            error={raspa.error}
-          />
-        </Grid>
+        {generatedRow('welcome', {
+          blockedReason: !slug && !welcome.error ? NEEDS_SLUG : undefined,
+        })}
 
-        <Grid item
-xs={12}
-md={6}>
-          {sweepstake.loading ? (
-            <SkeletonQrCard />
-          ) : sweepstake.error ? (
-            <QrMessageCard
-              title={sweepstakeCard.title}
-              role="error"
-              badge="Error"
-              heading="No se pudo consultar el sorteo"
-              text="No sabemos si esta tienda tiene un sorteo activo. Vuelve a intentarlo."
-              action={
-                <Button size="small"
-variant="outlined"
-onClick={sweepstake.retry}
-sx={{ mt: 1, textTransform: 'none' }}>
-                  Reintentar
-                </Button>
-              }
-            />
-          ) : !sweepstake.id ? (
-            <QrMessageCard
-              title={sweepstakeCard.title}
-              role={sweepstakeCard.role}
-              badge="Sin sorteo"
-              heading="No hay un sorteo activo"
-              text="Asigna un sorteo a esta tienda para poder generar el QR de registro."
-            />
-          ) : (
-            <GeneratedQrCard
-              kind="sweepstake"
-              title={sweepstake.name ? `QR: ${sweepstake.name}` : undefined}
-              doc={sweepstakeQr.doc}
-              loading={sweepstakeQr.loading}
-              loadError={sweepstakeQr.error}
-              expectedLink={sweepstakeQr.expectedLink}
-              generating={generate.sweepstake.isPending}
-              onGenerate={() => generate.sweepstake.mutate()}
-              onPreview={() => setPreviewKind('sweepstake')}
-            />
-          )}
-        </Grid>
-      </Grid>
+        <LinktreeRow
+          slug={slug}
+          data={linktree.data}
+          loading={linktree.loading}
+          error={linktree.error}
+          onRetry={linktree.retry}
+          onDownload={downloadLinktree}
+        />
+
+        <RaspaRow
+          slug={slug}
+          image={raspa.image}
+          link={raspa.link}
+          loading={raspa.loading}
+          notActive={raspa.notActive}
+          error={raspa.error}
+          onRetry={refreshAll}
+        />
+
+        <Box
+          sx={{
+            px: 2.5,
+            py: 1.5,
+            fontSize: 12.5,
+            lineHeight: 1.5,
+            color: 'text.secondary',
+            bgcolor: 'action.hover',
+          }}
+        >
+          Los QR se descargan en imagen grande para imprenta. «Volver a generar» aparece cuando
+          cambió el identificador de la tienda. El link corto del linktree no cambia nunca:
+          sirve impreso y en redes.
+        </Box>
+      </PanelCard>
+
+      <LinktreeAliasCard storeId={storeId} />
+
+      {/* El QR del link corto se dibuja acá mismo, en grande, sólo para poder bajarlo. */}
+      {linktree.data && (
+        <QRCodeCanvas
+          ref={linktreeCanvas}
+          value={linktree.data.shortUrl}
+          size={PRINT_SIZE}
+          level="M"
+          marginSize={2}
+          aria-hidden
+          style={{ display: 'none' }}
+        />
+      )}
 
       {previewKind && previewDoc && (
-        <QrPreviewDialog kind={previewKind}
-doc={previewDoc}
-onClose={() => setPreviewKind(null)} />
+        <QrPreviewDialog
+          kind={previewKind}
+          doc={previewDoc}
+          generating={generate[previewKind].isPending}
+          onGenerate={() => generate[previewKind].mutate()}
+          onClose={() => setPreviewKind(null)}
+        />
       )}
-    </Box>
+    </Stack>
   );
 }

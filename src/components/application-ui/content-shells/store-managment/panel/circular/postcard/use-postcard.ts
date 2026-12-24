@@ -39,9 +39,9 @@ export function useSavePostcard(storeSlug: string) {
     mutationFn: (items: PostcardItem[]) => postcardService.save(storeSlug, items),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: circularKeys.postcard(storeSlug) });
-      toast.success('Postcard guardado');
+      toast.success('Postal guardada');
     },
-    onError: (e) => toast.error(errMsg(e, 'No se pudo guardar el postcard')),
+    onError: (e) => toast.error(errMsg(e, 'No se pudo guardar la postal')),
   });
 }
 
