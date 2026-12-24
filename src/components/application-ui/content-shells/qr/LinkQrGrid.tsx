@@ -6,17 +6,13 @@ import { shortLinkService } from '@/services/short-link.service';
 import type { Store } from '@/services/store.service';
 import { apiErrorStatus } from '@/utils/api-error';
 import { LINKTREE_ORIGIN, OPTIN_ORIGIN, posterUrl } from '@/utils/sweepstouch-urls';
-import { Alert, Box, Button, Grid, Link, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import { Alert, Button, Skeleton, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import {
-  CopyLinkButton,
-  displayLink,
-  downloadCanvasPng,
-  saveLocalFile,
-} from '../store-managment/panel/qr/qr-parts';
+import { downloadCanvasPng, saveLocalFile } from '../store-managment/panel/qr/qr-parts';
+import { QrCard, QrCardGrid } from './QrCard';
 
 /** QR que salen del identificador de la tienda: se dibujan acá, no hay nada que generar. */
 export type LinkQrKind = 'poster' | 'linktree' | 'welcome' | 'raspa';
@@ -99,13 +95,11 @@ export function LinkQrGrid({ kind, storeId }: { kind: LinkQrKind; storeId?: stri
 
   if (stores.isLoading || (kind === 'linktree' && shortLinks.isLoading))
     return (
-      <Grid container spacing={2.5}>
+      <QrCardGrid>
         {[0, 1, 2, 3].map((i) => (
-          <Grid item xs={12} sm={6} md={4} lg={3} key={i}>
-            <Skeleton variant="rounded" height={300} sx={{ borderRadius: 3 }} />
-          </Grid>
+          <Skeleton key={i} variant="rounded" height={340} sx={{ borderRadius: '18px' }} />
         ))}
-      </Grid>
+      </QrCardGrid>
     );
 
   const list = (stores.data ?? []).filter((s: Store) =>
@@ -114,53 +108,33 @@ export function LinkQrGrid({ kind, storeId }: { kind: LinkQrKind; storeId?: stri
 
   return (
     <Stack gap={2.5}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
         {LINK_QR[kind].use}
       </Typography>
 
       {list.length === 0 && <Alert severity="info">No hay tiendas para mostrar.</Alert>}
 
-      <Grid container spacing={2.5}>
+      <QrCardGrid>
         {list.slice(0, visible).map((store: Store) => {
           const slug = store.slug || '';
           const link = slug ? linkOf(slug) : undefined;
           return (
-            <Grid item xs={12} sm={6} md={4} lg={3} key={store._id}>
-              <Paper
-                variant="outlined"
-                sx={{ borderRadius: 3, p: 2, height: '100%', display: 'flex', flexDirection: 'column', gap: 1.25 }}
-              >
-                <Typography component="h2" variant="subtitle2" fontWeight={700} noWrap title={store.name}>
-                  {store.name}
-                </Typography>
-                {link ? (
-                  <>
-                    {/* Un QR siempre va sobre blanco: así se escanea. */}
-                    <Box sx={{ mx: 'auto', p: 1.5, bgcolor: 'common.white', borderRadius: 2, border: 1, borderColor: 'divider', lineHeight: 0 }}>
-                      <QRCodeSVG value={link} size={140} title={`QR de ${store.name}`} />
-                    </Box>
-                    <Link href={link} target="_blank" rel="noopener noreferrer" underline="hover" variant="caption" color="text.primary" sx={{ overflowWrap: 'anywhere' }}>
-                      {displayLink(link)}
-                    </Link>
-                    <Stack direction="row" flexWrap="wrap" gap={1} mt="auto">
-                      <CopyLinkButton value={link} />
-                      <Button size="small" onClick={() => void download(slug, link)}>
-                        Descargar QR
-                      </Button>
-                    </Stack>
-                  </>
-                ) : (
-                  <Typography variant="body2" color="text.secondary">
-                    {slug
-                      ? 'Todavía no tiene link corto. Se crea en «Links de tiendas».'
-                      : 'Esta tienda todavía no tiene identificador.'}
-                  </Typography>
-                )}
-              </Paper>
-            </Grid>
+            <QrCard
+              key={store._id}
+              name={store.name}
+              link={link}
+              emptyText={
+                slug
+                  ? 'Todavía no tiene link corto. Se crea en «Links de tiendas».'
+                  : 'Esta tienda todavía no tiene identificador.'
+              }
+              onDownload={link ? () => void download(slug, link) : undefined}
+            >
+              {link && <QRCodeSVG value={link} size={152} title={`QR de ${store.name}`} />}
+            </QrCard>
           );
         })}
-      </Grid>
+      </QrCardGrid>
 
       {list.length > visible && (
         <Button onClick={() => setVisible((n) => n + PAGE)} sx={{ alignSelf: 'center' }}>
