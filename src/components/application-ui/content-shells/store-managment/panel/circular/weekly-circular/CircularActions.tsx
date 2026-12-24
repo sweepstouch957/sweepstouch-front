@@ -12,6 +12,7 @@ export default function CircularActions({
   hasFile,
   productCount,
   busy,
+  robotsBusy,
   extracting,
   adding,
   loading,
@@ -25,6 +26,8 @@ export default function CircularActions({
   hasFile: boolean;
   productCount: number;
   busy: boolean;
+  /** Los robots ya están trabajando sobre este circular (lectura en segundo plano). */
+  robotsBusy: boolean;
   extracting: boolean;
   adding: boolean;
   loading: boolean;
@@ -109,7 +112,9 @@ export default function CircularActions({
         color="text.secondary"
         sx={{ flex: 1 }}
       >
-        Todavía no tiene productos. Empieza por los de foto grande y después suma los chicos.
+        {robotsBusy
+          ? 'Los robots están leyendo este circular: los productos van apareciendo solos. El avance se ve en Agentes IA.'
+          : 'Todavía no tiene productos. Empieza por los de foto grande y después suma los chicos.'}
       </Typography>
       <AmountSelect
         value={max}
@@ -122,7 +127,7 @@ export default function CircularActions({
         disabled={busy}
         onClick={onExtract}
       >
-        {extracting ? 'Extrayendo…' : 'Extraer productos'}
+        {extracting ? 'Extrayendo…' : robotsBusy ? 'Leyendo…' : 'Extraer productos'}
       </Button>
     </Stack>
   );

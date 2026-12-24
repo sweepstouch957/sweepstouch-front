@@ -35,7 +35,7 @@ export function CatalogToolbar({
   onSearch: (v: string) => void;
   show: CatalogShow;
   onShow: (v: CatalogShow) => void;
-  /** Cuántos quedan por revisar (se ve en el filtro). */
+  /** Cuántos quedaron marcados por revisar (con 0 el filtro no se muestra). */
   reviewCount?: number;
   /** Sin flyer/circular vigente no hay "Flyer actual". */
   hasRuling?: boolean;
@@ -73,7 +73,12 @@ export function CatalogToolbar({
         gap={0.75}
         flexWrap="wrap"
       >
-        {SHOW_OPTIONS.filter((o) => hasRuling || o.value !== 'ruling').map((o) => (
+        {SHOW_OPTIONS.filter(
+          (o) =>
+            (hasRuling || o.value !== 'ruling') &&
+            // Los agentes publican solos: "Por revisar" sólo aparece si quedó algo marcado.
+            (o.value !== 'review' || reviewCount > 0 || show === 'review')
+        ).map((o) => (
           <Chip
             key={o.label}
             size="small"

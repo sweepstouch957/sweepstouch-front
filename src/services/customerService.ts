@@ -11,6 +11,64 @@ export interface Customer {
   createdAt?: string;
 }
 
+/** Resultado de una importación (suma de todos los lotes enviados). */
+export interface ImportCustomersResult {
+  total: number;
+  inserted: number;
+  updated: number;
+  failed: number;
+  errors: { row: number; reason: string; data?: unknown }[];
+  /**
+   * Si un lote falló a medio camino: cuántas filas del archivo NO se llegaron a enviar y por qué.
+   * Lo anterior ya quedó guardado, así que se reporta en vez de perderlo.
+   */
+  interrupted?: { sent: number; pending: number; reason: string };
+}
+
+/** Respuesta de /tracking/phones/reactivar (vista previa o ejecución). */
+export interface ReactivarPhonesResult {
+  dryRun: boolean;
+  totalInactives: number;
+  recoverableCount?: number;
+  recoveredCount?: number;
+  /** Inactivos que respondieron STOP: nunca se reactivan. */
+  skippedOptOut?: number;
+  /** Apagados a mano desde el directorio: se reactivan a mano, no en lote. */
+  skippedManual?: number;
+  sampleRecovered?: string[];
+  preview?: { phone: string; reason: string; comment: string }[];
+}
+
+/** Respuesta de /tracking/phones/normalize-format. */
+export interface NormalizePhonesResult {
+  dryRun: boolean;
+  totalCustomers: number;
+  toNormalizeCount?: number;
+  wouldMergeCount?: number;
+  normalizedCount?: number;
+  mergedCount?: number;
+  preview?: { original: string; normalized: string; action: string }[];
+}
+
+export type BulkPhonesMode = 'inactivate_uploaded' | 'activate_uploaded' | 'keep_uploaded_active';
+
+/** Respuesta de /tracking/phones/bulk-inactivate. */
+export interface BulkPhonesResult {
+  dryRun: boolean;
+  mode: BulkPhonesMode;
+  inputCount: number;
+  matchedCount?: number;
+  toActivateCount?: number;
+  toDeactivateCount?: number;
+  activatedCount?: number;
+  deactivatedCount?: number;
+  /** Números del archivo que respondieron STOP: no se activan. */
+  skippedOptOut?: number;
+  preview?: { phone: string; action: string }[];
+  previewActivate?: string[];
+  previewDeactivate?: string[];
+}
+
 /**
  * Clasificación de un número según su historial de entregas:
  * - `optout`    el usuario mandó STOP o el carrier lo bloqueó
@@ -88,11 +146,17 @@ class CustomerClient {
     return res.data;
   }
 
-  /** Activa/inactiva un cliente por teléfono (PATCH /customers/by-phone). */
-  async setCustomerActiveByPhone(phoneNumber: string, active: boolean): Promise<any> {
+  /**
+   * Activa/inactiva un cliente por teléfono (PATCH /customers/by-phone).
+   * OJO: `active` es global — aplica al número en TODAS sus tiendas. La nota se agrega a la
+   * bitácora del cliente (no la pisa) y `respectOptOut` hace que el backend se niegue (409)
+   * a reactivar a quien se dio de baja respondiendo STOP.
+   */
+  async setCustomerActiveByPhone(phoneNumber: string, active: boolean): Promise<{ matched: number }> {
     const res = await api.patch('/customers/by-phone', {
       phoneNumber,
       active,
+      respectOptOut: true,
       comments: `[PANEL] ${active ? 'Activado' : 'Inactivado'} manualmente desde el directorio (${new Date().toISOString()})`,
     });
     return res.data;
@@ -160,28 +224,36 @@ class CustomerClient {
     storeId: string, 
     customers: any[],
     onProgress?: (current: number, total: number) => void
-  ): Promise<{
-    total: number;
-    inserted: number;
-    updated: number;
-    failed: number;
-    errors: { row: number; reason: string; data?: any }[];
-  }> {
+  ): Promise<ImportCustomersResult> {
     const CHUNK_SIZE = 500;
-    const finalResult = {
+    const finalResult: ImportCustomersResult = {
       total: 0,
       inserted: 0,
       updated: 0,
       failed: 0,
-      errors: [] as { row: number; reason: string; data?: any }[],
+      errors: [],
     };
 
     const numChunks = Math.ceil(customers.length / CHUNK_SIZE);
 
     for (let i = 0; i < numChunks; i++) {
       const chunk = customers.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
-      const res = await api.post(`/customers/import/${storeId}`, { customers: chunk });
-      const data = res.data;
+      let data: any;
+      try {
+        const res = await api.post(`/customers/import/${storeId}`, { customers: chunk });
+        data = res.data;
+      } catch (err: any) {
+        // Los lotes anteriores ya están guardados: se devuelve lo hecho y lo que faltó,
+        // en vez de tirar todo y dejar al usuario sin saber qué entró.
+        const sent = i * CHUNK_SIZE;
+        if (sent === 0) throw err;
+        finalResult.interrupted = {
+          sent,
+          pending: customers.length - sent,
+          reason: err?.response?.data?.error || err?.message || 'Error de conexión',
+        };
+        return finalResult;
+      }
 
       finalResult.total += data.total || 0;
       finalResult.inserted += data.inserted || 0;
@@ -243,9 +315,9 @@ class CustomerClient {
   async bulkInactivatePhones(body: {
     storeId: string;
     phones: string[];
-    mode: 'inactivate_uploaded' | 'activate_uploaded' | 'keep_uploaded_active';
+    mode: BulkPhonesMode;
     dryRun: boolean;
-  }): Promise<any> {
+  }): Promise<BulkPhonesResult> {
     const res = await api.post('/tracking/phones/bulk-inactivate', body);
     return res.data;
   }
@@ -284,16 +356,16 @@ class CustomerClient {
   async normalizePhoneFormat(body: {
     storeId: string;
     dryRun: boolean;
-  }): Promise<any> {
+  }): Promise<NormalizePhonesResult> {
     const res = await api.post('/tracking/phones/normalize-format', body);
     return res.data;
   }
 
-  /** Reactiva teléfonos inactivos recuperables de una tienda. */
+  /** Reactiva teléfonos inactivos recuperables de una tienda. Nunca a quien respondió STOP. */
   async reactivarPhones(body: {
     storeId: string;
     dryRun: boolean;
-  }): Promise<any> {
+  }): Promise<ReactivarPhonesResult> {
     const res = await api.post('/tracking/phones/reactivar', body);
     return res.data;
   }

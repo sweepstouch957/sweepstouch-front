@@ -2,7 +2,8 @@
 
 import { Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { productCount } from '../hooks';
-import { fmtShortDate, SOURCE_STATUS, type MessageSource } from './constants';
+import { fmtShortDate } from '../shared';
+import { SOURCE_STATUS, type MessageSource } from './constants';
 
 /** Selector "Productos de": cada opción dice si es flyer o circular, fechas y cuántos productos. */
 export default function SourceSelect({

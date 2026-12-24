@@ -11,7 +11,7 @@ interface StoreSidebarItemProps {
     meta?: string;
   };
   active?: boolean;
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLElement>) => void;
   /** Rail angosto: sólo el icono, centrado, y el nombre en el tooltip. */
   collapsed?: boolean;
 }
@@ -21,7 +21,8 @@ interface StoreSidebarItemProps {
  * sólo cuando está activa: doce filas todas encendidas se leen como ruido.
  */
 export const StoreSidebarItem: FC<StoreSidebarItemProps> = ({ section, active, onClick, collapsed }) => (
-  <Tooltip title={collapsed ? section.label : ''} placement="right">
+  <Tooltip title={collapsed ? section.label : ''}
+placement="right">
   <ListItemButton
     selected={active}
     component={RouterLink}

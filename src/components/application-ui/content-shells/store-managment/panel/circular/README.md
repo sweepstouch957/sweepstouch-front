@@ -69,6 +69,13 @@ npm run test:domain
 Prueban `domain/` con el runner de Node, sin dependencias. Toda regla nueva en `domain/`
 lleva su caso en `domain/domain.test.mjs`.
 
+Los hooks y pantallas (qué se invalida al guardar, qué se deshace si falla, qué pide
+confirmación) se prueban con Jest + Testing Library en `circular.test.tsx`:
+
+```bash
+npx jest src/components/application-ui/content-shells/store-managment/panel/circular
+```
+
 ## Agregar algo nuevo
 
 1. ¿Llama al backend? Método en el `*.api.ts` del subdominio y su tipo en `types.ts`.

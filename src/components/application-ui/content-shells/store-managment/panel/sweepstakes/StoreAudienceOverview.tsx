@@ -63,7 +63,10 @@ function StatMini({
       }}
     >
       <CardContent sx={{ py: 2, px: 2.5 }}>
-        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" mb={0.75}>
+        <Stack direction="row"
+alignItems="flex-start"
+justifyContent="space-between"
+mb={0.75}>
           <Typography
             variant="caption"
             color="text.secondary"
@@ -75,11 +78,16 @@ function StatMini({
           </Typography>
           <Avatar sx={{ width: 30, height: 30, bgcolor: alpha(color, 0.12), color }}>{icon}</Avatar>
         </Stack>
-        <Typography variant="h4" fontWeight={800} color="text.primary">
+        <Typography variant="h4"
+fontWeight={800}
+color="text.primary">
           {loading ? <Skeleton width={60} /> : typeof value === 'number' ? value.toLocaleString() : value}
         </Typography>
         {sub && (
-          <Typography variant="caption" color="text.secondary" display="block" mt={0.25}>
+          <Typography variant="caption"
+color="text.secondary"
+display="block"
+mt={0.25}>
             {loading ? <Skeleton width={80} /> : sub}
           </Typography>
         )}
@@ -91,7 +99,8 @@ function StatMini({
 /* ─────────────────── Delta Chip ──────────────────────── */
 
 function DeltaChip({ delta, loading }: { delta: number; loading?: boolean }) {
-  if (loading) return <Skeleton width={50} height={22} />;
+  if (loading) return <Skeleton width={50}
+height={22} />;
   const positive = delta >= 0;
   return (
     <Chip
@@ -159,7 +168,10 @@ export default function StoreAudienceOverview({ storeId }: Props) {
   return (
     <Box>
       {/* ── Title ── */}
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={2.5}>
+      <Stack direction="row"
+alignItems="center"
+spacing={1.5}
+mb={2.5}>
         <Avatar
           sx={{
             width: 40,
@@ -171,10 +183,12 @@ export default function StoreAudienceOverview({ storeId }: Props) {
           <BarChartRounded />
         </Avatar>
         <Box>
-          <Typography variant="h6" fontWeight={800}>
+          <Typography variant="h6"
+fontWeight={800}>
             Audiencia y Flujo Orgánico
           </Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption"
+color="text.secondary">
             Promedio diario basado en los últimos 30 días, excluyendo días de activación
           </Typography>
         </Box>
@@ -192,8 +206,12 @@ export default function StoreAudienceOverview({ storeId }: Props) {
       </Stack>
 
       {/* ── KPI Cards ── */}
-      <Grid container spacing={2} mb={3}>
-        <Grid item xs={6} sm={3}>
+      <Grid container
+spacing={2}
+mb={3}>
+        <Grid item
+xs={6}
+sm={3}>
           <StatMini
             label="Promedio diario"
             value={store?.dailyAverage ?? 0}
@@ -203,7 +221,9 @@ export default function StoreAudienceOverview({ storeId }: Props) {
             sub={`${store?.daysWithData ?? 0} días con datos`}
           />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid item
+xs={6}
+sm={3}>
           <StatMini
             label="Ayer"
             value={store?.yesterday?.total ?? 0}
@@ -217,7 +237,9 @@ export default function StoreAudienceOverview({ storeId }: Props) {
             }
           />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid item
+xs={6}
+sm={3}>
           <StatMini
             label="Total 30 días"
             value={store?.totalContacts30d ?? 0}
@@ -227,7 +249,9 @@ export default function StoreAudienceOverview({ storeId }: Props) {
             sub={`${store?.activationDaysExcluded ?? 0} días excluidos`}
           />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid item
+xs={6}
+sm={3}>
           <StatMini
             label="Clientes totales"
             value={store?.customerCount ?? 0}
@@ -255,12 +279,18 @@ export default function StoreAudienceOverview({ storeId }: Props) {
           }}
         >
           <CardContent sx={{ py: 1.5, px: 2.5 }}>
-            <Stack direction="row" alignItems="center" spacing={2}>
-              <Typography variant="body2" fontWeight={700} color="text.primary">
+            <Stack direction="row"
+alignItems="center"
+spacing={2}>
+              <Typography variant="body2"
+fontWeight={700}
+color="text.primary">
                 Impacto ayer vs promedio orgánico:
               </Typography>
-              <DeltaChip delta={store.yesterday.deltaVsAverage} loading={loading} />
-              <Typography variant="caption" color="text.secondary">
+              <DeltaChip delta={store.yesterday.deltaVsAverage}
+loading={loading} />
+              <Typography variant="caption"
+color="text.secondary">
                 ({store.yesterday.total} contactos vs promedio de {store.dailyAverage})
               </Typography>
             </Stack>
@@ -269,21 +299,35 @@ export default function StoreAudienceOverview({ storeId }: Props) {
       )}
 
       {/* ── Charts Row ── */}
-      <Grid container spacing={3} mb={3}>
+      <Grid container
+spacing={3}
+mb={3}>
         {/* Weekly trend */}
-        <Grid item xs={12} md={8}>
-          <Card variant="outlined" sx={{ borderRadius: 3, height: '100%' }}>
+        <Grid item
+xs={12}
+md={8}>
+          <Card variant="outlined"
+sx={{ borderRadius: 3, height: '100%' }}>
             <CardContent>
-              <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
-                <Typography variant="subtitle1" fontWeight={700}>
+              <Stack direction="row"
+alignItems="center"
+justifyContent="space-between"
+mb={1}>
+                <Typography variant="subtitle1"
+fontWeight={700}>
                   Tendencia semanal ({weeklyHistory.length} semanas)
                 </Typography>
                 {trend && <DeltaChip delta={trend.growthPercent} />}
               </Stack>
               {loadingHistory ? (
-                <Skeleton variant="rectangular" height={220} sx={{ borderRadius: 2 }} />
+                <Skeleton variant="rectangular"
+height={220}
+sx={{ borderRadius: 2 }} />
               ) : weeklyHistory.length === 0 ? (
-                <Box display="flex" alignItems="center" justifyContent="center" height={220}>
+                <Box display="flex"
+alignItems="center"
+justifyContent="center"
+height={220}>
                   <Typography color="text.secondary">Sin datos históricos disponibles</Typography>
                 </Box>
               ) : (
@@ -313,16 +357,26 @@ export default function StoreAudienceOverview({ storeId }: Props) {
         </Grid>
 
         {/* Method breakdown */}
-        <Grid item xs={12} md={4}>
-          <Card variant="outlined" sx={{ borderRadius: 3, height: '100%' }}>
+        <Grid item
+xs={12}
+md={4}>
+          <Card variant="outlined"
+sx={{ borderRadius: 3, height: '100%' }}>
             <CardContent>
-              <Typography variant="subtitle1" fontWeight={700} mb={1}>
+              <Typography variant="subtitle1"
+fontWeight={700}
+mb={1}>
                 Métodos (últimos 30d)
               </Typography>
               {loading ? (
-                <Skeleton variant="rectangular" height={180} sx={{ borderRadius: 2 }} />
+                <Skeleton variant="rectangular"
+height={180}
+sx={{ borderRadius: 2 }} />
               ) : methodLabels.length === 0 ? (
-                <Box display="flex" alignItems="center" justifyContent="center" height={180}>
+                <Box display="flex"
+alignItems="center"
+justifyContent="center"
+height={180}>
                   <Typography color="text.secondary">Sin datos</Typography>
                 </Box>
               ) : (
@@ -341,12 +395,18 @@ export default function StoreAudienceOverview({ storeId }: Props) {
                     margin={{ left: 70 }}
                     colors={methodLabels.map((m) => METHOD_COLORS[m] || theme.palette.primary.main)}
                   />
-                  <Stack spacing={0.5} mt={1}>
+                  <Stack spacing={0.5}
+mt={1}>
                     {byMethodEntries.map(([m, count]) => {
                       const total = methodValues.reduce((s, v) => s + v, 0);
                       return (
-                        <Stack key={m} direction="row" alignItems="center" justifyContent="space-between">
-                          <Stack direction="row" alignItems="center" spacing={0.75}>
+                        <Stack key={m}
+direction="row"
+alignItems="center"
+justifyContent="space-between">
+                          <Stack direction="row"
+alignItems="center"
+spacing={0.75}>
                             <Box
                               sx={{
                                 width: 8,
@@ -355,11 +415,14 @@ export default function StoreAudienceOverview({ storeId }: Props) {
                                 bgcolor: METHOD_COLORS[m] || theme.palette.text.disabled,
                               }}
                             />
-                            <Typography variant="caption" color="text.secondary" textTransform="capitalize">
+                            <Typography variant="caption"
+color="text.secondary"
+textTransform="capitalize">
                               {m}
                             </Typography>
                           </Stack>
-                          <Typography variant="caption" fontWeight={700}>
+                          <Typography variant="caption"
+fontWeight={700}>
                             {count} ({total ? ((count / total) * 100).toFixed(0) : 0}%)
                           </Typography>
                         </Stack>
@@ -374,11 +437,16 @@ export default function StoreAudienceOverview({ storeId }: Props) {
       </Grid>
 
       {/* ── Daily average info ── */}
-      <Card variant="outlined" sx={{ borderRadius: 3, bgcolor: alpha(theme.palette.info.main, 0.03) }}>
+      <Card variant="outlined"
+sx={{ borderRadius: 3, bgcolor: alpha(theme.palette.info.main, 0.03) }}>
         <CardContent sx={{ py: 1.5, px: 2.5 }}>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <InfoRounded color="info" sx={{ fontSize: 18 }} />
-            <Typography variant="caption" color="text.secondary">
+          <Stack direction="row"
+alignItems="center"
+spacing={1}>
+            <InfoRounded color="info"
+sx={{ fontSize: 18 }} />
+            <Typography variant="caption"
+color="text.secondary">
               <strong>Cálculo del promedio orgánico:</strong> total_contactos_30d ÷ días_con_datos (excluyendo
               días donde las activaciones con promotoras representan &gt;50% del tráfico). Se recalcula
               automáticamente cada lunes a las 6 AM.

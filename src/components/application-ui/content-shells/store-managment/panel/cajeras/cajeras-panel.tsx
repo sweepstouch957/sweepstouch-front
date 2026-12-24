@@ -1,13 +1,13 @@
-// components/cashiers/CajerasPanel.tsx
 'use client';
 
+import { useState } from 'react';
+import { Assessment, EmojiEvents, Sms } from '@mui/icons-material';
+import { Box, Stack, Tab, Tabs, Typography } from '@mui/material';
 import AudienceWeekSummary from '@/components/application-ui/metrics/AudienceWeekSummary';
 import CashiersTable from '@/components/application-ui/tables/cashiers/cashiers-table';
+import { currentWeekRange, type YmdRange } from '@/utils/ymd-range';
+import { DateRangeControl } from './DateRangeControl';
 import SmsAuditPanel from './SmsAuditPanel';
-import { Box, Tab, Tabs, Typography } from '@mui/material';
-import { Assessment, ManageAccounts, Sms } from '@mui/icons-material';
-import { endOfWeek, formatISO, startOfWeek } from 'date-fns';
-import { useCallback, useState } from 'react';
 
 interface CajerasPanelProps {
   storeId: string;
@@ -15,65 +15,83 @@ interface CajerasPanelProps {
   customerCount?: number;
 }
 
+type CajerasTab = 'audience' | 'ranking' | 'sms';
+
+/** No hay registros de cajeras anteriores a esta fecha. */
+const FIRST_DAY_WITH_DATA = '2025-11-03';
+
+/** Sección «Cajeras»: un solo rango de fechas para las tres pestañas. */
 export default function CajerasPanel({ storeId, storeName, customerCount }: CajerasPanelProps) {
-  const now = new Date();
-  const s0 = startOfWeek(now, { weekStartsOn: 1 });
-  const e0 = endOfWeek(now, { weekStartsOn: 1 });
-
-  const [startDate, setStartDate] = useState(() => formatISO(s0, { representation: 'date' }));
-  const [endDate, setEndDate] = useState(() => formatISO(e0, { representation: 'date' }));
-  const [activeTab, setActiveTab] = useState(0);
-
-  const handleRangeChange = useCallback((startISO: string, endISO: string) => {
-    setStartDate(startISO);
-    setEndDate(endISO);
-  }, []);
+  const [range, setRange] = useState<YmdRange>(currentWeekRange);
+  const [tab, setTab] = useState<CajerasTab>('audience');
 
   return (
     <Box p={3}>
-      <Typography variant="h4" fontWeight={800} sx={{ mb: 0.5 }}>
-        Análisis de Cajeras {storeName ? `· ${storeName}` : ''}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Selecciona una semana para ver crecimiento de audiencia, ranking y auditoría de SMS.
-      </Typography>
+      <Stack direction="row"
+alignItems="center"
+justifyContent="space-between"
+flexWrap="wrap"
+gap={1.5}
+mb={2}>
+        <Box>
+          <Typography variant="h5"
+fontWeight={800}>
+            Cajeras {storeName ? `· ${storeName}` : ''}
+          </Typography>
+          <Typography variant="body2"
+color="text.secondary">
+            El rango de fechas aplica a las tres pestañas.
+          </Typography>
+        </Box>
+        <DateRangeControl value={range}
+onChange={setRange}
+minDate={FIRST_DAY_WITH_DATA} />
+      </Stack>
 
-      {/* Tab navigation */}
       <Tabs
-        value={activeTab}
-        onChange={(_, v) => setActiveTab(v)}
+        value={tab}
+        onChange={(_, next: CajerasTab) => setTab(next)}
+        variant="scrollable"
         sx={{ mb: 3, borderBottom: '1px solid', borderColor: 'divider' }}
       >
-        <Tab icon={<Assessment sx={{ fontSize: 18 }} />} iconPosition="start" label="Ranking & Métricas" />
-        <Tab icon={<ManageAccounts sx={{ fontSize: 18 }} />} iconPosition="start" label="Gestión de Cajeras" />
-        <Tab icon={<Sms sx={{ fontSize: 18 }} />} iconPosition="start" label="Auditoría SMS" />
+        <Tab value="audience"
+icon={<Assessment sx={{ fontSize: 18 }} />}
+iconPosition="start"
+label="Crecimiento de audiencia" />
+        <Tab value="ranking"
+icon={<EmojiEvents sx={{ fontSize: 18 }} />}
+iconPosition="start"
+label="Ranking de cajeras" />
+        <Tab value="sms"
+icon={<Sms sx={{ fontSize: 18 }} />}
+iconPosition="start"
+label="Auditoría SMS" />
       </Tabs>
 
-      {/* Tab 0 — Ranking & Audience */}
-      {activeTab === 0 && (
-        <>
-          <AudienceWeekSummary
-            cusomerCount={customerCount}
-            storeId={storeId}
-            startDate={startDate}
-            endDate={endDate}
-            onChange={handleRangeChange}
-          />
-        </>
-      )}
-
-      {/* Tab 1 — Cashier management table */}
-      {activeTab === 1 && (
-        <CashiersTable storeId={storeId} />
-      )}
-
-      {/* Tab 2 — SMS Audit */}
-      {activeTab === 2 && (
-        <SmsAuditPanel
+      {tab === 'audience' && (
+        <AudienceWeekSummary
           storeId={storeId}
-          startDate={startDate}
-          endDate={endDate}
+          startDate={range.start}
+          endDate={range.end}
+          customerCount={customerCount}
         />
+      )}
+
+      {/* La key reinicia página y búsqueda al cambiar de rango. */}
+      {tab === 'ranking' && (
+        <CashiersTable
+          key={`${range.start}_${range.end}`}
+          storeId={storeId}
+          startDate={range.start}
+          endDate={range.end}
+        />
+      )}
+
+      {tab === 'sms' && (
+        <SmsAuditPanel storeId={storeId}
+storeName={storeName}
+startDate={range.start}
+endDate={range.end} />
       )}
     </Box>
   );

@@ -184,7 +184,9 @@ export default function DepurarPhonesModal({
     >
       {/* ─── Header ─── */}
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1.5}>
           <Box
             sx={{
               width: 40,
@@ -199,11 +201,16 @@ export default function DepurarPhonesModal({
             <CleaningServicesRounded sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Box flex={1}>
-            <Typography variant="h6" fontWeight={700}>
+            <Typography variant="h6"
+fontWeight={700}>
               Depurar Números
             </Typography>
-            <Stack direction="row" alignItems="center" spacing={1} mt={0.25}>
-              <Typography variant="caption" color="text.secondary">
+            <Stack direction="row"
+alignItems="center"
+spacing={1}
+mt={0.25}>
+              <Typography variant="caption"
+color="text.secondary">
                 {storeName || storeId}
               </Typography>
               <Chip
@@ -215,7 +222,9 @@ export default function DepurarPhonesModal({
               />
             </Stack>
           </Box>
-          <IconButton size="small" onClick={handleClose} disabled={loading}>
+          <IconButton size="small"
+onClick={handleClose}
+disabled={loading}>
             <CloseRounded />
           </IconButton>
         </Stack>
@@ -226,8 +235,13 @@ export default function DepurarPhonesModal({
       <DialogContent sx={{ pt: 2.5 }}>
         {loading && (
           <Box sx={{ width: '100%', mb: 2.5 }}>
-            <LinearProgress variant="determinate" value={progress} color="error" sx={{ height: 6, borderRadius: 3 }} />
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block', textAlign: 'right', fontWeight: 600 }}>
+            <LinearProgress variant="determinate"
+value={progress}
+color="error"
+sx={{ height: 6, borderRadius: 3 }} />
+            <Typography variant="caption"
+color="text.secondary"
+sx={{ mt: 0.5, display: 'block', textAlign: 'right', fontWeight: 600 }}>
               Procesando... {progress}%
             </Typography>
           </Box>
@@ -235,12 +249,14 @@ export default function DepurarPhonesModal({
         {/* ─── Step 1: Form ─── */}
         {step === 'form' && (
           <Stack spacing={2.5}>
-            <Alert severity="info" sx={{ borderRadius: 2 }}>
+            <Alert severity="info"
+sx={{ borderRadius: 2 }}>
               Selecciona un rango de fechas para buscar logs de error en las campañas de esta tienda.
               Se hará primero una <strong>vista previa</strong> (dry run) antes de ejecutar.
             </Alert>
 
-            <Stack direction="row" spacing={2}>
+            <Stack direction="row"
+spacing={2}>
               <TextField
                 label="Desde"
                 type="date"
@@ -262,12 +278,15 @@ export default function DepurarPhonesModal({
             </Stack>
 
             {error && (
-              <Alert severity="error" sx={{ borderRadius: 2 }}>
+              <Alert severity="error"
+sx={{ borderRadius: 2 }}>
                 {error}
               </Alert>
             )}
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="outlined"
                 onClick={handleClose}
@@ -281,7 +300,8 @@ export default function DepurarPhonesModal({
                 onClick={handlePreview}
                 disabled={loading || !from || !to}
                 startIcon={
-                  loading ? <CircularProgress size={16} color="inherit" /> : <PreviewRounded />
+                  loading ? <CircularProgress size={16}
+color="inherit" /> : <PreviewRounded />
                 }
                 sx={{
                   borderRadius: 2,
@@ -298,12 +318,15 @@ export default function DepurarPhonesModal({
         {/* ─── Step 2: Preview ─── */}
         {step === 'preview' && previewResult && (
           <Stack spacing={2.5}>
-            <Alert severity="warning" sx={{ borderRadius: 2 }}>
+            <Alert severity="warning"
+sx={{ borderRadius: 2 }}>
               <strong>Vista previa (Dry Run).</strong> Aún no se ha modificado nada. Revisa los datos y confirma para ejecutar.
             </Alert>
 
             {/* Stats */}
-            <Stack direction="row" spacing={2} flexWrap="wrap">
+            <Stack direction="row"
+spacing={2}
+flexWrap="wrap">
               <Chip
                 label={providerLabel}
                 color={providerColor as any}
@@ -340,13 +363,19 @@ export default function DepurarPhonesModal({
                   border: `1px solid ${alpha(theme.palette.divider, 0.3)}`,
                 }}
               >
-                <Box component="table" sx={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                <Box component="table"
+sx={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
                   <Box component="thead">
-                    <Box component="tr" sx={{ bgcolor: alpha(theme.palette.primary.main, 0.06) }}>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Teléfono</Box>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Código</Box>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Razón</Box>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Tipo</Box>
+                    <Box component="tr"
+sx={{ bgcolor: alpha(theme.palette.primary.main, 0.06) }}>
+                      <Box component="th"
+sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Teléfono</Box>
+                      <Box component="th"
+sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Código</Box>
+                      <Box component="th"
+sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Razón</Box>
+                      <Box component="th"
+sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Tipo</Box>
                     </Box>
                   </Box>
                   <Box component="tbody">
@@ -360,16 +389,31 @@ export default function DepurarPhonesModal({
                           },
                         }}
                       >
-                        <Box component="td" sx={{ p: 1, fontFamily: 'monospace' }}>{p.phone}</Box>
-                        <Box component="td" sx={{ p: 1 }}>
-                          <Chip label={p.code} size="small" color="error" variant="outlined" sx={{ fontSize: 11 }} />
+                        <Box component="td"
+sx={{ p: 1, fontFamily: 'monospace' }}>{p.phone}</Box>
+                        <Box component="td"
+sx={{ p: 1 }}>
+                          <Chip label={p.code}
+size="small"
+color="error"
+variant="outlined"
+sx={{ fontSize: 11 }} />
                         </Box>
-                        <Box component="td" sx={{ p: 1 }}>{p.reason}</Box>
-                        <Box component="td" sx={{ p: 1 }}>
+                        <Box component="td"
+sx={{ p: 1 }}>{p.reason}</Box>
+                        <Box component="td"
+sx={{ p: 1 }}>
                           {p.isOptOut ? (
-                            <Chip label="Opt-out" size="small" color="warning" sx={{ fontSize: 10 }} />
+                            <Chip label="Opt-out"
+size="small"
+color="warning"
+sx={{ fontSize: 10 }} />
                           ) : (
-                            <Chip label="Inválido" size="small" color="error" variant="outlined" sx={{ fontSize: 10 }} />
+                            <Chip label="Inválido"
+size="small"
+color="error"
+variant="outlined"
+sx={{ fontSize: 10 }} />
                           )}
                         </Box>
                       </Box>
@@ -380,18 +424,23 @@ export default function DepurarPhonesModal({
             )}
 
             {previewResult.uniquePhones === 0 && (
-              <Alert severity="success" sx={{ borderRadius: 2 }}>
-                <CheckCircleRounded fontSize="small" sx={{ mr: 1, verticalAlign: 'middle' }} />No se encontraron números inválidos en el rango seleccionado.
+              <Alert severity="success"
+sx={{ borderRadius: 2 }}>
+                <CheckCircleRounded fontSize="small"
+sx={{ mr: 1, verticalAlign: 'middle' }} />No se encontraron números inválidos en el rango seleccionado.
               </Alert>
             )}
 
             {error && (
-              <Alert severity="error" sx={{ borderRadius: 2 }}>
+              <Alert severity="error"
+sx={{ borderRadius: 2 }}>
                 {error}
               </Alert>
             )}
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="outlined"
                 onClick={() => { setStep('form'); setPreviewResult(null); }}
@@ -407,7 +456,8 @@ export default function DepurarPhonesModal({
                   onClick={handleExecute}
                   disabled={loading}
                   startIcon={
-                    loading ? <CircularProgress size={16} color="inherit" /> : <DeleteSweepRounded />
+                    loading ? <CircularProgress size={16}
+color="inherit" /> : <DeleteSweepRounded />
                   }
                   sx={{
                     borderRadius: 2,
@@ -436,7 +486,9 @@ export default function DepurarPhonesModal({
               <strong>¡Depuración completada!</strong>
             </Alert>
 
-            <Stack direction="row" spacing={2} flexWrap="wrap">
+            <Stack direction="row"
+spacing={2}
+flexWrap="wrap">
               <Chip
                 label={`${execResult.uniquePhones} analizados`}
                 color="default"
@@ -460,12 +512,15 @@ export default function DepurarPhonesModal({
             </Stack>
 
             {execResult.errors && execResult.errors.length > 0 && (
-              <Alert severity="warning" sx={{ borderRadius: 2 }}>
+              <Alert severity="warning"
+sx={{ borderRadius: 2 }}>
                 {execResult.errors.length} error(es) durante la depuración. Revisa los logs del servidor para más detalles.
               </Alert>
             )}
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="contained"
                 onClick={handleClose}

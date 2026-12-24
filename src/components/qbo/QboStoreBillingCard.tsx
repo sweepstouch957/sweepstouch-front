@@ -64,7 +64,7 @@ sx={{ borderRadius: 2 }} />;
     return (
       <Alert severity="info">
         {data && 'reason' in data && data.reason === 'not_linked'
-          ? 'Esta tienda no está vinculada a un cliente de QuickBooks. Vincúlala desde la cartera para ver su saldo real.'
+          ? 'Esta tienda no está vinculada a un cliente de QuickBooks. Vincúlala en la sección QuickBooks de esta tienda para ver su saldo real.'
           : 'Sin datos de QuickBooks para esta tienda.'}
       </Alert>
     );
@@ -83,7 +83,11 @@ sx={{ borderRadius: 2 }} />;
         action={
           <Chip
             size="small"
-            label={data.maxDaysOverdue > 0 ? `${data.maxDaysOverdue} días de atraso` : 'Al día'}
+            label={
+              data.maxDaysOverdue > 0
+                ? `${data.maxDaysOverdue} ${data.maxDaysOverdue === 1 ? 'día' : 'días'} de atraso`
+                : 'Al día'
+            }
             color={overdueColor(data.maxDaysOverdue)}
             variant="outlined"
             sx={{ mt: 1, mr: 1 }}
@@ -130,7 +134,13 @@ fontWeight={700}>
                 </Typography>
                 <Typography variant="caption"
 color="text.secondary">
-                  {`${fmtDate(data.lastPayment.date)}${since !== null ? ` · hace ${since} días` : ''}`}
+                  {`${fmtDate(data.lastPayment.date)}${
+                    since === null
+                      ? ''
+                      : since <= 0
+                        ? ' · hoy'
+                        : ` · hace ${since} ${since === 1 ? 'día' : 'días'}`
+                  }`}
                 </Typography>
               </>
             ) : (

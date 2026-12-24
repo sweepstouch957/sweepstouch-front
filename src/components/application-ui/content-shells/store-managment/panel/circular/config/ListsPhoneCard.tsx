@@ -5,6 +5,7 @@
  * prendido, el bot de WhatsApp lo pone al final de todos sus mensajes de esa tienda
  * (Store.listsPhone / listsPhoneEnabled, ver whatsapp-bot-service shopperTemplates).
  */
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import {
   PanelCard,
   SectionHeader,
@@ -29,6 +30,7 @@ import { useSaveListsPhone, type ListsPhoneValues } from './use-lists-settings';
 function Preview({ control }: { control: Control<ListsPhoneValues> }) {
   const [phone, on] = useWatch({ control, name: ['listsPhone', 'listsPhoneEnabled'] });
   const ok = on && digits(phone || '').length >= 10;
+  // El texto es el del bot (en inglés, así le llega al cliente): shopperTemplates.withListsPhone.
   return (
     <Box
       sx={{
@@ -41,9 +43,9 @@ function Preview({ control }: { control: Control<ListsPhoneValues> }) {
       }}
     >
       {ok
-        ? `…\n3️⃣ Just browsing\n\n📞 Questions about your list? Contact the store: ${prettyPhone(
-            phone
-          )}`
+        ? `…\n3️⃣ Just browsing\n\n📞 Questions? Contact the store: ${prettyPhone(phone)}`
+        : on
+        ? 'Falta el número: escríbelo para que el bot lo muestre.'
         : 'Apagado: el bot no muestra ningún número de la tienda.'}
     </Box>
   );
@@ -62,6 +64,7 @@ export function ListsPhoneCard({
     defaultValues: { listsPhone, listsPhoneEnabled },
   });
   const save = useSaveListsPhone(storeId);
+  useUnsavedChanges(formState.isDirty);
 
   const onSubmit = (v: ListsPhoneValues) =>
     save.mutate(v, {
@@ -69,7 +72,9 @@ export function ListsPhoneCard({
         reset({ listsPhone: digits(v.listsPhone), listsPhoneEnabled: v.listsPhoneEnabled }),
     });
 
-  const { ref, ...phoneField } = register('listsPhone', { validate: validateListsPhone });
+  const { ref, ...phoneField } = register('listsPhone', {
+    validate: (v, f) => validateListsPhone(v, f.listsPhoneEnabled),
+  });
 
   return (
     <PanelCard>

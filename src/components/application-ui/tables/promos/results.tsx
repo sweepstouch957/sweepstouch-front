@@ -1,13 +1,11 @@
+import type { Promo } from '@/services/promo.service';
 import { isVideoUrl } from '@/services/upload.service';
-import { CalendarToday, CampaignOutlined, Close, DeleteRounded, Edit } from '@mui/icons-material';
+import { CalendarToday, CampaignOutlined, DeleteRounded, Edit } from '@mui/icons-material';
 import {
   Avatar,
   Box,
   Card,
   Chip,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   IconButton,
   Stack,
   Table,
@@ -23,34 +21,16 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { format } from 'date-fns';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { tint, tintBorder } from '@/theme/semantic';
+import { CATEGORY_KEY, formatPromoDate, promoTypeLabel } from './constants';
 import { PromoCard } from './promo-card';
+import { PromoPreviewDialog, type PromoPreview } from './promo-preview-dialog';
 import { StatusBadge } from './status-badge';
+import { useAdsT } from './use-ads-t';
 
-export interface Promo {
-  _id: string;
-  title: string;
-  imageMobile: string;
-  type: string;
-  category: 'generic' | 'custom';
-  isActive: boolean;
-  status: 'active' | 'in_progress' | 'pending' | 'completed';
-  startDate: string;
-  genericType?: string;
-  endDate: string;
-  storeId?: {
-    _id: string;
-    image: string;
-    name: string;
-  };
-  sweepstakeId?: {
-    _id: string;
-    name: string;
-  };
-}
+/** El tipo vive en el service; se reexporta para quien ya lo importaba de aquí. */
+export type { Promo };
 
 interface Props {
   promos: Promo[];
@@ -58,6 +38,8 @@ interface Props {
   page: number;
   limit: number;
   idStore?: string;
+  /** Hay filtros puestos: una lista vacía es "nada coincide", no "aún no hay anuncios". */
+  hasFilters?: boolean;
   onChangePage: (page: number) => void;
   onChangeLimit: (limit: number) => void;
   onEdit: (promo: Promo) => void;
@@ -70,31 +52,29 @@ export const PromoResults = ({
   page,
   limit,
   idStore,
+  hasFilters,
   onChangePage,
   onChangeLimit,
   onEdit,
   onDelete,
 }: Props) => {
-  const { t } = useTranslation();
+  const t = useAdsT();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   // Debajo de md la tabla de 7 columnas no se lee: se cambia por tarjetas.
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
-  const [imageOpen, setImageOpen] = useState(false);
-  const [currentImage, setCurrentImage] = useState<string | null>(null);
-  const [currentTitle, setCurrentTitle] = useState('');
+  const [preview, setPreview] = useState<PromoPreview | null>(null);
+  const handlePreview = (url: string, title: string) => setPreview({ url, title });
 
-  const handlePreview = (url: string, title: string) => {
-    setCurrentImage(url);
-    setCurrentTitle(title);
-    setImageOpen(true);
-  };
-
-  const handleClosePreview = () => {
-    setImageOpen(false);
-    setCurrentImage(null);
-    setCurrentTitle('');
+  // Tienda (sólo en el listado general) + anuncio, categoría, tipo, estado, vigencia y acciones.
+  const columnCount = idStore ? 6 : 7;
+  const emptyTitle = t(hasFilters ? 'No ads match the filters' : 'No ads found');
+  const emptyHint = t(hasFilters ? 'Try clearing the filters' : 'Create your first ad to get started');
+  const paginationLabels = {
+    labelRowsPerPage: t('Rows per page'),
+    labelDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) =>
+      `${from}–${to} de ${count}`,
   };
 
   const headerBg = alpha(
@@ -134,11 +114,11 @@ export const PromoResults = ({
               <CampaignOutlined sx={{ fontSize: 30, color: 'text.disabled' }} />
               <Typography fontWeight={600}
 color="text.secondary">
-                {t('No ads found')}
+                {emptyTitle}
               </Typography>
               <Typography variant="body2"
 color="text.disabled">
-                {t('Try clearing the filters')}
+                {emptyHint}
               </Typography>
             </Card>
           )}
@@ -151,6 +131,7 @@ color="text.disabled">
             rowsPerPage={limit}
             onRowsPerPageChange={(e) => onChangeLimit(parseInt(e.target.value, 10))}
             rowsPerPageOptions={[5, 10, 15, 20]}
+            labelDisplayedRows={paginationLabels.labelDisplayedRows}
             labelRowsPerPage=""
             sx={{ '& .MuiTablePagination-toolbar': { px: 0, flexWrap: 'wrap' } }}
           />
@@ -318,7 +299,7 @@ color="text.disabled">
                   {/* Category */}
                   <TableCell>
                     <Chip
-                      label={promo.category === 'generic' ? t('Generic') : t('Custom')}
+                      label={t(CATEGORY_KEY[promo.category] ?? 'Custom')}
                       size="small"
                       variant="outlined"
                       sx={{
@@ -352,7 +333,7 @@ color="text.disabled">
                         textTransform: 'uppercase',
                       }}
                     >
-                      {promo.type}
+                      {t(promoTypeLabel(promo.type))}
                     </Typography>
                   </TableCell>
 
@@ -372,14 +353,14 @@ color="text.disabled">
                         gap={0.5}
                       >
                         <CalendarToday sx={{ fontSize: 10 }} />
-                        {format(new Date(promo.startDate), 'MMM dd, yyyy')}
+                        {formatPromoDate(promo.startDate)}
                       </Typography>
                       <Typography
                         variant="caption"
                         color="text.disabled"
                         sx={{ pl: '14px' }}
                       >
-                        → {format(new Date(promo.endDate), 'MMM dd, yyyy')}
+                        → {formatPromoDate(promo.endDate)}
                       </Typography>
                     </Stack>
                   </TableCell>
@@ -440,7 +421,7 @@ color="text.disabled">
               {promos.length === 0 && (
                 <TableRow>
                   <TableCell
-                    colSpan={8}
+                    colSpan={columnCount}
                     align="center"
                     sx={{ py: 9, border: 0 }}
                   >
@@ -465,17 +446,13 @@ color="text.disabled">
                       >
                         <CampaignOutlined sx={{ fontSize: 30, color: 'text.disabled' }} />
                       </Box>
-                      <Typography
-                        fontWeight={600}
-                        color="text.secondary"
-                      >
-                        {t('No ads found')}
+                      <Typography fontWeight={600}
+color="text.secondary">
+                        {emptyTitle}
                       </Typography>
-                      <Typography
-                        variant="body2"
-                        color="text.disabled"
-                      >
-                        {t('Create your first ad to get started')}
+                      <Typography variant="body2"
+color="text.disabled">
+                        {emptyHint}
                       </Typography>
                     </Box>
                   </TableCell>
@@ -500,66 +477,14 @@ color="text.disabled">
             rowsPerPage={limit}
             onRowsPerPageChange={(e) => onChangeLimit(parseInt(e.target.value, 10))}
             rowsPerPageOptions={[5, 10, 15, 20]}
+            {...paginationLabels}
           />
         </Box>
       </Card>
       )}
 
-      {/* Image preview dialog */}
-      <Dialog
-        open={imageOpen}
-        onClose={handleClosePreview}
-        maxWidth="sm"
-        fullWidth
-        PaperProps={{ sx: { borderRadius: 3 } }}
-      >
-        <DialogTitle
-          sx={{
-            fontWeight: 700,
-            fontSize: '1rem',
-            pr: 6,
-            pb: 1.5,
-          }}
-        >
-          {currentTitle || t('Ad Preview')}
-          <IconButton
-            onClick={handleClosePreview}
-            size="small"
-            sx={{
-              position: 'absolute',
-              right: 12,
-              top: 12,
-              color: 'text.secondary',
-              '&:hover': { bgcolor: 'action.hover' },
-            }}
-          >
-            <Close fontSize="small" />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent sx={{ pt: 0 }}>
-          <Box
-            component={isVideoUrl(currentImage) ? 'video' : 'img'}
-            src={currentImage || ''}
-            alt={currentTitle}
-            loading="lazy"
-            controls={isVideoUrl(currentImage) || undefined}
-            muted
-            playsInline
-            sx={{
-              width: '100%',
-              // Reserva el alto antes de cargar: evita el salto del modal
-              aspectRatio: '4 / 3',
-              maxHeight: 560,
-              objectFit: 'contain',
-              borderRadius: 2,
-              border: '1px solid',
-              borderColor: 'divider',
-              bgcolor: alpha(isDark ? theme.palette.common.white : theme.palette.common.black, 0.02),
-              display: 'block',
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+      <PromoPreviewDialog preview={preview}
+onClose={() => setPreview(null)} />
     </>
   );
 };

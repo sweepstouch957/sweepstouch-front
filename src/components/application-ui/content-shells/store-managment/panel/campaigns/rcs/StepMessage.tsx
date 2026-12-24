@@ -33,7 +33,7 @@ export default function StepMessage({
         color="text.secondary"
         mb={1.5}
       >
-        Elegí qué recibe el cliente y armá el contenido.
+        Elige qué recibe el cliente y arma el contenido.
       </Typography>
 
       <ToggleButtonGroup
@@ -155,7 +155,7 @@ export default function StepMessage({
               variant="subtitle2"
               fontWeight={700}
             >
-              {b.msgType === 'CARD' ? 'Elegí el producto de la card' : 'Elegí los productos (2–10)'}
+              {b.msgType === 'CARD' ? 'Elige el producto de la card' : 'Elige los productos (2–10)'}
             </Typography>
             <Stack
               direction="row"

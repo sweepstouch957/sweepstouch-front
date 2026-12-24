@@ -3,7 +3,6 @@
 /** Una fila del historial de circulares: nombre, fechas, productos, estado y acciones. */
 import type { Circular } from '@/services/circular';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
-import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { alpha, Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
@@ -67,16 +66,6 @@ function HistoryRow({
           >
             {label}
           </Typography>
-          {c.fileKey === 'campaign' && (
-            <Chip
-              size="small"
-              variant="outlined"
-              color="primary"
-              icon={<CampaignOutlinedIcon />}
-              label="Campaña"
-              sx={{ height: 22 }}
-            />
-          )}
           {isTop && (
             <Chip
               size="small"

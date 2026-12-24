@@ -25,9 +25,10 @@ export default function OptinConfirmationCard({ store }: { store: Store }) {
   const current: Mode = store.optinConfirmation || 'mms';
   const save = useMutation({
     mutationFn: (v: Mode) => updateStorePatch(storeId, { optinConfirmation: v }),
+    // Se espera el refetch de la tienda: sin esto el botón volvía un instante al valor viejo.
     onSuccess: (_r, v) => {
       toast.success(`Confirmación del opt-in: ${OPTIONS.find((o) => o.value === v)?.label}`);
-      qc.invalidateQueries({ queryKey: ['store', storeId] });
+      return qc.invalidateQueries({ queryKey: ['store', storeId] });
     },
     onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo guardar'),
   });

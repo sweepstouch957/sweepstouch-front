@@ -1,38 +1,24 @@
-// sweepstouch-front/src/hooks/billing/useInvoicePayments.ts
-
 'use client';
 
+import { billingQK, billingService, type StorePayment } from '@/services/billing.service';
 import { useQuery } from '@tanstack/react-query';
-import {
-  billingQK,
-  billingService,
-  type StorePayment,
-  type ListInvoicePaymentsResponse,
-} from '@/services/billing.service';
+import { useMemo } from 'react';
 
+const NO_PAYMENTS: StorePayment[] = [];
+
+/** Pagos aplicados a una factura. El total pagado es la suma de esos pagos. */
 export function useInvoicePayments(invoiceId?: string) {
-  const query = useQuery<ListInvoicePaymentsResponse>({
+  const query = useQuery({
     queryKey: billingQK.invoicePayments(invoiceId ?? 'unknown'),
-    enabled: !!invoiceId,
-    queryFn: async () => {
-      if (!invoiceId) {
-        return {
-          ok: false,
-          invoiceId: '',
-          totalPaid: 0,
-          count: 0,
-          payments: [] as StorePayment[],
-        };
-      }
-      const res = await billingService.listInvoicePayments(invoiceId);
-      return res.data;
-    },
+    enabled: Boolean(invoiceId),
+    queryFn: () => billingService.listInvoicePayments(invoiceId as string).then((r) => r.data),
   });
 
-  return {
-    ...query,
-    payments: query.data?.payments ?? ([] as StorePayment[]),
-    totalPaid: query.data?.totalPaid ?? 0,
-    count: query.data?.count ?? 0,
-  };
+  const payments = query.data?.payments ?? NO_PAYMENTS;
+  const totalPaid = useMemo(
+    () => Math.round(payments.reduce((sum, p) => sum + (p.amount || 0), 0) * 100) / 100,
+    [payments]
+  );
+
+  return { ...query, payments, totalPaid, count: payments.length };
 }

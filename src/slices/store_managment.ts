@@ -1,81 +1,51 @@
 // src/slices/store_managment.ts
-import type React from 'react';
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
-export type AppThunk = (
-  set: (
-    partial:
-      | Partial<StoreManagementState>
-      | ((state: StoreManagementState) => Partial<StoreManagementState>)
-  ) => void,
-  get: () => StoreManagementState
-) => Promise<void>;
-
-export interface StoreTag {
-  id: string;
-  label: string;
-  icon?: React.ReactNode;
-}
-
-interface StoreManagementState {
+/**
+ * Estado de UI del panel de tienda que comparten el shell y el rail de secciones.
+ * La sección activa NO vive acá: es el `?tag=` de la URL, una sola fuente.
+ */
+interface StorePanelUiState {
+  /** Cajón del rail en pantallas chicas. */
   sidebarOpen: boolean;
-  activeSection: string | null;
-  tags: StoreTag[];
-
-  /* reducers internos */
-  _setTags: (tags: StoreTag[]) => void;
-  _setActiveSection: (section: string) => void;
-  _openSidebar: () => void;
-  _closeSidebar: () => void;
-
-  /* thunks públicos (mismos nombres/payloads que Redux) */
-  setTags: (tags: StoreTag[]) => AppThunk;
-  setActiveSection: (section: string) => AppThunk;
-  openSidebar: () => AppThunk;
-  closeSidebar: () => AppThunk;
+  /** Rail angosto en desktop. Preferencia del usuario: se recuerda entre visitas. */
+  collapsed: boolean;
+  openSidebar: () => void;
+  closeSidebar: () => void;
+  toggleSidebar: () => void;
+  toggleCollapsed: () => void;
+  /** Formularios con cambios sin guardar, por id. No se persiste. */
+  unsaved: Record<string, true>;
+  setUnsaved: (id: string, on: boolean) => void;
 }
 
-export const useStoreManagementStore = create<StoreManagementState>((set, get) => ({
-  sidebarOpen: false,
-  activeSection: null,
-  tags: [],
+export const selectHasUnsaved = (s: StorePanelUiState) => Object.keys(s.unsaved).length > 0;
 
-  /* ===== reducers internos ===== */
-  _setTags: (tags) => set({ tags }),
-  _setActiveSection: (section) => set({ activeSection: section }),
-  _openSidebar: () => set({ sidebarOpen: true }),
-  _closeSidebar: () => set({ sidebarOpen: false }),
-
-  /* ===== thunks (igual que redux) ===== */
-  setTags: (tags) => async (_set, _get) => {
-    _get()._setTags(tags);
-  },
-
-  setActiveSection: (section) => async (_set, _get) => {
-    _get()._setActiveSection(section);
-  },
-
-  openSidebar: () => async (_set, _get) => {
-    _get()._openSidebar();
-  },
-
-  closeSidebar: () => async (_set, _get) => {
-    _get()._closeSidebar();
-  },
-}));
-
-/** Runner para ejecutar thunks igual que dispatch */
-export const runStoreManagementThunk = async (thunk: AppThunk) => {
-  const set = useStoreManagementStore.setState as any;
-  const get = useStoreManagementStore.getState;
-  return thunk(set, get);
-};
-
-/* Exports “igual que redux” */
-export const setTags = (tags: StoreTag[]) => useStoreManagementStore.getState().setTags(tags);
-export const setActiveSection = (section: string) =>
-  useStoreManagementStore.getState().setActiveSection(section);
-export const openSidebar = () => useStoreManagementStore.getState().openSidebar();
-export const closeSidebar = () => useStoreManagementStore.getState().closeSidebar();
+export const useStoreManagementStore = create<StorePanelUiState>()(
+  persist(
+    (set) => ({
+      sidebarOpen: false,
+      collapsed: false,
+      openSidebar: () => set({ sidebarOpen: true }),
+      closeSidebar: () => set({ sidebarOpen: false }),
+      toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+      toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
+      unsaved: {},
+      setUnsaved: (id, on) =>
+        set((s) => {
+          const { [id]: _removed, ...rest } = s.unsaved;
+          return { unsaved: on ? { ...rest, [id]: true } : rest };
+        }),
+    }),
+    {
+      name: 'storePanel.sidebar',
+      partialize: (s) => ({ collapsed: s.collapsed }),
+      // El servidor no conoce la preferencia: se lee al montar (StoreSidebar) para
+      // que el primer render coincida con el HTML que llegó.
+      skipHydration: true,
+    }
+  )
+);
 
 export default useStoreManagementStore;

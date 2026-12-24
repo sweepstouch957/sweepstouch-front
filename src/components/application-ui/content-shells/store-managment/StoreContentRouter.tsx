@@ -1,25 +1,15 @@
 'use client';
 
 import { DEFAULT_INFOBIP_SENDER, Store } from '@/services/store.service';
+import BlockRoundedIcon from '@mui/icons-material/BlockRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
-import { Box, Button, Skeleton, Stack, Typography } from '@mui/material';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import SearchOffRoundedIcon from '@mui/icons-material/SearchOffRounded';
+import { Box, Typography } from '@mui/material';
 import dynamic from 'next/dynamic';
 import type { FC } from 'react';
-
-const PanelSkeleton: FC = () => (
-  <Box p={3}>
-    <Skeleton
-      variant="rounded"
-      height={48}
-      sx={{ borderRadius: 2, mb: 2, maxWidth: 420 }}
-    />
-    <Skeleton
-      variant="rounded"
-      height={220}
-      sx={{ borderRadius: 2 }}
-    />
-  </Box>
-);
+import { DEFAULT_SECTION, type StoreSection } from './sections';
+import { ContentLoadingSkeleton, ContentNotice, PanelSkeleton } from './StoreContentStates';
 
 // Cada panel se baja y se parsea sólo cuando se abre su pestaña. Antes se importaban los 18
 // a la vez: abrir "Circular" cargaba también el builder de RCS, QR, QuickBooks, etc.
@@ -31,7 +21,7 @@ const lazy = <P extends object>(load: () => Promise<{ default: FC<P> } | FC<P>>)
     },
     { ssr: false, loading: () => <PanelSkeleton /> }
   );
-const StoreInfo = lazy<any>(() => import('@/components/website/store-panel'));
+const StoreProfilePanel = lazy<any>(() => import('./panel/profile/StoreProfilePanel'));
 const ActiveSweepstakeCard = lazy<any>(() =>
   import('../../active-sweeptake').then((m) => m.ActiveSweepstakeCard)
 );
@@ -59,18 +49,28 @@ const StoreSweepstakeStats = lazy<any>(() => import('./panel/sweepstakes/StoreSw
 const OptinConfirmationCard = lazy<any>(() => import('./panel/sweepstakes/OptinConfirmationCard'));
 const CampaignHoldCard = lazy<any>(() => import('./panel/sweepstakes/CampaignHoldCard'));
 const WelcomeCouponsPanel = lazy<any>(() => import('./panel/welcome-coupons/WelcomeCouponsPanel'));
-const ReferralRewardsPanel = lazy<any>(() => import('./panel/referral-rewards/ReferralRewardsPanel'));
+const ReferralRewardsPanel = lazy<any>(
+  () => import('./panel/referral-rewards/ReferralRewardsPanel')
+);
 const StoreBrandPanel = lazy<any>(() => import('./panel/brand/StoreBrandPanel'));
 const StoreCircularPanel = lazy<any>(() => import('./panel/circular/StoreCircularPanel'));
 
 interface Props {
-  tag: string;
+  /** Sección de la URL ya resuelta; `undefined` si el `?tag=` no existe. */
+  section: StoreSection | undefined;
+  /** El rol del usuario puede entrar a esta sección. */
+  canAccess: boolean;
   action: string | null;
+  /** Entró a crear campaña en una tienda desactivada. */
+  createBlocked: boolean;
   storeId: string;
   store: Store | undefined;
   isLoading: boolean;
   error: unknown;
-  onBack: () => void;
+  onRetry: () => void;
+  onGoToSection: (id: string) => void;
+  /** Al terminar de crear una campaña se vuelve a la lista. */
+  onCampaignCreated: () => void;
 }
 
 /** Sender real de la tienda. Alimenta el sourceTn de la campaña, así que nunca
@@ -79,168 +79,56 @@ function getProviderPhoneNumber(store: Store): string {
   return store.infobipSenderId || DEFAULT_INFOBIP_SENDER;
 }
 
-const ContentLoadingSkeleton: FC = () => (
-  <Box p={3}>
-    <Stack spacing={2.5}>
-      <Box
-        display="flex"
-        alignItems="center"
-        gap={2}
-      >
-        <Skeleton
-          variant="circular"
-          width={36}
-          height={36}
+const SectionContent: FC<{
+  sectionId: string;
+  action: string | null;
+  storeId: string;
+  store: Store;
+  onCampaignCreated: () => void;
+}> = ({ sectionId, action, storeId, store, onCampaignCreated }) => {
+  switch (sectionId) {
+    case 'campaigns':
+      if (action === 'create-rcs') {
+        return (
+          <Box
+            px={{ xs: 1, md: 2 }}
+            pt={2}
+            pb={4}
+          >
+            <RcsCampaignBuilder
+              storeId={storeId}
+              storeSlug={store.slug || ''}
+              storeName={store.name || ''}
+              phoneNumber={getProviderPhoneNumber(store)}
+              totalAudience={store.customerCount || 0}
+              onCreate={onCampaignCreated}
+            />
+          </Box>
+        );
+      }
+      if (action === 'create') {
+        return (
+          <Box
+            px={{ xs: 1, md: 2 }}
+            pt={2}
+          >
+            <CreateCampaignContainer
+              provider={store.provider}
+              phoneNumber={getProviderPhoneNumber(store)}
+              totalAudience={store.customerCount || 0}
+              storeId={storeId}
+              onCreate={onCampaignCreated}
+            />
+          </Box>
+        );
+      }
+      return (
+        <CampaignsPanel
+          storeId={storeId}
+          storeName={store.name || ''}
         />
-        <Box flex={1}>
-          <Skeleton
-            variant="text"
-            width="28%"
-            height={26}
-            sx={{ mb: 0.5 }}
-          />
-          <Skeleton
-            variant="text"
-            width="45%"
-            height={18}
-          />
-        </Box>
-      </Box>
-      <Skeleton
-        variant="rounded"
-        height={110}
-        sx={{ borderRadius: 2 }}
-      />
-      <Box
-        display="grid"
-        gridTemplateColumns={{ xs: '1fr', sm: 'repeat(3, 1fr)' }}
-        gap={2}
-      >
-        {[0, 1, 2].map((i) => (
-          <Skeleton
-            key={i}
-            variant="rounded"
-            height={76}
-            sx={{ borderRadius: 2 }}
-          />
-        ))}
-      </Box>
-      <Skeleton
-        variant="rounded"
-        height={220}
-        sx={{ borderRadius: 2 }}
-      />
-    </Stack>
-  </Box>
-);
-
-const ContentErrorState: FC = () => (
-  <Box
-    py={8}
-    px={4}
-    display="flex"
-    flexDirection="column"
-    alignItems="center"
-    justifyContent="center"
-    textAlign="center"
-    gap={2}
-  >
-    <Box
-      sx={{
-        width: 72,
-        height: 72,
-        borderRadius: '50%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: (t) => `${t.palette.error.light}22`,
-        mb: 1,
-      }}
-    >
-      <ErrorOutlineRoundedIcon sx={{ fontSize: 32, color: 'error.main' }} />
-    </Box>
-    <Box>
-      <Typography
-        variant="h6"
-        fontWeight={600}
-        gutterBottom
-      >
-        No se pudo cargar la tienda
-      </Typography>
-      <Typography
-        variant="body2"
-        color="text.secondary"
-      >
-        Verifica tu conexión e intenta de nuevo.
-      </Typography>
-    </Box>
-    <Button
-      variant="outlined"
-      size="small"
-      onClick={() => window.location.reload()}
-      sx={{ mt: 1 }}
-    >
-      Reintentar
-    </Button>
-  </Box>
-);
-
-export const StoreContentRouter: FC<Props> = ({
-  tag,
-  action,
-  storeId,
-  store,
-  isLoading,
-  error,
-  onBack,
-}) => {
-  if (isLoading) return <ContentLoadingSkeleton />;
-  if (error || !store) return <ContentErrorState />;
-
-  if (tag === 'campaigns') {
-    if (action === 'create-rcs') {
-      return (
-        <Box
-          px={{ xs: 1, md: 2 }}
-          pt={2}
-          pb={4}
-        >
-          <RcsCampaignBuilder
-            storeId={storeId}
-            storeSlug={store.slug || ''}
-            storeName={store.name || ''}
-            phoneNumber={getProviderPhoneNumber(store)}
-            totalAudience={store.customerCount || 0}
-            onCreate={onBack}
-          />
-        </Box>
       );
-    }
-    if (action === 'create') {
-      return (
-        <Box
-          px={{ xs: 1, md: 2 }}
-          pt={2}
-        >
-          <CreateCampaignContainer
-            provider={store.provider}
-            phoneNumber={getProviderPhoneNumber(store)}
-            totalAudience={store.customerCount || 0}
-            storeId={storeId}
-            onCreate={onBack}
-          />
-        </Box>
-      );
-    }
-    return (
-      <CampaignsPanel
-        storeId={storeId}
-        storeName={store.name || ''}
-      />
-    );
-  }
 
-  switch (tag) {
     case 'circular':
       return (
         <StoreCircularPanel
@@ -264,6 +152,7 @@ export const StoreContentRouter: FC<Props> = ({
       return (
         <StoreBillingPanel
           storeId={storeId}
+          storeName={store.name}
           pricing={(store as any)?.pricing}
         />
       );
@@ -299,21 +188,6 @@ export const StoreContentRouter: FC<Props> = ({
     case 'ads':
       return <PromoDashboard storeId={storeId} />;
 
-    case 'sms-provider':
-      return (
-        <Box p={3}>
-          <Typography
-            variant="h5"
-            gutterBottom
-          >
-            Proveedor SMS
-          </Typography>
-          <Typography color="text.secondary">
-            {`Infobip: ${store.infobipSenderId || 'No asignado'}`}
-          </Typography>
-        </Box>
-      );
-
     case 'equipment':
       return (
         <StoreEquipmentPanel
@@ -333,7 +207,7 @@ export const StoreContentRouter: FC<Props> = ({
     case 'general-info':
       return (
         <Box p={3}>
-          <StoreInfo store={store} />
+          <StoreProfilePanel store={store} />
         </Box>
       );
 
@@ -347,16 +221,12 @@ export const StoreContentRouter: FC<Props> = ({
             Sorteo
           </Typography>
           <ActiveSweepstakeCard storeId={storeId} />
-          {store && (
-            <Box mt={4}>
-              <OptinConfirmationCard store={store} />
-            </Box>
-          )}
-          {store && (
-            <Box mt={4}>
-              <CampaignHoldCard store={store} />
-            </Box>
-          )}
+          <Box mt={4}>
+            <OptinConfirmationCard store={store} />
+          </Box>
+          <Box mt={4}>
+            <CampaignHoldCard store={store} />
+          </Box>
           <Box mt={4}>
             <StoreAudienceOverview storeId={storeId} />
           </Box>
@@ -383,10 +253,88 @@ export const StoreContentRouter: FC<Props> = ({
       );
 
     default:
-      return (
-        <Box p={3}>
-          <Typography variant="h5">Campañas</Typography>
-        </Box>
-      );
+      return null;
   }
+};
+
+/**
+ * Decide qué se ve en el área de contenido. Primero las razones para NO mostrar
+ * la sección (cargando, error, no existe, sin permiso, tienda desactivada) y
+ * recién después el panel.
+ */
+export const StoreContentRouter: FC<Props> = ({
+  section,
+  canAccess,
+  action,
+  createBlocked,
+  storeId,
+  store,
+  isLoading,
+  error,
+  onRetry,
+  onGoToSection,
+  onCampaignCreated,
+}) => {
+  if (isLoading) return <ContentLoadingSkeleton />;
+
+  if (error || !store) {
+    return (
+      <ContentNotice
+        icon={<ErrorOutlineRoundedIcon />}
+        tone="error"
+        title="No se pudo cargar la tienda"
+        hint="Verifica tu conexión e intenta de nuevo."
+        actionLabel="Reintentar"
+        onAction={onRetry}
+      />
+    );
+  }
+
+  if (!section) {
+    return (
+      <ContentNotice
+        icon={<SearchOffRoundedIcon />}
+        title="Esta sección no existe"
+        hint="El enlace puede estar viejo o mal escrito. Elige una sección del menú."
+        actionLabel="Ir al perfil de la tienda"
+        onAction={() => onGoToSection(DEFAULT_SECTION)}
+      />
+    );
+  }
+
+  if (!canAccess) {
+    return (
+      <ContentNotice
+        icon={<LockOutlinedIcon />}
+        tone="warning"
+        title={`Tu usuario no tiene acceso a ${section.label}`}
+        hint="Si la necesitas para tu trabajo, pídele el acceso a un administrador."
+        actionLabel="Ir al perfil de la tienda"
+        onAction={() => onGoToSection(DEFAULT_SECTION)}
+      />
+    );
+  }
+
+  if (createBlocked) {
+    return (
+      <ContentNotice
+        icon={<BlockRoundedIcon />}
+        tone="error"
+        title="Tienda inactiva"
+        hint="Esta tienda está desactivada. Actívala en su perfil para poder crear campañas."
+        actionLabel="Ir al perfil de la tienda"
+        onAction={() => onGoToSection(DEFAULT_SECTION)}
+      />
+    );
+  }
+
+  return (
+    <SectionContent
+      sectionId={section.id}
+      action={action}
+      storeId={storeId}
+      store={store}
+      onCampaignCreated={onCampaignCreated}
+    />
+  );
 };

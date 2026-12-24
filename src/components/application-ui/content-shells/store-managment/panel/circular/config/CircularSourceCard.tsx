@@ -5,6 +5,7 @@
  * qué circular manda en el linktree cuando hay los dos (Store.circularssUrl / circularPriority).
  * Antes sólo se editaba en el perfil de la tienda.
  */
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import {
   PanelCard,
   SectionHeader,
@@ -39,6 +40,7 @@ export function CircularSourceCard({
     defaultValues: { circularssUrl, panelFirst: circularPriority === 'panel' },
   });
   const save = useSaveCircularSource(storeId);
+  useUnsavedChanges(formState.isDirty);
   const { ref, ...urlField } = register('circularssUrl', {
     validate: (v) => !v.trim() || /^https?:\/\//i.test(v.trim()) || 'Debe empezar con http(s)://',
   });

@@ -1,53 +1,55 @@
 'use client';
 
 import { useKioskDevices } from '@/hooks/fetching/kiosk/useKioskDevices';
-import { useStoreManagementPage } from '@/hooks/pages/useStoreManagementPage';
 import { DEFAULT_INFOBIP_SENDER } from '@/services/store.service';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
-import { Box, Divider, Theme, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Divider, Theme, useMediaQuery } from '@mui/material';
 import dynamic from 'next/dynamic';
-import { useRef } from 'react';
+import { useScreenHelp } from '@/slices/screen-help';
+import { useEffect, useRef } from 'react';
 import { ButtonIcon } from 'src/components/base/styles/button-icon';
 import { InactiveStoreDialog } from './InactiveStoreDialog';
+import { guideText, SECTION_GUIDES } from './section-guides';
+import { SectionGuideDialog } from './SectionGuideDialog';
+import { CAMPAIGN_ACTION_LABELS, STORES_HREF } from './sections';
 import { StoreSidebar } from './store-sidebar';
 import { StoreContentRouter } from './StoreContentRouter';
 import { StoreManagementHeader } from './StoreManagementHeader';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { useStoreManagementPage } from './use-store-management-page';
 
-// Diálogo de campaña rápida (~880 líneas): se baja la primera vez que se abre.
+// Diálogo de campaña rápida: se baja la primera vez que se abre.
 const QuickCampaignDialog = dynamic(() => import('./panel/campaigns/QuickCampaignDialog'), {
   ssr: false,
 });
 
 const StoreManagementPage = () => {
-  const theme = useTheme();
   const lgUp = useMediaQuery((theme: Theme) => theme.breakpoints.up('lg'));
   const pageRef = useRef<HTMLDivElement | null>(null);
   // Montado desde la primera apertura: al cerrar y reabrir conserva lo que tenía.
   const quickMounted = useRef(false);
 
-  const {
-    storeId,
-    tag,
-    action,
-    store,
-    isLoading,
-    error,
-    sidebarOpen,
-    openInactiveModal,
-    setOpenInactiveModal,
-    quickOpen,
-    setQuickOpen,
-    handleDrawerToggle,
-    handleBack,
-    handleGoToCreateCampaign,
-    handleGoToCreateRcs,
-    handleMMSNavigate,
-    handleQuickOpen,
-  } = useStoreManagementPage();
-  if (quickOpen) quickMounted.current = true;
+  const page = useStoreManagementPage();
+  const { store, storeId, tag, action, section } = page;
+  if (page.quickOpen) quickMounted.current = true;
   // Mismo query que la pestaña de equipos: el número son las tablets reales de
   // Kiosk Manager, no la lista manual store.equipment (casi siempre vacía → "0").
   const { data: kioskDevices } = useKioskDevices(store?.id || '');
+
+  // Sweepstouch Bot sabe en qué sección está la persona y lee su guía: así
+  // puede explicar esta pantalla, no el panel en general.
+  const setScreen = useScreenHelp((s) => s.setScreen);
+  const storeName = store?.name;
+  const sectionId = section?.id;
+  const sectionLabel = section?.label;
+  useEffect(() => {
+    if (!sectionId || !sectionLabel) return undefined;
+    setScreen({
+      name: `${storeName || 'Tienda'} › ${sectionLabel}`,
+      guide: guideText(sectionId),
+    });
+    return () => setScreen(null);
+  }, [setScreen, storeName, sectionId, sectionLabel]);
 
   return (
     <Box
@@ -60,6 +62,8 @@ const StoreManagementPage = () => {
     >
       <StoreSidebar
         parentContainer={pageRef.current}
+        activeSection={tag}
+        onLeaveSection={page.goToSection}
         storeName={store?.name || ''}
         storeId={store?.id || ''}
         storeSlug={store?.slug}
@@ -67,8 +71,7 @@ const StoreManagementPage = () => {
         accessCode={store?.accessCode}
         counts={{
           customers: store?.customerCount,
-          equipment:
-            kioskDevices?.length || store?.equipment?.length || store?.equipmentTotal || undefined,
+          equipment: kioskDevices?.length || store?.equipment?.length || undefined,
         }}
       />
 
@@ -77,17 +80,6 @@ const StoreManagementPage = () => {
         position="relative"
         zIndex={5}
         overflow="hidden"
-        sx={{
-          transition: sidebarOpen
-            ? theme.transitions.create('margin', {
-                easing: theme.transitions.easing.easeOut,
-                duration: theme.transitions.duration.enteringScreen,
-              })
-            : theme.transitions.create('margin', {
-                easing: theme.transitions.easing.sharp,
-                duration: theme.transitions.duration.leavingScreen,
-              }),
-        }}
       >
         {!lgUp && (
           <>
@@ -96,7 +88,7 @@ const StoreManagementPage = () => {
               color="secondary"
               aria-label="Abrir menú de navegación"
               sx={{ mx: { xs: 2, sm: 3 }, my: 2, color: 'primary.main' }}
-              onClick={handleDrawerToggle}
+              onClick={page.toggleSidebar}
               size="small"
             >
               <MenuRoundedIcon />
@@ -107,41 +99,63 @@ const StoreManagementPage = () => {
 
         <StoreManagementHeader
           storeName={store?.name}
-          tag={tag}
-          action={action}
-          storeActive={store?.active}
-          onBack={handleBack}
-          onCreateCampaign={handleGoToCreateCampaign}
-          onCreateRcs={handleGoToCreateRcs}
-          onQuickOpen={handleQuickOpen}
-          onMMSNavigate={handleMMSNavigate}
+          sectionLabel={section?.label}
+          actionLabel={page.isCreating && action ? CAMPAIGN_ACTION_LABELS[action] : undefined}
+          storesHref={STORES_HREF}
+          showCampaignActions={tag === 'campaigns'}
+          isCreating={page.isCreating}
+          actionsDisabled={!store}
+          onBack={page.goToStores}
+          onViewCampaigns={page.goToCampaigns}
+          onCreateCampaign={page.createCampaign}
+          onCreateRcs={page.createRcs}
+          onQuickOpen={page.openQuick}
+          onOpenMmsGenerator={page.openMmsGenerator}
+          onOpenGuide={section && SECTION_GUIDES[section.id] ? page.openGuide : undefined}
         />
 
         <StoreContentRouter
-          tag={tag}
+          section={section}
+          canAccess={page.canAccess}
           action={action}
+          createBlocked={page.createBlocked}
           storeId={storeId}
           store={store}
-          isLoading={isLoading}
-          error={error}
-          onBack={handleBack}
+          isLoading={page.isLoading}
+          error={page.error}
+          onRetry={page.retry}
+          onGoToSection={page.goToSection}
+          onCampaignCreated={page.afterCampaignCreated}
         />
 
         <InactiveStoreDialog
-          open={openInactiveModal}
-          onClose={() => setOpenInactiveModal(false)}
+          open={page.inactiveOpen}
+          onClose={page.closeInactive}
         />
 
-        {store && (quickOpen || quickMounted.current) && (
+        <SectionGuideDialog
+          open={page.guideOpen}
+          sectionId={section?.id}
+          sectionLabel={section?.label}
+          onClose={page.closeGuide}
+        />
+
+        <UnsavedChangesDialog
+          open={page.leaveOpen}
+          onStay={page.stay}
+          onLeave={page.confirmLeave}
+        />
+
+        {store && (page.quickOpen || quickMounted.current) && (
           <QuickCampaignDialog
-            open={quickOpen}
-            onClose={() => setQuickOpen(false)}
+            open={page.quickOpen}
+            onClose={page.closeQuick}
             storeId={storeId}
             provider={store.provider || ''}
             phoneNumber={store.infobipSenderId || DEFAULT_INFOBIP_SENDER}
             shortCode={!!store.campaignShortCode}
             totalAudience={store.customerCount || 0}
-            onCreated={() => setQuickOpen(false)}
+            onCreated={page.closeQuick}
           />
         )}
       </Box>

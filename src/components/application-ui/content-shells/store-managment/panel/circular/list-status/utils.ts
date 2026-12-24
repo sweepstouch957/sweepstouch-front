@@ -1,5 +1,6 @@
 /** Helpers puros del estado de la lista (sin React). */
 import type { CampaignImportJob, CatalogSummary } from '@/services/circular';
+import { dayInNY } from '../domain/dates';
 import { fmtDate } from '../shared';
 
 export type Ruling = NonNullable<CatalogSummary['ruling']>;
@@ -18,7 +19,7 @@ export function sourceSummary(src: CatalogSummary['bySource']) {
 export const rulingKind = (r: Ruling | null) => (r?.kind === 'circular' ? 'circular' : 'flyer');
 
 /** Hoy en NY (YYYY-MM-DD): el caso típico es "el flyer dice hasta hoy y ya no sale nada". */
-export const todayInNY = () => new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
+export const todayInNY = () => dayInNY(Date.now());
 
 export function jobMessage(j: CampaignImportJob) {
   if (j.status === 'failed')

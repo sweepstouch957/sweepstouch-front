@@ -71,13 +71,6 @@ export default function CircularSummary({
             label={`Recibió ${receivedFromCampaign} de la campaña`}
           />
         )}
-        {circular.fileKey === 'campaign' && (
-          <Chip
-            size="small"
-            variant="outlined"
-            label="Creado por la campaña"
-          />
-        )}
       </Stack>
       <Stack
         direction="row"

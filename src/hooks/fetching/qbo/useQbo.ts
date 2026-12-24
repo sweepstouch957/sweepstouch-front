@@ -192,7 +192,8 @@ export function useQboUnlinkStore(storeId: string) {
       toast.success('Vínculo eliminado');
       qc.invalidateQueries({ queryKey: ['qbo'] });
     },
-    onError: (e) => toast.error(e.message || 'No se pudo desvincular'),
+    onError: (e: any) =>
+      toast.error(e?.response?.data?.message || e.message || 'No se pudo quitar el vínculo'),
   });
 }
 
@@ -202,27 +203,61 @@ export function useQboSyncPreview(storeId: string, opts?: { enabled?: boolean })
     queryKey: qboQK.syncPreview(storeId),
     queryFn: () => qboService.syncPreview(storeId),
     enabled: Boolean(storeId) && (opts?.enabled ?? false),
-    staleTime: 0, // el preview de una operación destructiva no se sirve de cache
+    // El preview de una operación destructiva no se sirve de cache: ni viejo (staleTime)
+    // ni guardado para la próxima vez que se abra el diálogo (gcTime).
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
     retry: false,
   });
 }
 
+/** Lo que la persona aceptó borrar y traer. Si cambia, hay que volver a confirmar. */
+export const syncPreviewSignature = (p: QboSyncPreview) =>
+  [p.qboCustomerId, ...[p.willDelete, p.willImport].flatMap((l) => [
+    l.invoices,
+    l.payments,
+    l.invoicedTotal,
+    l.paidTotal,
+    l.pending,
+  ])].join('|');
+
+/** El preview fresco no coincide con el que se confirmó: no se borró nada. */
+export class QboPreviewChangedError extends Error {
+  constructor() {
+    super('Los números cambiaron mientras revisabas. No se reemplazó nada: revisa de nuevo.');
+    this.name = 'QboPreviewChangedError';
+  }
+}
+
 /**
  * ⚠️ Destructivo: borra facturas y pagos de la tienda en Mongo.
+ * Recibe el preview que la persona confirmó y, justo antes de borrar, pide uno fresco:
+ * si no coincide (o no se puede pedir) no se borra nada.
  * Invalida también las keys de billing porque el panel de al lado los muestra.
  */
 export function useQboSyncStore(storeId: string) {
   const qc = useQueryClient();
-  return useMutation<QboSyncResult, Error, void>({
-    mutationFn: () => qboService.syncFromQbo(storeId),
+  return useMutation<QboSyncResult, Error, QboSyncPreview>({
+    mutationFn: async (confirmed) => {
+      const fresh = await qboService.syncPreview(storeId);
+      if (syncPreviewSignature(fresh) !== syncPreviewSignature(confirmed)) {
+        // Lo nuevo queda a la vista para revisarlo y confirmarlo otra vez.
+        qc.setQueryData(qboQK.syncPreview(storeId), fresh);
+        throw new QboPreviewChangedError();
+      }
+      return qboService.syncFromQbo(storeId);
+    },
     onSuccess: (d) => {
       toast.success(
         `${d.imported.invoices} facturas y ${d.imported.payments} pagos importados ` +
           `(se borraron ${d.deleted.invoices} y ${d.deleted.payments})`
       );
       qc.invalidateQueries({ queryKey: ['qbo'] });
-      qc.invalidateQueries({ queryKey: billingQK.storeBalance(storeId) });
-      qc.invalidateQueries({ queryKey: billingQK.storeInvoices(storeId) });
+      qc.invalidateQueries({ queryKey: ['billing', 'store-balance', storeId] });
+      qc.invalidateQueries({ queryKey: ['billing', 'store-invoices', storeId] });
+      qc.invalidateQueries({ queryKey: billingQK.storePayments(storeId) });
+      qc.invalidateQueries({ queryKey: ['billing', 'invoice-payments'] });
     },
     onError: (e: any) =>
       toast.error(e?.response?.data?.message || e.message || 'No se pudo sincronizar'),

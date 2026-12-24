@@ -1,13 +1,11 @@
 'use client';
 
-import { Promo, PromoResults } from '@/components/application-ui/tables/promos/results';
 import ConfirmDialog from '@/components/base/confirm-dialog';
 import DataState from '@/components/base/data-state';
 import PageHeading from '@/components/base/page-heading';
-import { usePromos } from '@/hooks/fetching/promos/usePromos';
 import { useSweepstakes } from '@/hooks/fetching/sweepstakes/useSweepstakes';
-import { promoService } from '@/services/promo.service';
 import { useCustomization } from '@/hooks/use-customization';
+import type { Promo } from '@/services/promo.service';
 import {
   AutoAwesome,
   Campaign,
@@ -26,11 +24,13 @@ import {
   alpha,
   useTheme,
 } from '@mui/material';
-import React, { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { CreateOrEditPromoModal } from '../../dialogs/promo/promoDialog';
+import { useState, type ReactNode } from 'react';
 import { BulkByImageDialog } from '../../dialogs/promo/bulk-by-image-dialog';
-import { PromoFiltersBar, type PromoFilterValues } from './promo-filters';
+import { CreateOrEditPromoModal } from '../../dialogs/promo/promoDialog';
+import { PromoFiltersBar } from './promo-filters';
+import { PromoResults } from './results';
+import { useAdsT } from './use-ads-t';
+import { usePromosDashboard } from './use-promos-dashboard';
 
 interface PromoDashboardProps {
   storeId?: string;
@@ -39,7 +39,7 @@ interface PromoDashboardProps {
 interface StatCardProps {
   label: string;
   value: number;
-  icon: React.ReactNode;
+  icon: ReactNode;
   color: string;
   loading?: boolean;
 }
@@ -80,11 +80,15 @@ const StatCard = ({ label, value, icon, color, loading }: StatCardProps) => (
     <Box>
       {loading ? (
         <>
-          <Skeleton width={36}
-height={28}
-sx={{ mb: 0.25 }} />
-          <Skeleton width={72}
-height={14} />
+          <Skeleton
+            width={36}
+            height={28}
+            sx={{ mb: 0.25 }}
+          />
+          <Skeleton
+            width={72}
+            height={14}
+          />
         </>
       ) : (
         <>
@@ -110,98 +114,102 @@ height={14} />
   </Card>
 );
 
+/** Esqueleto de la lista mientras llega la primera página. */
+const ListSkeleton = () => (
+  <Card
+    elevation={0}
+    sx={{ borderRadius: 3, border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}
+  >
+    {[...Array(6)].map((_, i) => (
+      <Box
+        key={i}
+        sx={{
+          px: 3,
+          py: 2,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+        }}
+      >
+        <Skeleton
+          variant="rounded"
+          width={48}
+          height={48}
+          sx={{ borderRadius: 2, flexShrink: 0 }}
+        />
+        <Box flex={1}>
+          <Skeleton
+            width="40%"
+            height={16}
+            sx={{ mb: 0.75 }}
+          />
+          <Skeleton
+            width="25%"
+            height={12}
+          />
+        </Box>
+        <Skeleton
+          width={64}
+          height={24}
+          sx={{ borderRadius: 10 }}
+        />
+        <Skeleton
+          width={72}
+          height={24}
+          sx={{ borderRadius: 10 }}
+        />
+      </Box>
+    ))}
+  </Card>
+);
+
+/** Anuncios de una tienda (`storeId`) o de todas: sólo arma la pantalla; los datos viven en el hook. */
 export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
   const customization = useCustomization();
-  const { t } = useTranslation();
+  const t = useAdsT();
   const theme = useTheme();
-
-  const [openModal, setOpenModal] = useState(false);
-  const [filters, setFilters] = useState({ page: 1, limit: 10 });
-  const [search, setSearch] = useState<PromoFilterValues>({});
-  // URL de la pieza que se va a arreglar en masa; vacío = diálogo cerrado
-  const [bulkImage, setBulkImage] = useState('');
-  const [promo, setPromo] = useState<Promo>();
-
-  const { data: promoData, isPending, refetch } = usePromos({
-    page: filters.page,
-    limit: filters.limit,
-    storeId,
-    ...search,
-  });
-
-  // Al cambiar un filtro se vuelve a la primera página: quedarse en la 4 de un
-  // resultado que ahora tiene 2 muestra una tabla vacía que parece un error.
-  const handleSearch = (next: PromoFilterValues) => {
-    setSearch(next);
-    setFilters((prev) => ({ ...prev, page: 1 }));
-  };
-
+  const ads = usePromosDashboard(storeId);
   const { data: sweepstakes, isLoading: loadingSweepstakes } = useSweepstakes();
 
-  const allPromos = useMemo(
-    () => [...(promoData?.genericPromos || []), ...(promoData?.customPromos || [])],
-    [promoData],
-  );
-
-  const stats = useMemo(
-    () => ({
-      total: promoData?.meta?.total || 0,
-      active: allPromos.filter((p) => p.status === 'in_progress' || p.status === 'active').length,
-      pending: allPromos.filter((p) => p.status === 'pending').length,
-      completed: allPromos.filter((p) => p.status === 'completed').length,
-    }),
-    [allPromos, promoData],
-  );
-
+  // Diálogo de crear/editar: cerrado, o abierto con el anuncio a editar (sin él, uno nuevo).
+  const [editor, setEditor] = useState<{ promo?: Promo } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-
-  const handleDeletePromo = async (id: string) => {
-    if (!id) return;
-    setPendingDelete(id);
-  };
-
-  const confirmDeletePromo = async () => {
-    const id = pendingDelete;
-    setPendingDelete(null);
-    if (!id) return;
-    try {
-      await promoService.deletePromo(id);
-      refetch();
-    } catch (error) {
-      console.error('Error deleting promo', error);
-      alert(t('There was an error deleting the promotion.'));
-    }
-  };
-
-  const handleChangePage = (page: number) => setFilters((prev) => ({ ...prev, page }));
-  const handleChangeLimit = (limit: number) => setFilters({ page: 1, limit });
+  // URL de la pieza que se va a arreglar en masa; vacío = diálogo cerrado
+  const [bulkImage, setBulkImage] = useState('');
 
   const statCards = [
     {
       label: t('Total Ads'),
-      value: stats.total,
+      value: ads.stats.total,
       icon: <Campaign />,
       color: theme.palette.primary.main,
     },
     {
-      label: t('Active'),
-      value: stats.active,
+      label: t('Active ads'),
+      value: ads.stats.active,
       icon: <PlayCircleOutline />,
       color: theme.palette.info.main,
     },
     {
-      label: t('Pending'),
-      value: stats.pending,
+      label: t('Pending ads'),
+      value: ads.stats.pending,
       icon: <HourglassEmpty />,
       color: theme.palette.warning.main,
     },
     {
-      label: t('Completed'),
-      value: stats.completed,
+      label: t('Completed ads'),
+      value: ads.stats.completed,
       icon: <CheckCircleOutline />,
       color: theme.palette.success.main,
     },
   ];
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    ads.remove.mutate(pendingDelete, { onSettled: () => setPendingDelete(null) });
+  };
 
   return (
     <>
@@ -215,16 +223,13 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
           description={t(
             storeId
               ? 'Active promotions for this store'
-              : 'Manage and monitor all your ads and promotions',
+              : 'Manage and monitor all your ads and promotions'
           )}
           actions={
             <Button
               variant="contained"
               startIcon={<AutoAwesome fontSize="small" />}
-              onClick={() => {
-                setPromo(undefined);
-                setOpenModal(true);
-              }}
+              onClick={() => setEditor({})}
               sx={{
                 mt: { xs: 2, md: 0 },
                 borderRadius: 2,
@@ -240,7 +245,6 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
           }
         />
 
-        {/* Stats */}
         <Grid
           container
           spacing={2}
@@ -255,118 +259,74 @@ export const PromoDashboard = ({ storeId }: PromoDashboardProps) => {
             >
               <StatCard
                 {...card}
-                loading={isPending}
+                loading={ads.stats.loading}
               />
             </Grid>
           ))}
         </Grid>
 
         <PromoFiltersBar
-          value={search}
-          onChange={handleSearch}
+          value={ads.filters}
+          onChange={ads.setFilters}
           // La acción masiva toca todas las tiendas: dentro de una tienda no se ofrece.
           onBulkByImage={storeId ? undefined : setBulkImage}
-          resultCount={promoData?.meta?.total}
+          resultCount={ads.isPending || ads.isError ? undefined : ads.total}
         />
 
-        {/* Table or states */}
-        {isPending ? (
-          <Card
-            elevation={0}
-            sx={{ borderRadius: 3, border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}
-          >
-            {[...Array(6)].map((_, i) => (
-              <Box
-                key={i}
-                sx={{
-                  px: 3,
-                  py: 2,
-                  borderBottom: '1px solid',
-                  borderColor: 'divider',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2,
-                }}
-              >
-                <Skeleton
-                  variant="rounded"
-                  width={48}
-                  height={48}
-                  sx={{ borderRadius: 2, flexShrink: 0 }}
-                />
-                <Box flex={1}>
-                  <Skeleton
-                    width="40%"
-                    height={16}
-                    sx={{ mb: 0.75 }}
-                  />
-                  <Skeleton
-                    width="25%"
-                    height={12}
-                  />
-                </Box>
-                <Skeleton
-                  width={64}
-                  height={24}
-                  sx={{ borderRadius: 10 }}
-                />
-                <Skeleton
-                  width={72}
-                  height={24}
-                  sx={{ borderRadius: 10 }}
-                />
-              </Box>
-            ))}
-          </Card>
-        ) : !promoData ? (
+        {ads.isPending ? (
+          <ListSkeleton />
+        ) : ads.isError ? (
           <DataState
             error
-            onRetry={() => refetch()}
+            onRetry={() => ads.retry()}
           >
             {null}
           </DataState>
         ) : (
           <PromoResults
-            promos={allPromos}
-            total={promoData.meta.total}
-            page={filters.page}
-            limit={filters.limit}
-            onChangePage={handleChangePage}
-            onChangeLimit={handleChangeLimit}
-            onEdit={(p) => {
-              setPromo(p);
-              setOpenModal(true);
-            }}
-            onDelete={handleDeletePromo}
+            promos={ads.promos}
+            total={ads.total}
+            page={ads.page}
+            limit={ads.limit}
+            hasFilters={ads.hasFilters}
+            onChangePage={ads.setPage}
+            onChangeLimit={ads.setLimit}
+            onEdit={(promo) => setEditor({ promo })}
+            onDelete={setPendingDelete}
             idStore={storeId}
           />
         )}
       </Container>
 
-      <CreateOrEditPromoModal
-        open={openModal}
-        onClose={() => {
-          setOpenModal(false);
-          refetch();
-        }}
-        sweepstakes={sweepstakes || []}
-        loadingSweepstakes={loadingSweepstakes}
-        storeId={storeId}
-        promo={promo}
-      />
+      {/* Se monta al abrir: el formulario nace con los valores del anuncio y no arrastra los del anterior. */}
+      {editor && (
+        <CreateOrEditPromoModal
+          onClose={() => setEditor(null)}
+          onSubmit={(values) =>
+            ads.save.mutateAsync({ values, editing: editor.promo }).then(() => setEditor(null))
+          }
+          saving={ads.save.isPending}
+          sweepstakes={sweepstakes || []}
+          loadingSweepstakes={loadingSweepstakes}
+          storeId={storeId}
+          promo={editor.promo}
+        />
+      )}
       <BulkByImageDialog
         open={Boolean(bulkImage)}
         imageUrl={bulkImage}
         onClose={() => setBulkImage('')}
-        onDone={refetch}
+        onDone={ads.invalidate}
       />
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         onClose={() => setPendingDelete(null)}
-        onConfirm={confirmDeletePromo}
+        onConfirm={confirmDelete}
         severity="error"
         title={t('Are you sure you want to delete this promotion?')}
+        description={t('The ad stops showing right away.')}
         confirmLabel={t('Delete')}
+        loading={ads.remove.isPending}
       />
     </>
   );

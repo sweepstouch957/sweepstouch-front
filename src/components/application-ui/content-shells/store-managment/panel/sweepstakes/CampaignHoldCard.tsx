@@ -30,9 +30,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import { nyToday, toLocalYmd } from './constants';
 
 const num = (n: number) => Number(n || 0).toLocaleString('es');
-const today = () => new Date().toISOString().slice(0, 10);
+const longDate = (ymd: string) =>
+  new Date(`${ymd}T00:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function CampaignHoldCard({ store }: { store: Store }) {
   const qc = useQueryClient();
@@ -41,20 +43,42 @@ export default function CampaignHoldCard({ store }: { store: Store }) {
   const key = ['campaign-hold', storeId];
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => getCampaignHold(storeId) });
   const hold: CampaignHold = data?.hold ?? store.campaignHold ?? { active: false, since: null, releasedSweepstakes: [] };
-  const [since, setSince] = useState(() => (hold.since ? String(hold.since).slice(0, 10) : today()));
+  // Borrador de la fecha mientras la pausa está apagada. Prendida, manda la guardada.
+  const [draftSince, setDraftSince] = useState(() => (hold.since ? toLocalYmd(hold.since) : nyToday()));
+  const since = hold.active && hold.since ? toLocalYmd(hold.since) : draftSince;
 
   const save = useMutation({
     mutationFn: (next: CampaignHold) => updateStorePatch(storeId, { campaignHold: next }),
+    // Se espera el refetch: sin esto el interruptor volvía un instante al valor viejo.
     onSuccess: () => {
       toast.success('Guardado');
-      qc.invalidateQueries({ queryKey: key });
-      qc.invalidateQueries({ queryKey: ['store', storeId] });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: key }),
+        qc.invalidateQueries({ queryKey: ['store', storeId] }),
+      ]);
     },
     onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo guardar'),
   });
 
+  // La fecha queda guardada de la vez anterior: se confirma para no pausar por
+  // accidente a todos los registrados desde una fecha vieja.
   const turnOn = () =>
-    save.mutate({ active: true, since: new Date(`${since}T00:00:00`).toISOString(), releasedSweepstakes: hold.releasedSweepstakes || [] });
+    void confirm({
+      title: '¿Pausar campañas a los nuevos registros?',
+      details: [
+        ['Tienda', store.name],
+        ['Registrados desde', longDate(since)],
+      ],
+      confirmLabel: 'Pausar',
+    }).then(
+      (ok) =>
+        ok &&
+        save.mutate({
+          active: true,
+          since: new Date(`${since}T00:00:00`).toISOString(),
+          releasedSweepstakes: hold.releasedSweepstakes || [],
+        })
+    );
 
   const turnOff = () =>
     void confirm({
@@ -82,24 +106,35 @@ export default function CampaignHoldCard({ store }: { store: Store }) {
   return (
     <Card variant="outlined">
       <CardContent>
-        <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 0.5 }}>
+        <Stack direction="row"
+alignItems="center"
+gap={1}
+sx={{ mb: 0.5 }}>
           <PauseCircleOutlineRoundedIcon color="warning" />
-          <Typography variant="subtitle1" fontWeight={700}>
+          <Typography variant="subtitle1"
+fontWeight={700}>
             Pausar campañas a los nuevos registros
           </Typography>
-          {hold.active && <Chip size="small" color="warning" label={`${num(data?.held ?? 0)} en pausa`} />}
+          {hold.active && <Chip size="small"
+color="warning"
+label={`${num(data?.held ?? 0)} en pausa`} />}
         </Stack>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        <Typography variant="body2"
+color="text.secondary"
+sx={{ mb: 1.5 }}>
           Para medir el opt-in: los números que se registren en un sorteo de esta tienda desde la fecha elegida no reciben sus
           campañas ni cuentan en su audiencia, hasta que los habilites. La confirmación del registro sí les llega.
         </Typography>
 
-        <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} gap={1.5} sx={{ mb: 1.5 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }}
+alignItems={{ sm: 'center' }}
+gap={1.5}
+sx={{ mb: 1.5 }}>
           <FormControlLabel
             control={
               <Switch
                 checked={hold.active}
-                disabled={save.isPending || isLoading}
+                disabled={save.isPending || isLoading || !since}
                 onChange={(e) => (e.target.checked ? turnOn() : turnOff())}
               />
             }
@@ -110,7 +145,7 @@ export default function CampaignHoldCard({ store }: { store: Store }) {
             type="date"
             label="Desde"
             value={since}
-            onChange={(e) => setSince(e.target.value)}
+            onChange={(e) => setDraftSince(e.target.value)}
             disabled={hold.active || save.isPending}
             InputLabelProps={{ shrink: true }}
             helperText={hold.active ? 'Para cambiarla, apaga y vuelve a prender.' : 'Registros desde este día.'}
@@ -118,9 +153,11 @@ export default function CampaignHoldCard({ store }: { store: Store }) {
         </Stack>
 
         {isLoading ? (
-          <Skeleton variant="rounded" height={80} />
+          <Skeleton variant="rounded"
+height={80} />
         ) : hold.active && (data?.sweepstakes.length ?? 0) === 0 ? (
-          <Alert severity="info" sx={{ fontSize: 12.5 }}>
+          <Alert severity="info"
+sx={{ fontSize: 12.5 }}>
             Todavía nadie se registró desde {new Date(hold.since as string).toLocaleDateString('es')}.
           </Alert>
         ) : hold.active ? (
@@ -139,7 +176,10 @@ export default function CampaignHoldCard({ store }: { store: Store }) {
                   <TableCell align="right">{num(s.count)}</TableCell>
                   <TableCell align="right">
                     {s.released ? (
-                      <Button size="small" color="inherit" disabled={save.isPending} onClick={() => pause(s.id)}>
+                      <Button size="small"
+color="inherit"
+disabled={save.isPending}
+onClick={() => pause(s.id)}>
                         Habilitado · volver a pausar
                       </Button>
                     ) : (

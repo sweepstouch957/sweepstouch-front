@@ -297,7 +297,8 @@ export function MixedSummaryBar({
         unmountOnExit
       >
         <Box sx={{ px: 2, pb: 1.75 }}>
-          <RcsKpis t={t} campaigns={campaigns} />
+          <RcsKpis t={t}
+campaigns={campaigns} />
         </Box>
       </Collapse>
     </Box>

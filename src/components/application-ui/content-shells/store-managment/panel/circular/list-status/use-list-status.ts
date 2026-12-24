@@ -57,20 +57,35 @@ export function useAgentsFix(storeSlug: string) {
       // "at the counter"/límite/compra mínima repetidos en la letra chica).
       await circularService.catalogCleanup(storeSlug, true).catch(() => null);
       const v = await circularService.syncVisibility(storeSlug);
-      if (r?.hasFile) await circularService.runAudit(r.id);
+      // La lista ya quedó arreglada: si la auditoría no arranca se avisa, pero no se da todo
+      // por fallido (antes salía "No se pudo…" con la visibilidad ya cambiada).
+      const audit = !r?.hasFile
+        ? 'none'
+        : await circularService.runAudit(r.id).then(
+            () => 'running',
+            () => 'failed'
+          );
       await circularService.runProductReview(storeSlug).catch(() => null);
-      return v;
+      return { ...v, audit };
     },
     onSuccess: (v) => {
-      refresh();
-      toast.success(
-        `Yami: ${v.inCircular} del flyer visibles · ${v.hidden} ocultados${
-          v.duplicates ? ` · ${v.duplicates} duplicados quitados` : ''
-        }. Vanessa sigue auditando: míralo en Agentes IA.`,
-        { duration: 9000 }
-      );
+      const done = `Yami: ${v.inCircular} del flyer visibles · ${v.hidden} ocultados${
+        v.duplicates ? ` · ${v.duplicates} duplicados quitados` : ''
+      }.`;
+      if (v.audit === 'failed')
+        toast(`${done} La auditoría de Vanessa no arrancó: córrela desde Agentes IA.`, {
+          icon: '⚠️',
+          duration: 9000,
+        });
+      else
+        toast.success(
+          v.audit === 'running' ? `${done} Vanessa sigue auditando: míralo en Agentes IA.` : done,
+          { duration: 9000 }
+        );
     },
     onError: (e: any) => toast.error(errMsg(e, 'No se pudo arrancar a los agentes')),
+    // También si falla a medias: la limpieza de Asta pudo haber cambiado productos.
+    onSettled: refresh,
   });
 }
 

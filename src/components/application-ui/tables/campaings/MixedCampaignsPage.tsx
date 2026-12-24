@@ -192,7 +192,8 @@ export default function MixedCampaignsPage() {
       </Stack>
 
       <Box sx={{ mb: 1.5 }}>
-        <RcsKpis t={totals} campaigns={campaigns} />
+        <RcsKpis t={totals}
+campaigns={campaigns} />
       </Box>
 
       <PanelCard>
@@ -297,7 +298,9 @@ export default function MixedCampaignsPage() {
                         sx={num}
                       >
                         {s.seen.toLocaleString()}
-                        <Typography component="span" variant="caption" color="text.secondary"> · {rate(s.seen, s.rcsDelivered)}</Typography>
+                        <Typography component="span"
+variant="caption"
+color="text.secondary"> · {rate(s.seen, s.rcsDelivered)}</Typography>
                       </TableCell>
                       <TableCell
                         align="right"

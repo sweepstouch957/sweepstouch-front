@@ -4,42 +4,65 @@
  *  rescanear fotos (Gauche) y completar marca / tamaño. */
 import { circularService, type CatalogSummary } from '@/services/circular';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { circularKeys } from '../query-keys';
 import type { RescanMode, SourceKind } from './constants';
 
 type Ruling = CatalogSummary['ruling'];
 
+type Job = { done?: number; total?: number; finishedAt?: string | null };
+
 /** "x/y" del trabajo en curso. */
-const progressOf = (job?: { done?: number; total?: number } | null) =>
-  `${job?.done ?? 0}/${job?.total ?? 0}`;
+const progressOf = (job?: Job | null) => `${job?.done ?? 0}/${job?.total ?? 0}`;
+
+/** Hay trabajo y todavía no terminó (el backend siempre le pone `finishedAt` al acabar). */
+const isRunning = (job?: Job | null) => !!job && !job.finishedAt;
+
+/**
+ * Avisa una sola vez cuando un trabajo pasa de corriendo a terminado. Uno que ya estaba
+ * terminado al abrir la pestaña (o el resultado viejo que quedó en caché) no avisa de nuevo.
+ */
+function useOnJobFinished<J extends Job>(job: J | null | undefined, onFinished: (job: J) => void) {
+  const wasRunning = useRef(false);
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
+  useEffect(() => {
+    const running = isRunning(job);
+    if (wasRunning.current && !running && job) onFinishedRef.current(job);
+    wasRunning.current = running;
+  }, [job]);
+}
 
 /** "Rescanear fotos": vuelve a buscar cada producto en su página del circular, recorta sólo su
  *  foto y la limpia; si no aparece, la genera. Corre en el backend; se consulta cada 3 s. */
 export function useRescanPhotos(storeSlug: string, ruling: Ruling) {
   const qc = useQueryClient();
-  const [watch, setWatch] = useState(false);
+  // Se pregunta al entrar: un rescaneo que quedó corriendo (se cambió de pestaña, lo arrancó
+  // otra persona) se sigue viendo. Antes dependía de un `watch` local que se perdía al salir,
+  // y el segundo rescaneo de la visita repetía el aviso del primero.
   const status = useQuery({
     queryKey: circularKeys.rescanJob(storeSlug),
     queryFn: () => circularService.rescanPhotosStatus(storeSlug),
-    enabled: watch,
-    refetchInterval: (q) => (q.state.data?.job && !q.state.data.job.finishedAt ? 3000 : false),
+    enabled: !!storeSlug,
+    staleTime: 30_000,
+    refetchInterval: (q) => (isRunning(q.state.data?.job) ? 3000 : false),
   });
-  const running = watch && !status.data?.job?.finishedAt;
-  const seen = useRef(-1);
+  const job = status.data?.job;
+  const running = isRunning(job);
+  // Las fotos van cayendo una a una: se refresca el catálogo sólo cuando avanzó el contador,
+  // no en cada poll de 3 s.
+  const done = job?.done ?? 0;
+  const seen = useRef(done);
   useEffect(() => {
-    const j = status.data?.job;
-    if (!watch) return;
-    // Las fotos van cayendo una a una: se refresca el catálogo sólo cuando avanzó el
-    // contador, no en cada poll de 3 s.
-    const done = j?.done ?? 0;
-    if (done !== seen.current) {
-      seen.current = done;
-      qc.invalidateQueries({ queryKey: circularKeys.catalog(storeSlug) });
-    }
-    if (!j?.finishedAt) return;
-    setWatch(false);
+    if (!running || done === seen.current) return;
+    seen.current = done;
+    qc.invalidateQueries({ queryKey: circularKeys.catalog(storeSlug) });
+  }, [running, done, qc, storeSlug]);
+  useOnJobFinished(job, (j) => {
+    seen.current = 0;
+    qc.invalidateQueries({ queryKey: circularKeys.catalog(storeSlug) });
+    qc.invalidateQueries({ queryKey: circularKeys.catalogSummary(storeSlug) });
     if (j.error) toast.error(j.error);
     else
       toast.success(
@@ -48,7 +71,7 @@ export function useRescanPhotos(storeSlug: string, ruling: Ruling) {
         }`,
         { duration: 8000 }
       );
-  }, [status.data, watch, qc, storeSlug]);
+  });
 
   const start = useMutation({
     mutationFn: async (mode: RescanMode) => {
@@ -69,32 +92,31 @@ export function useRescanPhotos(storeSlug: string, ruling: Ruling) {
         toast.success('No hay fotos que rescanear');
         return;
       }
-      setWatch(true);
+      // El trabajo nuevo entra a la caché: desde acá se sigue (y avisa) éste, no el anterior.
+      qc.setQueryData(circularKeys.rescanJob(storeSlug), d);
       toast.success('Gauche está rescaneando las fotos… se van actualizando solas');
     },
     onError: (e: any) =>
       toast.error(e?.response?.data?.error || e?.message || 'No se pudo rescanear'),
   });
 
-  return { start, running, progress: progressOf(status.data?.job) };
+  return { start, running, progress: progressOf(job) };
 }
 
 /** "Completar marca / tamaño": relee el flyer o el circular sólo para los productos a los que
  *  les falta marca o tamaño. Corre en el backend; acá se pregunta cada 3 s hasta que termina. */
 export function useFillDetails(storeSlug: string) {
   const qc = useQueryClient();
-  const [watch, setWatch] = useState(false);
   const status = useQuery({
     queryKey: circularKeys.detailsJob(storeSlug),
     queryFn: () => circularService.fillDetailsStatus(storeSlug),
-    enabled: watch,
-    refetchInterval: (q) => (q.state.data?.job && !q.state.data.job.finishedAt ? 3000 : false),
+    enabled: !!storeSlug,
+    staleTime: 30_000,
+    refetchInterval: (q) => (isRunning(q.state.data?.job) ? 3000 : false),
   });
-  const running = watch && !status.data?.job?.finishedAt;
-  useEffect(() => {
-    const j = status.data?.job;
-    if (!watch || !j?.finishedAt) return;
-    setWatch(false);
+  const job = status.data?.job;
+  const running = isRunning(job);
+  useOnJobFinished(job, (j) => {
     if (j.error) toast.error(j.error);
     else
       toast.success(
@@ -102,29 +124,17 @@ export function useFillDetails(storeSlug: string) {
         { duration: 7000 }
       );
     qc.invalidateQueries({ queryKey: circularKeys.catalog(storeSlug) });
-  }, [status.data, watch, qc, storeSlug]);
+  });
 
   const start = useMutation({
     mutationFn: (source: SourceKind) => circularService.fillDetails(storeSlug, source),
-    onSuccess: () => {
-      setWatch(true);
+    onSuccess: (d) => {
+      qc.setQueryData(circularKeys.detailsJob(storeSlug), d);
       toast.success('Leyendo el archivo… te aviso cuando termine');
     },
     onError: (e: any) =>
       toast.error(e?.response?.data?.error || 'No se pudo completar marca y tamaño'),
   });
 
-  return { start, running, progress: progressOf(status.data?.job) };
-}
-
-/** Abre en grande el flyer o circular que manda hoy (portada renderizada por el servidor). */
-export function useOpenRuling(ruling: Ruling, onOpen: (url: string, title: string) => void) {
-  return useMutation({
-    mutationFn: async () => {
-      if (!ruling) throw new Error('Sin flyer vigente');
-      return (await circularService.getPreviewImage(ruling.id)).url;
-    },
-    onSuccess: (url) => onOpen(url, ruling?.title || 'Flyer vigente'),
-    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo abrir el flyer'),
-  });
+  return { start, running, progress: progressOf(job) };
 }

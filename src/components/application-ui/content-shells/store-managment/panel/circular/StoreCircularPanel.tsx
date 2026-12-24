@@ -6,11 +6,11 @@
 // su propio estado, y los datos compartidos salen de ./hooks (React Query los deduplica).
 import { Alert, Box, Skeleton } from '@mui/material';
 import dynamic from 'next/dynamic';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import CircularTab from './circular-tab';
 import FlyerFab from './header/FlyerFab';
 import PanelHeader from './header/PanelHeader';
-import { type PanelTab } from './header/tabs';
+import { usePanelTab } from './header/use-panel-tab';
 import { useUpcomingCount } from './hooks';
 import { type PanelProps } from './shared';
 
@@ -50,10 +50,11 @@ export default function StoreCircularPanel({
   flyerOnly,
   circularPriority,
 }: PanelProps) {
-  const [tab, setTab] = useState<PanelTab>('products');
-  const openUpcoming = useCallback(() => setTab('upcoming'), []);
-  const openProducts = useCallback(() => setTab('products'), []);
-  const openAgents = useCallback(() => setTab('agents'), []);
+  const [tab, setTab] = usePanelTab();
+  const openUpcoming = useCallback(() => setTab('upcoming'), [setTab]);
+  const openProducts = useCallback(() => setTab('products'), [setTab]);
+  const openAgents = useCallback(() => setTab('agents'), [setTab]);
+  const openConfig = useCallback(() => setTab('config'), [setTab]);
   // Contador de Próximos: misma query que la sección (comparten caché) pero acá sólo se
   // suscribe al número, y el sondeo por minuto corre sólo en Circular/Próximos.
   const upcomingCount = useUpcomingCount(storeSlug, tab === 'circular' || tab === 'upcoming');
@@ -91,10 +92,13 @@ export default function StoreCircularPanel({
           storeSlug={storeSlug}
           storeName={storeName}
           circularssUrl={circularssUrl}
+          listsEnabled={listsEnabled}
+          flyerOnly={flyerOnly}
           upcomingCount={upcomingCount}
           onOpenUpcoming={openUpcoming}
           onOpenAgents={openAgents}
           onOpenProducts={openProducts}
+          onOpenConfig={openConfig}
         />
       )}
       {tab === 'upcoming' && <UpcomingProductsSection storeSlug={storeSlug} />}

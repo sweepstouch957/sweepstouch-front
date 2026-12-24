@@ -5,6 +5,7 @@
  * auditar, Gauche al rescanear fotos), lecciones de lo que salió mal y los departamentos que
  * aprendió Noelle. Antes vivía mezclado con las indicaciones de una sola extracción.
  */
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import type { StoreLesson, StoreProfile } from '@/services/circular';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import {
@@ -18,7 +19,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useForm, useWatch, type Control } from 'react-hook-form';
 import AgentCard from './AgentCard';
 import { AGENT_NAME, LESSON_MAX, RULES_MAX } from './constants';
@@ -49,6 +50,7 @@ function RulesForm({
     values: { rules },
     resetOptions: { keepDirtyValues: true },
   });
+  useUnsavedChanges(formState.isDirty);
   // Último valor guardado: el blur lo lee en el momento (el proxy de formState no).
   const saved = useRef(rules);
   useEffect(() => {
@@ -147,6 +149,8 @@ const LessonRow = memo(function LessonRow({
   onRemove: (index: number) => void;
 }) {
   const manual = lesson.source === 'manual';
+  // Borrar no se deshace: el primer toque pregunta, el segundo borra.
+  const [asking, setAsking] = useState(false);
   return (
     <Stack
       direction="row"
@@ -167,14 +171,39 @@ const LessonRow = memo(function LessonRow({
       >
         {lesson.text}
       </Typography>
-      <IconButton
-        size="small"
-        aria-label="Borrar lección"
-        onClick={() => onRemove(index)}
-        sx={{ p: 0.25 }}
-      >
-        <CloseRoundedIcon sx={{ fontSize: 14 }} />
-      </IconButton>
+      {asking ? (
+        <Stack
+          direction="row"
+          gap={0.5}
+          flexShrink={0}
+        >
+          <Button
+            size="small"
+            color="error"
+            onClick={() => onRemove(index)}
+            sx={{ minWidth: 0, py: 0, fontSize: 12 }}
+          >
+            Borrar
+          </Button>
+          <Button
+            size="small"
+            color="inherit"
+            onClick={() => setAsking(false)}
+            sx={{ minWidth: 0, py: 0, fontSize: 12 }}
+          >
+            No
+          </Button>
+        </Stack>
+      ) : (
+        <IconButton
+          size="small"
+          aria-label="Borrar lección"
+          onClick={() => setAsking(true)}
+          sx={{ p: 0.25 }}
+        >
+          <CloseRoundedIcon sx={{ fontSize: 14 }} />
+        </IconButton>
+      )}
     </Stack>
   );
 });

@@ -1,31 +1,32 @@
-import NextLink from 'next/link';
-import dynamic from 'next/dynamic';
-import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
-import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import CustomersGrid from '@/components/application-ui/tables/customers/customers-grid';
-import { Box, Button, Paper, Stack, Tooltip, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import { useState, type FC } from 'react';
-import CloudUploadIcon from '@mui/icons-material/CloudUpload';
-import CleaningServicesRoundedIcon from '@mui/icons-material/CleaningServicesRounded';
-import { ImportCustomersModal } from './import-customers-modal';
-import DepurarPhonesModal from './depurar-phones-modal';
-import ReactivarPhonesModal from './reactivar-phones-modal';
-import NormalizeFormatModal from './normalize-format-modal';
-import BulkInactivateModal from './bulk-inactivate-modal';
-import AnalisisNumerosModal from './analisis-numeros-modal';
-import AuditoriaNumerosModal from './auditoria-numeros-modal';
-import LinktreeAliasCard from './linktree-alias-card';
-import StoreFlyerCard from './store-flyer-card';
-import { useQueryClient } from '@tanstack/react-query';
+import { customersKey } from '@/components/application-ui/tables/customers/use-customers-directory';
 import {
-  SettingsBackupRestoreRounded,
   AutoFixHighRounded,
   DeleteSweepRounded,
+  SettingsBackupRestoreRounded,
   TroubleshootRounded,
   TuneRounded,
   VerifiedUserRounded,
 } from '@mui/icons-material';
+import CleaningServicesRoundedIcon from '@mui/icons-material/CleaningServicesRounded';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
+import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
+import { Box, Button, Paper, Stack, Tooltip, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import { useQueryClient } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
+import NextLink from 'next/link';
+import { useState, type FC, type ReactElement } from 'react';
+import AnalisisNumerosModal from './analisis-numeros-modal';
+import AuditoriaNumerosModal from './auditoria-numeros-modal';
+import BulkInactivateModal from './bulk-inactivate-modal';
+import DepurarPhonesModal from './depurar-phones-modal';
+import { ImportCustomersModal } from './import-customers-modal';
+import LinktreeAliasCard from './linktree-alias-card';
+import NormalizeFormatModal from './normalize-format-modal';
+import ReactivarPhonesModal from './reactivar-phones-modal';
+import StoreFlyerCard from './store-flyer-card';
 
 // Dashboard de clientes (KPIs, listas, puntos, top clientes y productos): se baja al abrirlo.
 const CustomersDashboardDialog = dynamic(() => import('./customers-dashboard-dialog'), { ssr: false });
@@ -33,86 +34,80 @@ const CustomersDashboardDialog = dynamic(() => import('./customers-dashboard-dia
 interface CustomersPanelProps {
   storeId: string;
   storeName?: string;
-  provider?: string;
   slug?: string;
   linktreeStoreSlug?: string;
 }
 
-const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, provider, slug, linktreeStoreSlug }) => {
-  const [openImport, setOpenImport] = useState(false);
-  const [openDepurar, setOpenDepurar] = useState(false);
-  const [openReactivar, setOpenReactivar] = useState(false);
-  const [openNormalize, setOpenNormalize] = useState(false);
-  const [openBulkInactivate, setOpenBulkInactivate] = useState(false);
-  const [openAnalisis, setOpenAnalisis] = useState(false);
-  const [openAuditoria, setOpenAuditoria] = useState(false);
-  const [openDashboard, setOpenDashboard] = useState(false);
+type ModalKey =
+  | 'dashboard'
+  | 'import'
+  | 'normalize'
+  | 'bulk'
+  | 'reactivar'
+  | 'depurar'
+  | 'analisis'
+  | 'auditoria';
+
+type MaintenanceAction = {
+  key: ModalKey;
+  label: string;
+  help: string;
+  color: 'warning' | 'info' | 'success' | 'error' | 'primary';
+  icon: ReactElement;
+};
+
+// Cada herramienta dice exactamente qué hace: varias apagan clientes y no se parecen entre sí.
+const MAINTENANCE_ACTIONS: MaintenanceAction[] = [
+  {
+    key: 'normalize',
+    label: 'Arreglar formato',
+    help: 'Corrige el formato de los teléfonos guardados. No activa ni inactiva a nadie.',
+    color: 'warning',
+    icon: <AutoFixHighRounded />,
+  },
+  {
+    key: 'bulk',
+    label: 'Activar / inactivar en bloque',
+    help: 'Activa o inactiva clientes a partir de una lista de teléfonos. Nunca reactiva a quien respondió STOP.',
+    color: 'info',
+    icon: <DeleteSweepRounded />,
+  },
+  {
+    key: 'reactivar',
+    label: 'Reactivar apagados',
+    help: 'Vuelve a activar números que se apagaron por fallas temporales de entrega. Nunca reactiva a quien respondió STOP ni a los inactivados a mano.',
+    color: 'success',
+    icon: <SettingsBackupRestoreRounded />,
+  },
+  {
+    key: 'depurar',
+    label: 'Depurar números',
+    help: 'Inactiva los números que fallaron en las campañas de un rango de fechas, según los reportes de entrega.',
+    color: 'error',
+    icon: <CleaningServicesRoundedIcon />,
+  },
+  {
+    key: 'analisis',
+    label: 'Analizar números',
+    help: 'Clasifica bajas (STOP), inválidos y reincidentes, y permite quitarlos de esta tienda.',
+    color: 'error',
+    icon: <TroubleshootRounded />,
+  },
+  {
+    key: 'auditoria',
+    label: 'Depuración sin campaña',
+    help: 'Pregunta a la operadora (Infobip) qué números existen antes de la primera campaña. Para bases importadas que nunca recibieron un SMS. Tiene costo.',
+    color: 'primary',
+    icon: <VerifiedUserRounded />,
+  },
+];
+
+const headerButtonSx = { borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 3 } as const;
+
+const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, slug, linktreeStoreSlug }) => {
+  const [modal, setModal] = useState<ModalKey | null>(null);
   const queryClient = useQueryClient();
-
-  const handleImportSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['customers', storeId] });
-  };
-
-  const handleDepurarSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['customers', storeId] });
-  };
-
-  const handleReactivarSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['customers', storeId] });
-  };
-
-  const handleNormalizeSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['customers', storeId] });
-  };
-
-  const handleBulkInactivateSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['customers', storeId] });
-  };
-
-  const maintenanceActions = [
-    {
-      label: 'Arreglar Formato',
-      help: 'Normaliza el formato de los números',
-      color: 'warning' as const,
-      icon: <AutoFixHighRounded />,
-      onClick: () => setOpenNormalize(true),
-    },
-    {
-      label: 'Inactivación Masiva',
-      help: 'Inactiva clientes de forma masiva',
-      color: 'info' as const,
-      icon: <DeleteSweepRounded />,
-      onClick: () => setOpenBulkInactivate(true),
-    },
-    {
-      label: 'Reactivar Opt-out/Apagados',
-      help: 'Reactiva números con opt-out o apagados',
-      color: 'success' as const,
-      icon: <SettingsBackupRestoreRounded />,
-      onClick: () => setOpenReactivar(true),
-    },
-    {
-      label: 'Depurar Números',
-      help: 'Elimina números inválidos o duplicados',
-      color: 'error' as const,
-      icon: <CleaningServicesRoundedIcon />,
-      onClick: () => setOpenDepurar(true),
-    },
-    {
-      label: 'Analizar Números',
-      help: 'Clasifica opt-out, inválidos y reincidentes antes de inactivar',
-      color: 'error' as const,
-      icon: <TroubleshootRounded />,
-      onClick: () => setOpenAnalisis(true),
-    },
-    {
-      label: 'Depuración sin campaña',
-      help: 'Pregunta al carrier (Infobip) qué números existen antes de la primera campaña. Base importada que nunca recibió SMS.',
-      color: 'primary' as const,
-      icon: <VerifiedUserRounded />,
-      onClick: () => setOpenAuditoria(true),
-    },
-  ];
+  const close = () => setModal(null);
 
   return (
     <Box p={{ xs: 2, md: 3 }}>
@@ -125,31 +120,28 @@ const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, provider,
         gap={2}
       >
         <Box>
-          <Typography variant="h4" fontWeight={800} color="text.primary">
+          <Typography variant="h4"
+fontWeight={800}
+color="text.primary">
             Directorio de Clientes
           </Typography>
           {storeName && (
-            <Typography variant="body2" color="text.secondary" noWrap>
+            <Typography variant="body2"
+color="text.secondary"
+noWrap>
               {storeName}
             </Typography>
           )}
         </Box>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          gap={1.5}
-        >
+        <Stack direction={{ xs: 'column', sm: 'row' }}
+gap={1.5}>
           <Button
             variant="outlined"
             color="primary"
             size="large"
             startIcon={<InsightsRoundedIcon />}
-            onClick={() => setOpenDashboard(true)}
-            sx={{
-              borderRadius: 2,
-              textTransform: 'none',
-              fontWeight: 700,
-              px: 3,
-            }}
+            onClick={() => setModal('dashboard')}
+            sx={headerButtonSx}
           >
             Dashboard
           </Button>
@@ -162,12 +154,7 @@ const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, provider,
             color="primary"
             size="large"
             startIcon={<ShareRoundedIcon />}
-            sx={{
-              borderRadius: 2,
-              textTransform: 'none',
-              fontWeight: 700,
-              px: 3,
-            }}
+            sx={headerButtonSx}
           >
             Compartir base
           </Button>
@@ -176,13 +163,8 @@ const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, provider,
             color="primary"
             size="large"
             startIcon={<CloudUploadIcon />}
-            onClick={() => setOpenImport(true)}
-            sx={{
-              borderRadius: 2,
-              textTransform: 'none',
-              fontWeight: 700,
-              px: 3,
-            }}
+            onClick={() => setModal('import')}
+            sx={headerButtonSx}
           >
             Importar Excel
           </Button>
@@ -199,15 +181,15 @@ const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, provider,
           bgcolor: (t) => alpha(t.palette.text.primary, 0.015),
         }}
       >
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1}
-          mb={1.5}
-          color="text.secondary"
-        >
+        <Stack direction="row"
+alignItems="center"
+gap={1}
+mb={1.5}
+color="text.secondary">
           <TuneRounded fontSize="small" />
-          <Typography variant="overline" fontWeight={700} letterSpacing={0.8}>
+          <Typography variant="overline"
+fontWeight={700}
+letterSpacing={0.8}>
             Herramientas de mantenimiento
           </Typography>
         </Stack>
@@ -216,13 +198,15 @@ const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, provider,
           gridTemplateColumns={{ xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' }}
           gap={1.5}
         >
-          {maintenanceActions.map((a) => (
-            <Tooltip key={a.label} title={a.help} arrow>
+          {MAINTENANCE_ACTIONS.map((a) => (
+            <Tooltip key={a.key}
+title={a.help}
+arrow>
               <Button
                 variant="outlined"
                 color={a.color}
                 startIcon={a.icon}
-                onClick={a.onClick}
+                onClick={() => setModal(a.key)}
                 sx={{
                   borderRadius: 2,
                   textTransform: 'none',
@@ -241,94 +225,51 @@ const CustomersPanel: FC<CustomersPanelProps> = ({ storeId, storeName, provider,
 
       <StoreFlyerCard storeId={storeId} />
 
-      <LinktreeAliasCard
-        storeId={storeId}
-        slug={slug}
-        linktreeStoreSlug={linktreeStoreSlug}
-      />
+      <LinktreeAliasCard storeId={storeId}
+slug={slug}
+linktreeStoreSlug={linktreeStoreSlug} />
 
-      {/* Grid Principal */}
-      <CustomersGrid
-        storeId={storeId}
-        storeName={storeName} 
-      />
+      <CustomersGrid storeId={storeId}
+storeName={storeName} />
 
-      {/* Modal de Importación */}
-      {openDashboard && (
-        <CustomersDashboardDialog
-          open={openDashboard}
-          onClose={() => setOpenDashboard(false)}
-          storeSlug={slug || ''}
-          storeName={storeName}
-        />
+      {/* Cada ventana se monta sólo mientras está abierta: al cerrar no queda estado viejo. */}
+      {modal === 'dashboard' && (
+        <CustomersDashboardDialog open
+onClose={close}
+storeSlug={slug || ''}
+storeName={storeName} />
       )}
-
-      <ImportCustomersModal
-        open={openImport}
-        onClose={() => setOpenImport(false)}
-        storeId={storeId}
-        onSuccess={handleImportSuccess}
-      />
-
-      {/* Análisis de números: opt-out / inválidos / reincidentes */}
-      {openAnalisis && (
-        <AnalisisNumerosModal
-          open
-          storeId={storeId}
-          onClose={() => setOpenAnalisis(false)}
-          onDone={handleDepurarSuccess}
-        />
+      {modal === 'import' && <ImportCustomersModal storeId={storeId}
+onClose={close} />}
+      {modal === 'normalize' && (
+        <NormalizeFormatModal storeId={storeId}
+storeName={storeName}
+onClose={close} />
       )}
-
-      {/* Depuración sin campaña: lookup HLR */}
-      {openAuditoria && (
-        <AuditoriaNumerosModal
-          open
-          storeId={storeId}
-          storeName={storeName}
-          onClose={() => setOpenAuditoria(false)}
-          onDone={handleDepurarSuccess}
-        />
+      {modal === 'bulk' && <BulkInactivateModal storeId={storeId}
+storeName={storeName}
+onClose={close} />}
+      {modal === 'reactivar' && (
+        <ReactivarPhonesModal storeId={storeId}
+storeName={storeName}
+onClose={close} />
       )}
-
-      {/* Modal de Depuración */}
+      {modal === 'analisis' && <AnalisisNumerosModal storeId={storeId}
+onClose={close} />}
+      {modal === 'auditoria' && (
+        <AuditoriaNumerosModal storeId={storeId}
+storeName={storeName}
+onClose={close} />
+      )}
       <DepurarPhonesModal
-        open={openDepurar}
-        onClose={() => setOpenDepurar(false)}
+        open={modal === 'depurar'}
+        onClose={close}
         storeId={storeId}
         storeName={storeName}
-        onSuccess={handleDepurarSuccess}
-      />
-
-      {/* Modal de Reactivación */}
-      <ReactivarPhonesModal
-        open={openReactivar}
-        onClose={() => setOpenReactivar(false)}
-        storeId={storeId}
-        storeName={storeName}
-        onSuccess={handleReactivarSuccess}
-      />
-
-      {/* Modal de Normalización de Formato */}
-      <NormalizeFormatModal
-        open={openNormalize}
-        onClose={() => setOpenNormalize(false)}
-        storeId={storeId}
-        storeName={storeName}
-        onSuccess={handleNormalizeSuccess}
-      />
-
-      {/* Modal de Inactivación Masiva */}
-      <BulkInactivateModal
-        open={openBulkInactivate}
-        onClose={() => setOpenBulkInactivate(false)}
-        storeId={storeId}
-        storeName={storeName}
-        onSuccess={handleBulkInactivateSuccess}
+        onSuccess={() => queryClient.invalidateQueries({ queryKey: customersKey(storeId) })}
       />
     </Box>
   );
 };
 
 export default CustomersPanel;
-

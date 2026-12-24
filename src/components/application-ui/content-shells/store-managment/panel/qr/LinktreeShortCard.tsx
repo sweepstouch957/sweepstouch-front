@@ -9,6 +9,7 @@ import TrendingUpRounded from '@mui/icons-material/TrendingUpRounded';
 import {
   Alert,
   Box,
+  Button,
   Chip,
   IconButton,
   Paper,
@@ -33,9 +34,9 @@ import toast from 'react-hot-toast';
 export function LinktreeShortCard({ storeId }: { storeId: string }) {
   const theme = useTheme();
   const { data: store } = useStoreById(storeId);
-  const slug = (store as any)?.slug as string | undefined;
+  const slug = store?.slug || undefined;
 
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['linktree-short-link', slug],
     queryFn: () => shortLinkService.forStore(slug as string),
     enabled: !!slug,
@@ -45,13 +46,18 @@ export function LinktreeShortCard({ storeId }: { storeId: string }) {
 
   const copy = async () => {
     if (!data?.shortUrl) return;
-    await navigator.clipboard.writeText(data.shortUrl);
-    toast.success('Link copiado');
+    try {
+      await navigator.clipboard.writeText(data.shortUrl);
+      toast.success('Link copiado');
+    } catch {
+      toast.error('No se pudo copiar el link');
+    }
   };
 
   if (store && !slug) {
     return (
-      <Alert severity="info" sx={{ borderRadius: 2, mb: 3 }}>
+      <Alert severity="info"
+sx={{ borderRadius: 2, mb: 3 }}>
         Esta tienda no tiene <b>slug</b>, así que todavía no tiene linktree ni link corto.
       </Alert>
     );
@@ -74,7 +80,10 @@ export function LinktreeShortCard({ storeId }: { storeId: string }) {
         alignItems={{ xs: 'flex-start', sm: 'center' }}
         justifyContent="space-between"
       >
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+        <Stack direction="row"
+spacing={1.5}
+alignItems="center"
+sx={{ minWidth: 0 }}>
           <Box
             sx={{
               width: 40,
@@ -103,33 +112,59 @@ export function LinktreeShortCard({ storeId }: { storeId: string }) {
             </Typography>
 
             {isPending ? (
-              <Skeleton variant="text" width={220} height={28} />
+              <Skeleton variant="text"
+width={220}
+height={28} />
             ) : isError ? (
-              <Typography variant="body2" color="error">
-                No se pudo obtener el link
-              </Typography>
+              <Stack direction="row"
+alignItems="center"
+spacing={1}>
+                <Typography variant="body2"
+color="error">
+                  No se pudo obtener el link
+                </Typography>
+                <Button size="small"
+onClick={() => refetch()}
+sx={{ textTransform: 'none' }}>
+                  Reintentar
+                </Button>
+              </Stack>
             ) : (
-              <Typography variant="h6" fontWeight={700} fontFamily="monospace" noWrap>
+              <Typography variant="h6"
+fontWeight={700}
+fontFamily="monospace"
+noWrap>
                 {data?.shortUrl.replace(/^https?:\/\//, '')}
               </Typography>
             )}
 
-            <Typography variant="caption" color="text.secondary" noWrap component="div" title={data?.target}>
-              {data?.target || `El destino es el linktree de ${(store as any)?.name || 'la tienda'}`}
+            <Typography variant="caption"
+color="text.secondary"
+noWrap
+component="div"
+title={data?.target}>
+              {data?.target || `El destino es el linktree de ${store?.name || 'la tienda'}`}
             </Typography>
           </Box>
         </Stack>
 
-        <Stack direction="row" spacing={1} alignItems="center" flexShrink={0}>
-          <Chip
-            size="small"
-            icon={<TrendingUpRounded />}
-            label={`${(data?.hits ?? 0).toLocaleString()} clicks`}
-            sx={{ fontWeight: 600 }}
-          />
+        <Stack direction="row"
+spacing={1}
+alignItems="center"
+flexShrink={0}>
+          {/* Sin dato todavía (cargando o error) no se inventa un «0 clics». */}
+          {data && (
+            <Chip
+              size="small"
+              icon={<TrendingUpRounded />}
+              label={`${data.hits.toLocaleString('es')} ${data.hits === 1 ? 'clic' : 'clics'}`}
+              sx={{ fontWeight: 600 }}
+            />
+          )}
           <Tooltip title="Copiar link">
             <span>
-              <IconButton onClick={copy} disabled={!data?.shortUrl}>
+              <IconButton onClick={copy}
+disabled={!data?.shortUrl}>
                 <ContentCopyRounded fontSize="small" />
               </IconButton>
             </span>
@@ -149,9 +184,11 @@ export function LinktreeShortCard({ storeId }: { storeId: string }) {
         </Stack>
       </Stack>
 
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-        Es el mismo que reemplaza <code>#linktreeShort</code> en una campaña: no cambia nunca, así
-        que sirve impreso y en el perfil de redes.
+      <Typography variant="caption"
+color="text.secondary"
+sx={{ display: 'block', mt: 1.5 }}>
+        Es el mismo link que reciben los clientes en las campañas (<code>#linktreeShort</code>): no
+        cambia nunca, así que sirve impreso y en el perfil de redes.
       </Typography>
     </Paper>
   );

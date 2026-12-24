@@ -1,15 +1,16 @@
 'use client';
 
 import StoreSweepstakeStats from '@/components/application-ui/content-shells/store-managment/panel/sweepstakes/StoreSweepstakeStats';
+import { useConfirm } from '@/components/base/confirm';
 import { useSweepstakes } from '@/hooks/fetching/sweepstakes/useSweepstakes';
-import { sweepstakesClient } from '@/services/sweepstakes.service';
+import { tint } from '@/theme/semantic';
 import BarChartIcon from '@mui/icons-material/BarChart';
-import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import ExpandLessRounded from '@mui/icons-material/ExpandLessRounded';
 import PeopleIcon from '@mui/icons-material/People';
 import {
-  Autocomplete,
+  Alert,
   Avatar,
   Box,
   Button,
@@ -17,180 +18,122 @@ import {
   CircularProgress,
   Collapse,
   Divider,
-  Snackbar,
-  TextField,
   Stack,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
 import { routes } from 'src/router/routes';
-import { tint } from '@/theme/semantic';
-
-type SwOption = { id?: string; _id?: string; name: string; startDate?: string; endDate?: string };
-
-const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString() : '');
-const swId = (sw: SwOption) => sw.id || sw._id || '';
-
-/** Buscador de sorteos: escribe parte del nombre (sin importar acentos/mayúsculas) o una fecha. */
-function SweepstakePicker({
-  options,
-  value,
-  onChange,
-  excludeId,
-  placeholder,
-  width,
-}: {
-  options: SwOption[];
-  value: string;
-  onChange: (id: string) => void;
-  excludeId?: string;
-  placeholder: string;
-  width: number | string;
-}) {
-  const list = (options || []).filter((o) => swId(o) && swId(o) !== excludeId);
-  return (
-    <Autocomplete
-      size="small"
-      options={list}
-      value={list.find((o) => swId(o) === value) || null}
-      onChange={(_, o) => onChange(o ? swId(o) : '')}
-      getOptionLabel={(o) => o.name || ''}
-      isOptionEqualToValue={(a, b) => swId(a) === swId(b)}
-      filterOptions={(opts, { inputValue }) => {
-        const words = norm(inputValue).split(/\s+/).filter(Boolean);
-        if (!words.length) return opts;
-        return opts.filter((o) => {
-          const hay = norm(`${o.name} ${fmt(o.startDate)} ${fmt(o.endDate)}`);
-          return words.every((w) => hay.includes(w));
-        });
-      }}
-      renderOption={(props, o) => (
-        <li {...props}
-key={swId(o)}>
-          <Box>
-            <Typography variant="body2"
-fontWeight={600}>{o.name}</Typography>
-            {o.startDate && (
-              <Typography variant="caption"
-color="text.secondary">
-                {fmt(o.startDate)} – {fmt(o.endDate)}
-              </Typography>
-            )}
-          </Box>
-        </li>
-      )}
-      noOptionsText="Ningún sorteo coincide"
-      renderInput={(params) => <TextField {...params}
-placeholder={placeholder} />}
-      sx={{ width, bgcolor: 'background.paper' }}
-    />
-  );
-}
+import { formatSweepstakeDate, SweepstakePicker, sweepstakeId, type SwOption } from './sweepstake-picker';
+import { useActiveSweepstake } from './use-active-sweepstake';
 
 interface ActiveSweepstakeCardProps {
   storeId: string;
 }
 
 export const ActiveSweepstakeCard = ({ storeId }: ActiveSweepstakeCardProps) => {
-  const queryClient = useQueryClient();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const confirm = useConfirm();
 
   const [selectedSweepstakeId, setSelectedSweepstakeId] = useState('');
   const [showStats, setShowStats] = useState(false);
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: '',
-    severity: 'success' as 'success' | 'error',
-  });
 
-  const { data: sweepstake, isLoading, isError } = useQuery({
-    queryKey: ['active-sweepstake', storeId],
-    queryFn: () => sweepstakesClient.getSweepstakeByStoreId(storeId, true),
-    enabled: !!storeId,
-  });
-
+  const { sweepstake, currentId, isLoading, loadFailed, retry, isRetrying, reassign } =
+    useActiveSweepstake(storeId);
   const { data: allSweepstakes, isLoading: loadingAll } = useSweepstakes({ status: 'in progress' });
+  const options = (allSweepstakes ?? []) as SwOption[];
 
-  const { mutate: reassign, isPending } = useMutation({
-    mutationFn: (newId: string) =>
-      sweepstakesClient.reasignSweepstake(sweepstake?._id || '', storeId, newId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['active-sweepstake', storeId] });
-      setSnackbar({ open: true, message: 'Sweepstake reasignado correctamente', severity: 'success' });
-      setSelectedSweepstakeId('');
-    },
-    onError: () => {
-      setSnackbar({ open: true, message: 'Error al reasignar sweepstake', severity: 'error' });
-    },
-  });
+  const applySelection = () =>
+    reassign.mutate(selectedSweepstakeId, { onSuccess: () => setSelectedSweepstakeId('') });
 
-  const handleReassign = () => {
-    if (selectedSweepstakeId.trim()) reassign(selectedSweepstakeId.trim());
+  /** Cambiar el sorteo saca a la tienda del actual: se confirma con los dos nombres a la vista. */
+  const handleChange = () => {
+    if (!selectedSweepstakeId || !sweepstake) return;
+    void confirm({
+      title: '¿Cambiar el sorteo de la tienda?',
+      description: 'Los registros nuevos de la tienda entrarán al sorteo nuevo.',
+      details: [
+        ['Sorteo actual', sweepstake.name],
+        ['Sorteo nuevo', options.find((o) => sweepstakeId(o) === selectedSweepstakeId)?.name ?? '—'],
+      ],
+      confirmLabel: 'Cambiar sorteo',
+    }).then((ok) => ok && applySelection());
   };
-
-  /** Elegir uno en el desplegable ya es señalarlo: el botón editar lo sigue. */
-  const editTargetId = selectedSweepstakeId || sweepstake?._id || sweepstake?.id || '';
 
   if (isLoading) return <CircularProgress />;
 
-  if (isError || !sweepstake) {
+  // Fallo de carga: no se sabe si la tienda tiene sorteo, así que no se ofrece asignar otro.
+  if (loadFailed) {
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit"
+size="small"
+disabled={isRetrying}
+onClick={() => retry()}>
+            {isRetrying ? 'Cargando…' : 'Reintentar'}
+          </Button>
+        }
+      >
+        No se pudo cargar el sorteo de esta tienda. Reintenta antes de asignar uno: puede que ya tenga
+        un sorteo activo.
+      </Alert>
+    );
+  }
+
+  if (!sweepstake) {
     return (
       <Card sx={{ p: 3, bgcolor: (t) => tint(t, 'primary', 0.06), textAlign: 'center' }}>
         <Typography variant="h6"
 fontWeight={700}
 color="primary.main"
 mb={2}>
-          No hay un sweepstake activo
+          No hay un sorteo activo
         </Typography>
         <Typography variant="body1"
 color="text.secondary"
 mb={3}>
-          Puedes asignar uno nuevo desde el menú:
+          Puedes asignar uno desde el menú:
         </Typography>
         {loadingAll ? (
           <CircularProgress />
-        ) : allSweepstakes?.length > 0 ? (
+        ) : options.length > 0 ? (
           <Stack spacing={2}
 direction={isMobile ? 'column' : 'row'}
 justifyContent="center">
             <SweepstakePicker
-              options={allSweepstakes as SwOption[]}
+              options={options}
               value={selectedSweepstakeId}
               onChange={setSelectedSweepstakeId}
               placeholder="Busca un sorteo…"
               width={isMobile ? '100%' : 320}
+              disabled={reassign.isPending}
             />
-            <Button variant="contained"
-color="secondary"
-onClick={handleReassign}
-disabled={!selectedSweepstakeId}>
-              Asignar
+            <Button
+              variant="contained"
+              color="secondary"
+              onClick={applySelection}
+              disabled={!selectedSweepstakeId || reassign.isPending}
+            >
+              {reassign.isPending ? 'Asignando…' : 'Asignar'}
             </Button>
           </Stack>
         ) : (
           <Typography color="text.secondary">No hay sorteos disponibles</Typography>
         )}
-        <Snackbar
-          open={snackbar.open}
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          autoHideDuration={4000}
-          message={snackbar.message}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-          ContentProps={{ sx: { backgroundColor: snackbar.severity === 'success' ? 'success.main' : 'error.main' } }}
-        />
       </Card>
     );
   }
 
+  /** Elegir uno en el desplegable ya es señalarlo: el botón editar lo sigue. */
+  const editTargetId = selectedSweepstakeId || currentId;
+
   return (
     <Box>
-      {/* ── Sweepstake Card ─────────────────────── */}
       <Card
         sx={{
           p: 2,
@@ -222,8 +165,7 @@ mb={0.5}>
             <CalendarMonthIcon sx={{ color: 'primary.main' }} />
             <Typography variant="body2"
 color="text.secondary">
-              {new Date(sweepstake.startDate).toLocaleDateString()} to{' '}
-              {new Date(sweepstake.endDate).toLocaleDateString()}
+              {formatSweepstakeDate(sweepstake.startDate)} al {formatSweepstakeDate(sweepstake.endDate)}
             </Typography>
           </Stack>
 
@@ -242,20 +184,21 @@ spacing={2}
 mt={3}
 flexWrap="wrap">
             <SweepstakePicker
-              options={allSweepstakes as SwOption[]}
+              options={options}
               value={selectedSweepstakeId}
               onChange={setSelectedSweepstakeId}
-              excludeId={sweepstake?._id || sweepstake?.id}
-              placeholder="Cambiar sweepstake: busca por nombre o fecha"
+              excludeId={currentId}
+              placeholder="Cambiar sorteo: busca por nombre o fecha"
               width={isMobile ? '100%' : 340}
+              disabled={reassign.isPending}
             />
 
             {selectedSweepstakeId && (
               <Button variant="contained"
 color="secondary"
-onClick={handleReassign}
-disabled={isPending}>
-                {isPending ? 'Cambiando...' : 'Guardar'}
+onClick={handleChange}
+disabled={reassign.isPending}>
+                {reassign.isPending ? 'Cambiando…' : 'Cambiar sorteo'}
               </Button>
             )}
 
@@ -285,24 +228,14 @@ disabled={isPending}>
             </Button>
           </Stack>
         </Box>
-
-        <Snackbar
-          open={snackbar.open}
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          autoHideDuration={4000}
-          message={snackbar.message}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-          ContentProps={{ sx: { backgroundColor: snackbar.severity === 'success' ? 'success.main' : 'error.main' } }}
-        />
       </Card>
 
-      {/* ── Inline Stats Panel (animated expand) ── */}
       <Collapse in={showStats}
 unmountOnExit>
         <Box mt={3}>
           <Divider sx={{ mb: 3 }} />
           <StoreSweepstakeStats storeId={storeId}
-sweepstakeId={sweepstake._id} />
+sweepstakeId={currentId} />
         </Box>
       </Collapse>
     </Box>

@@ -31,3 +31,8 @@ yarn-error.log*
 .claude
 # estado local de herramientas
 .omc/
+
+# tests e2e
+/e2e/.auth
+/test-results
+/playwright-report

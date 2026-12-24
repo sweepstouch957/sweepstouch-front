@@ -21,10 +21,23 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useForm, useWatch, type Control } from 'react-hook-form';
 import { parsePriceNum } from '../domain/prices';
 import { fmtDate, money, statusChip } from '../shared';
 import { expiryText } from './ListRow';
+
+type Item = AdminShoppingList['items'][number];
+
+type Props = {
+  list: AdminShoppingList | null;
+  onClose: () => void;
+  onValidate: (l: AdminShoppingList, picked?: string[]) => void;
+  onReopen: (l: AdminShoppingList) => void;
+  onExtend: (l: AdminShoppingList) => void;
+  onSetExpiry: (l: AdminShoppingList, expiresAtIso: string) => void;
+  savingExpiry: boolean;
+};
 
 /** ISO → valor de <input type="datetime-local"> en hora local. */
 const toLocalInput = (iso?: string | null) => {
@@ -33,7 +46,175 @@ const toLocalInput = (iso?: string | null) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-export default function ListDetailDialog({
+type ExpiryValues = { expiry: string };
+
+/** "Guardar" sólo se prende si la fecha cambió: observa el campo acá, sin repintar el diálogo. */
+function ExpirySubmit({
+  control,
+  saved,
+  saving,
+}: {
+  control: Control<ExpiryValues>;
+  saved: string;
+  saving: boolean;
+}) {
+  const expiry = useWatch({ control, name: 'expiry' });
+  return (
+    <Button
+      type="submit"
+      variant="outlined"
+      disabled={!expiry || expiry === saved || saving}
+      sx={{ mt: 0.25, flexShrink: 0 }}
+    >
+      {saving ? 'Guardando…' : 'Guardar'}
+    </Button>
+  );
+}
+
+/** Vigencia editable de la lista. */
+function ExpiryForm({
+  expiresAt,
+  saving,
+  onSave,
+}: {
+  expiresAt?: string | null;
+  saving: boolean;
+  onSave: (expiresAtIso: string) => void;
+}) {
+  const saved = toLocalInput(expiresAt);
+  const { register, control, handleSubmit } = useForm<ExpiryValues>({
+    defaultValues: { expiry: saved },
+  });
+  const { ref, ...field } = register('expiry');
+  return (
+    <Stack
+      component="form"
+      onSubmit={handleSubmit((v) => {
+        if (v.expiry) onSave(new Date(v.expiry).toISOString());
+      })}
+      direction="row"
+      gap={1}
+      alignItems="flex-start"
+    >
+      <TextField
+        {...field}
+        inputRef={ref}
+        size="small"
+        type="datetime-local"
+        label="Vence"
+        InputLabelProps={{ shrink: true }}
+        helperText={expiresAt ? `Hoy: ${expiryText(expiresAt)}` : undefined}
+        fullWidth
+      />
+      <ExpirySubmit
+        control={control}
+        saved={saved}
+        saving={saving}
+      />
+    </Stack>
+  );
+}
+
+/** Un producto de la lista: casilla para validar (o el resultado, si ya se validó). */
+function ItemRow({
+  item: it,
+  validated,
+  wasDone,
+  checked,
+  onToggle,
+}: {
+  item: Item;
+  validated: boolean;
+  wasDone: boolean;
+  checked: boolean;
+  onToggle: (name: string) => void;
+}) {
+  return (
+    <Stack
+      component={validated ? 'div' : 'label'}
+      direction="row"
+      alignItems="center"
+      gap={1.25}
+      sx={{ px: 2.5, py: 1, cursor: validated ? 'default' : 'pointer' }}
+    >
+      {validated ? (
+        <CheckCircleRoundedIcon
+          fontSize="small"
+          sx={{ color: wasDone ? 'success.main' : 'action.disabled' }}
+          titleAccess={wasDone ? 'Validado en caja' : 'No se validó'}
+        />
+      ) : (
+        <Checkbox
+          size="small"
+          checked={checked}
+          onChange={() => onToggle(it.name)}
+          sx={{ p: 0.25 }}
+        />
+      )}
+      <Box
+        sx={{
+          width: 40,
+          height: 40,
+          flexShrink: 0,
+          borderRadius: 1.5,
+          bgcolor: 'action.hover',
+          overflow: 'hidden',
+          display: 'grid',
+          placeItems: 'center',
+        }}
+      >
+        {it.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={it.imageUrl}
+            alt=""
+            loading="lazy"
+            width={40}
+            height={40}
+            style={{ objectFit: 'contain' }}
+          />
+        )}
+      </Box>
+      <Box
+        flex={1}
+        minWidth={0}
+      >
+        <Typography
+          variant="body2"
+          fontWeight={600}
+          sx={{ overflowWrap: 'anywhere' }}
+        >
+          {it.quantity > 1 ? `${it.quantity} × ` : ''}
+          {it.name}
+        </Typography>
+        {(it.category || it.unit) && (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+          >
+            {[it.category, it.unit].filter(Boolean).join(' · ')}
+          </Typography>
+        )}
+      </Box>
+      <Typography
+        variant="body2"
+        sx={{
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+          fontWeight: 600,
+        }}
+      >
+        {it.price || '—'}
+      </Typography>
+    </Stack>
+  );
+}
+
+/**
+ * Contenido del diálogo. Se monta con cada lista (y cuando el servidor trae otra vigencia):
+ * las casillas y la fecha arrancan de sus datos, sin un efecto que las resincronice.
+ */
+function ListDetail({
   list,
   onClose,
   onValidate,
@@ -41,32 +222,19 @@ export default function ListDetailDialog({
   onExtend,
   onSetExpiry,
   savingExpiry,
-}: {
-  list: AdminShoppingList | null;
-  onClose: () => void;
-  onValidate: (l: AdminShoppingList, picked?: string[]) => void;
-  onReopen: (l: AdminShoppingList) => void;
-  onExtend: (l: AdminShoppingList) => void;
-  onSetExpiry: (l: AdminShoppingList, expiresAtIso: string) => void;
-  savingExpiry: boolean;
-}) {
-  const items = list?.items ?? [];
-  const validated = list?.status === 'validated';
+}: Props & { list: AdminShoppingList }) {
+  const { items } = list;
+  const validated = list.status === 'validated';
   const done = useMemo(
-    () => new Set((list?.validatedItems ?? []).map((n) => n.toLowerCase())),
-    [list?.validatedItems]
+    () => new Set((list.validatedItems ?? []).map((n) => n.toLowerCase())),
+    [list.validatedItems]
   );
 
+  // La caja valida por NOMBRE: dos renglones con el mismo nombre se marcan y desmarcan juntos
+  // (antes, con un nombre repetido, "todo marcado" nunca daba verdadero).
+  const names = useMemo(() => [...new Set(items.map((it) => it.name))], [items]);
   // Casillas: arrancan todas marcadas (lo normal es validar todo).
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [expiry, setExpiry] = useState('');
-  useEffect(() => {
-    setPicked(new Set((list?.items ?? []).map((it) => it.name)));
-    setExpiry(toLocalInput(list?.expiresAt));
-    // Sólo al cambiar de lista o cuando el servidor trae otra vigencia.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list?.qrCode, list?.expiresAt]);
-
+  const [picked, setPicked] = useState(() => new Set(names));
   const toggle = (name: string) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -76,16 +244,11 @@ export default function ListDetailDialog({
     });
 
   const total = items.reduce((sum, it) => sum + parsePriceNum(it.price) * (it.quantity || 1), 0);
-  const expiryChanged = !!expiry && expiry !== toLocalInput(list?.expiresAt);
-  const allPicked = picked.size === items.length;
+  const allPicked = picked.size === names.length;
+  const pickedRows = items.filter((it) => picked.has(it.name)).length;
 
   return (
-    <Dialog
-      open={!!list}
-      onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-    >
+    <>
       <DialogTitle sx={{ pb: 1 }}>
         <Stack
           direction="row"
@@ -99,22 +262,20 @@ export default function ListDetailDialog({
               fontSize={18}
               noWrap
             >
-              {list?.customerName || 'Sin nombre'}
+              {list.customerName || 'Sin nombre'}
             </Typography>
             <Typography
               variant="body2"
               color="text.secondary"
             >
-              {list?.customerPhone || '—'} ·{' '}
-              <span style={{ fontFamily: 'monospace' }}>{list?.qrCode}</span>
+              {list.customerPhone || '—'} ·{' '}
+              <span style={{ fontFamily: 'monospace' }}>{list.qrCode}</span>
             </Typography>
           </Box>
-          {list && (
-            <Chip
-              size="small"
-              {...statusChip(list.status)}
-            />
-          )}
+          <Chip
+            size="small"
+            {...statusChip(list.status)}
+          />
         </Stack>
       </DialogTitle>
 
@@ -135,7 +296,7 @@ export default function ListDetailDialog({
             >
               Creada
             </Typography>
-            <Typography variant="body2">{fmtDate(list?.createdAt)}</Typography>
+            <Typography variant="body2">{fmtDate(list.createdAt)}</Typography>
             {validated && (
               <Typography
                 variant="body2"
@@ -143,36 +304,17 @@ export default function ListDetailDialog({
                 fontWeight={600}
                 sx={{ mt: 0.5 }}
               >
-                Validada el {fmtDate(list?.validatedAt)} · +{list?.pointsAwarded || 0} pts
+                Validada el {fmtDate(list.validatedAt)} · +{list.pointsAwarded || 0} pts
               </Typography>
             )}
           </Box>
           {!validated && (
             <Box flex={1.3}>
-              <Stack
-                direction="row"
-                gap={1}
-                alignItems="flex-start"
-              >
-                <TextField
-                  size="small"
-                  type="datetime-local"
-                  label="Vence"
-                  value={expiry}
-                  onChange={(e) => setExpiry(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  helperText={list?.expiresAt ? `Hoy: ${expiryText(list.expiresAt)}` : undefined}
-                  fullWidth
-                />
-                <Button
-                  variant="outlined"
-                  disabled={!expiryChanged || savingExpiry}
-                  onClick={() => list && onSetExpiry(list, new Date(expiry).toISOString())}
-                  sx={{ mt: 0.25, flexShrink: 0 }}
-                >
-                  {savingExpiry ? 'Guardando…' : 'Guardar'}
-                </Button>
-              </Stack>
+              <ExpiryForm
+                expiresAt={list.expiresAt}
+                saving={savingExpiry}
+                onSave={(iso) => onSetExpiry(list, iso)}
+              />
             </Box>
           )}
         </Stack>
@@ -181,89 +323,16 @@ export default function ListDetailDialog({
         {/* Productos */}
         {items.length ? (
           <Stack divider={<Divider flexItem />}>
-            {items.map((it, i) => {
-              const wasDone = done.has(it.name.toLowerCase());
-              return (
-                <Stack
-                  key={`${it.name}-${i}`}
-                  component={validated ? 'div' : 'label'}
-                  direction="row"
-                  alignItems="center"
-                  gap={1.25}
-                  sx={{ px: 2.5, py: 1, cursor: validated ? 'default' : 'pointer' }}
-                >
-                  {validated ? (
-                    <CheckCircleRoundedIcon
-                      fontSize="small"
-                      sx={{ color: wasDone ? 'success.main' : 'action.disabled' }}
-                      titleAccess={wasDone ? 'Validado en caja' : 'No se validó'}
-                    />
-                  ) : (
-                    <Checkbox
-                      size="small"
-                      checked={picked.has(it.name)}
-                      onChange={() => toggle(it.name)}
-                      sx={{ p: 0.25 }}
-                    />
-                  )}
-                  <Box
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      flexShrink: 0,
-                      borderRadius: 1.5,
-                      bgcolor: 'action.hover',
-                      overflow: 'hidden',
-                      display: 'grid',
-                      placeItems: 'center',
-                    }}
-                  >
-                    {it.imageUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={it.imageUrl}
-                        alt=""
-                        loading="lazy"
-                        width={40}
-                        height={40}
-                        style={{ objectFit: 'contain' }}
-                      />
-                    )}
-                  </Box>
-                  <Box
-                    flex={1}
-                    minWidth={0}
-                  >
-                    <Typography
-                      variant="body2"
-                      fontWeight={600}
-                      sx={{ overflowWrap: 'anywhere' }}
-                    >
-                      {it.quantity > 1 ? `${it.quantity} × ` : ''}
-                      {it.name}
-                    </Typography>
-                    {(it.category || it.unit) && (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                      >
-                        {[it.category, it.unit].filter(Boolean).join(' · ')}
-                      </Typography>
-                    )}
-                  </Box>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      fontVariantNumeric: 'tabular-nums',
-                      whiteSpace: 'nowrap',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {it.price || '—'}
-                  </Typography>
-                </Stack>
-              );
-            })}
+            {items.map((it, i) => (
+              <ItemRow
+                key={`${it.name}-${i}`}
+                item={it}
+                validated={validated}
+                wasDone={done.has(it.name.toLowerCase())}
+                checked={picked.has(it.name)}
+                onToggle={toggle}
+              />
+            ))}
             <Stack
               direction="row"
               justifyContent="space-between"
@@ -303,15 +372,14 @@ export default function ListDetailDialog({
         >
           Cerrar
         </Button>
-        {list && validated && (
+        {validated ? (
           <Button
             color="warning"
             onClick={() => onReopen(list)}
           >
             Reabrir
           </Button>
-        )}
-        {list && !validated && (
+        ) : (
           <>
             <Button
               color="inherit"
@@ -325,11 +393,32 @@ export default function ListDetailDialog({
               disabled={!picked.size}
               onClick={() => onValidate(list, allPicked ? undefined : [...picked])}
             >
-              {allPicked ? 'Validar todo' : `Validar ${picked.size} de ${items.length}`}
+              {allPicked ? 'Validar todo' : `Validar ${pickedRows} de ${items.length}`}
             </Button>
           </>
         )}
       </DialogActions>
+    </>
+  );
+}
+
+export default function ListDetailDialog(props: Props) {
+  const { list, onClose } = props;
+  return (
+    <Dialog
+      open={!!list}
+      onClose={onClose}
+      maxWidth="sm"
+      fullWidth
+    >
+      {list && (
+        <ListDetail
+          // Otra lista, u otra vigencia traída del servidor: casillas y fecha empiezan de cero.
+          key={`${list.qrCode}|${list.expiresAt ?? ''}`}
+          {...props}
+          list={list}
+        />
+      )}
     </Dialog>
   );
 }

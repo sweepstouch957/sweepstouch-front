@@ -84,7 +84,7 @@ export function ValidityBar({
   return (
     <Tooltip
       placement="top-start"
-      title="La vigencia la manejan los agentes: cuando una fecha vence, esos productos se ocultan solos de las listas. Tú sólo revisas y publicas."
+      title="La vigencia la manejan los agentes: cuando una fecha vence, esos productos se ocultan solos de las listas. Los productos nuevos salen solos en su fecha: tú sólo revisas y corriges."
     >
       <Stack
         direction="row"

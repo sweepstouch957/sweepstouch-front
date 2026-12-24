@@ -4,13 +4,11 @@ import { isVideoUrl } from '@/services/upload.service';
 
 import { CalendarToday, DeleteRounded, Edit, StorefrontOutlined } from '@mui/icons-material';
 import { Box, Card, Chip, IconButton, Stack, Typography, useTheme } from '@mui/material';
-import { format } from 'date-fns';
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-
+import type { Promo } from '@/services/promo.service';
 import { tint, tintBorder } from '@/theme/semantic';
-import type { Promo } from './results';
+import { CATEGORY_KEY, formatPromoDate, promoTypeLabel } from './constants';
 import { StatusBadge } from './status-badge';
+import { useAdsT } from './use-ads-t';
 
 interface Props {
   promo: Promo;
@@ -29,7 +27,7 @@ interface Props {
  * acciones con área táctil de verdad.
  */
 export const PromoCard = ({ promo, showStore, onEdit, onDelete, onPreview }: Props) => {
-  const { t } = useTranslation();
+  const t = useAdsT();
   const theme = useTheme();
 
   const storeLabel = promo.genericType !== 'root' ? promo.storeId?.name : t('Generic');
@@ -115,7 +113,7 @@ export const PromoCard = ({ promo, showStore, onEdit, onDelete, onPreview }: Pro
             <StatusBadge status={promo.status} />
             <Chip
               size="small"
-              label={promo.category === 'generic' ? t('Generic') : t('Custom')}
+              label={t(CATEGORY_KEY[promo.category] ?? 'Custom')}
               variant="outlined"
               sx={{
                 height: 22,
@@ -131,7 +129,7 @@ export const PromoCard = ({ promo, showStore, onEdit, onDelete, onPreview }: Pro
               variant="caption"
               sx={{ fontWeight: 700, letterSpacing: 0.5, color: 'text.secondary' }}
             >
-              {promo.type?.toUpperCase()}
+              {t(promoTypeLabel(promo.type)).toUpperCase()}
             </Typography>
           </Stack>
         </Box>
@@ -167,8 +165,7 @@ export const PromoCard = ({ promo, showStore, onEdit, onDelete, onPreview }: Pro
             }}
           >
             <CalendarToday sx={{ fontSize: 11 }} />
-            {format(new Date(promo.startDate), 'dd MMM')} →{' '}
-            {format(new Date(promo.endDate), 'dd MMM yyyy')}
+            {formatPromoDate(promo.startDate, 'dd MMM')} → {formatPromoDate(promo.endDate)}
           </Typography>
         </Box>
 

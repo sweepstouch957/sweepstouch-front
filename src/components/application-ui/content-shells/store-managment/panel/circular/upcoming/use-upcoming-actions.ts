@@ -14,6 +14,7 @@ import {
   type Confirm,
   type EditorTarget,
   type NewUpcomingProduct,
+  type UpcomingPatch,
 } from './utils';
 
 // Imagen para recortar: la del arte/circular del que salió ESTE producto (no el vigente).
@@ -97,19 +98,7 @@ export function useUpcomingActions(storeSlug: string) {
 
   // Nombre, marca y tamaño editables en la card: lo corregido a mano queda protegido de relecturas.
   const patch = useMutation({
-    mutationFn: ({
-      id,
-      body,
-    }: {
-      id: string;
-      body: {
-        name?: string;
-        brand?: string;
-        size?: string;
-        price?: string;
-        originalPrice?: string;
-      };
-    }) =>
+    mutationFn: ({ id, body }: { id: string; body: UpcomingPatch; revert?: () => void }) =>
       // Precio y regular de un próximo viven en `pending` (lo que VA a salir): si se
       // guardaran en el precio de hoy, el día de la fecha el pendiente los pisaría.
       {
@@ -132,7 +121,11 @@ export function useUpcomingActions(storeSlug: string) {
       toast.success('Guardado', { id: 'upcoming-saved', duration: 1500 });
       refresh();
     },
-    onError: (e) => toast.error(errMsg(e, 'No se pudo guardar')),
+    onError: (e, { revert }) => {
+      // No se guardó: la card vuelve a mostrar lo que tiene el servidor.
+      revert?.();
+      toast.error(errMsg(e, 'No se pudo guardar'));
+    },
   });
 
   // Agregar a mano lo que la lectura del flyer no trajo: sale con el resto del grupo.

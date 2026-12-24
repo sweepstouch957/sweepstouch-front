@@ -217,11 +217,28 @@ export async function getKioskFileSets(
 
 // ─── Group Actions API ────────────────────────────────────────────────────────
 
-/** Send a named action to ALL devices of this store at once via pushbytag */
+/** Resultado del push a una tablet dentro de una acción en grupo. */
+export interface GroupActionDeviceResult {
+  identifier: string;
+  ok: boolean;
+  error?: string;
+}
+
+export interface GroupActionResponse {
+  ok: boolean;
+  action: string;
+  type: number;
+  devicesTargeted: number;
+  deviceIdentifiers: string[];
+  /** Un resultado por tablet: que la respuesta sea 200 no significa que todas la recibieron. */
+  data: GroupActionDeviceResult[];
+}
+
+/** Send a named action to ALL devices of this store at once (one push per device) */
 export async function groupDeviceAction(
   storeId: string,
   action: DeviceActionName,
-): Promise<{ ok: boolean; action: string; type: number; tag: string; devicesTargeted: number }> {
+): Promise<GroupActionResponse> {
   const res = await api.post(`/store/${storeId}/kiosk/actions/${action}/all`, {});
   return res.data;
 }
@@ -244,7 +261,6 @@ export interface BatteryReportDevice {
 export interface BatteryReport {
   ok: boolean;
   storeId: string;
-  tag: string;
   total: number;
   online: number;
   offline: number;
@@ -262,28 +278,56 @@ export async function getBatteryReport(storeId: string, threshold = 40): Promise
   return res.data;
 }
 
-/** Trigger WhatsApp notification to a phone number listing the battery alerts */
+export interface BatteryNotifyResult {
+  ok: boolean;
+  /** false = no salió ningún WhatsApp: o no había alertas (alertCount 0) o falló el envío. */
+  sent: boolean;
+  alertCount: number;
+}
+
+/**
+ * Manda por WhatsApp la lista de tablets con batería baja. El backend sólo
+ * envía si hay alertas: sin alertas responde `sent: false` y no manda nada.
+ */
 export async function notifyBatteryAlerts(
   storeId: string,
   phoneNumber: string,
-): Promise<{ ok: boolean; sent: boolean; alertCount: number }> {
+): Promise<BatteryNotifyResult> {
   const res = await api.post(`/store/${storeId}/kiosk/notify-battery-alerts`, { phoneNumber });
   return res.data;
 }
 
-// ─── Screenshot & Tag API ───────────────────────────────────────────────────────
+// ─── Screenshot & Alias API ─────────────────────────────────────────────────────
+
+export interface KioskScreenshot {
+  screenshotUrl?: string | null;
+  /** Hora real de la foto (Last-Modified del blob). */
+  capturedAt?: string | null;
+}
 
 /** Fetch the latest applicationScreenshot URL for a device (polled after a screenshot action). */
 export async function getKioskScreenshot(
   storeId: string,
   identifier: string,
-): Promise<{ screenshotUrl?: string | null; capturedAt?: string | null }> {
+): Promise<KioskScreenshot> {
   const res = await api.get(`/store/${storeId}/kiosk/screenshot/${encodeURIComponent(identifier)}`);
   return res.data;
 }
 
-/** Clear the stored kiosk tag for a store so it re-detects automatically. */
+/**
+ * Borra el alias (Store.kioskTag). No hay re-detección: sin alias la tienda sólo
+ * ve las tablets cuyo nombre empieza con su slug.
+ */
 export async function clearKioskTag(storeId: string): Promise<unknown> {
   const res = await api.delete(`/store/${storeId}/kiosk/clear-tag`);
+  return res.data;
+}
+
+/**
+ * Guarda el alias (Store.kioskTag): el nombre que usan las tablets en Kiosk
+ * Manager cuando no coincide con el slug de la tienda, sin la caja.
+ */
+export async function setKioskAlias(storeId: string, alias: string): Promise<unknown> {
+  const res = await api.patch(`/store/${storeId}`, { kioskTag: alias });
   return res.data;
 }

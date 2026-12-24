@@ -6,7 +6,7 @@ import {
   BlockRounded,
 } from '@mui/icons-material';
 import {
-  Avatar, Box, Card, Chip, CircularProgress, Divider, InputAdornment, Stack, Switch, Table,
+  Alert, Avatar, Box, Card, Chip, Divider, InputAdornment, Stack, Switch, Table,
   TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
   Tooltip, Typography, Button,
 } from '@mui/material';
@@ -16,11 +16,25 @@ import React from 'react';
 import type { Customer as ModelCustomer } from '@/models/customer';
 import type { Customer as ServiceCustomer } from '@/services/customerService';
 
-type CustomerRow = Partial<ModelCustomer & ServiceCustomer> & {
+export type CustomerRow = Partial<ModelCustomer & ServiceCustomer> & {
   _id?: string;          // puede venir opcional en el service
   phoneNumber?: string;  // idem
   countryCode?: string;
 };
+
+/**
+ * Teléfono para mostrar. En la base conviven "+15551234567", "15551234567" y "5551234567"
+ * (10 dígitos tras "Arreglar formato"): pegarle un "+" a secas daba "+5551234567".
+ */
+export function formatPhone(raw?: string): string {
+  const value = String(raw ?? '').trim();
+  if (!value) return '—';
+  if (value.startsWith('+')) return value;
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+  return value;
+}
 
 interface ResultsProps {
   exporting?: boolean;
@@ -30,6 +44,9 @@ interface ResultsProps {
   page: number;
   limit: number;
   isLoading: boolean;
+  /** La consulta falló: se avisa dentro de la tabla, sin quitar el buscador. */
+  isError?: boolean;
+  onRetry?: () => void;
   search: string;
   onSearchChange: (s: string) => void;
   onPageChange: (p: number) => void;
@@ -41,22 +58,21 @@ interface ResultsProps {
   };
   /** Activa/inactiva un cliente desde la fila (switch en la columna Estado). */
   onToggleActive?: (customer: CustomerRow, next: boolean) => void;
-  /** phoneNumber del cliente cuyo toggle está en vuelo (deshabilita su switch). */
-  togglingPhone?: string | null;
 }
 
 function StatCard({
   label, value, total, icon, from, to,
 }: {
   label: string;
-  value: number;
+  /** null = no se pudo cargar: se muestra "—" en vez de un 0 que parece dato. */
+  value: number | null;
   total: number;
   icon: React.ReactNode;
   from: string;
   to: string;
 }) {
   const theme = useTheme();
-  const pct = total > 0 ? Math.round((value / total) * 100) : null;
+  const pct = value !== null && total > 0 ? Math.round((value / total) * 100) : null;
   return (
     <Card
       sx={{
@@ -69,13 +85,18 @@ function StatCard({
         '&:hover': { transform: 'translateY(-3px)' },
       }}
     >
-      <Box display="flex" justifyContent="space-between" alignItems="flex-start">
+      <Box display="flex"
+justifyContent="space-between"
+alignItems="flex-start">
         <Box>
-          <Typography variant="overline" sx={{ opacity: 0.8, fontWeight: 700, letterSpacing: 1 }}>
+          <Typography variant="overline"
+sx={{ opacity: 0.8, fontWeight: 700, letterSpacing: 1 }}>
             {label}
           </Typography>
-          <Typography variant="h3" fontWeight={800} lineHeight={1.1}>
-            {value.toLocaleString()}
+          <Typography variant="h3"
+fontWeight={800}
+lineHeight={1.1}>
+            {value === null ? '—' : value.toLocaleString()}
           </Typography>
         </Box>
         <Avatar
@@ -91,7 +112,8 @@ function StatCard({
         </Avatar>
       </Box>
       {pct !== null && (
-        <Typography variant="caption" sx={{ opacity: 0.85, fontWeight: 600 }}>
+        <Typography variant="caption"
+sx={{ opacity: 0.85, fontWeight: 600 }}>
           {pct}% del total
         </Typography>
       )}
@@ -104,11 +126,13 @@ export default function Results(props: ResultsProps) {
     customers, total, page, limit, isLoading,
     search, onSearchChange, onPageChange, onLimitChange,
     onExportPdf, exporting, stats,
-    onToggleActive, togglingPhone,
+    onToggleActive, isError, onRetry,
   } = props;
 
   const theme = useTheme();
   const totalCount = stats?.total || 0;
+  // Sin stats (la consulta falló) los KPIs no inventan ceros.
+  const kpi = (n?: number) => (stats ? n || 0 : null);
 
   return (
     <Box>
@@ -121,7 +145,7 @@ export default function Results(props: ResultsProps) {
       >
         <StatCard
           label="Total Clientes"
-          value={totalCount}
+          value={kpi(stats?.total)}
           total={totalCount}
           icon={<GroupsRounded />}
           from={theme.palette.grey[900]}
@@ -129,7 +153,7 @@ export default function Results(props: ResultsProps) {
         />
         <StatCard
           label="Activos"
-          value={stats?.active || 0}
+          value={kpi(stats?.active)}
           total={totalCount}
           icon={<CheckCircleRounded />}
           from={theme.palette.success.dark}
@@ -137,7 +161,7 @@ export default function Results(props: ResultsProps) {
         />
         <StatCard
           label="Inactivos"
-          value={stats?.inactive || 0}
+          value={kpi(stats?.inactive)}
           total={totalCount}
           icon={<BlockRounded />}
           from={theme.palette.error.dark}
@@ -153,7 +177,9 @@ export default function Results(props: ResultsProps) {
           gap={1.5}
           p={2}
         >
-          <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>
+          <Typography variant="h5"
+fontWeight={700}
+sx={{ flex: 1 }}>
             Directorio
           </Typography>
           <TextField
@@ -206,16 +232,23 @@ export default function Results(props: ResultsProps) {
                     sx={{ '&:last-child td': { border: 0 } }}
                   >
                     <TableCell>
-                      <Box display="flex" alignItems="center" gap={1.5}>
+                      <Box display="flex"
+alignItems="center"
+gap={1.5}>
                         <Avatar sx={{ width: 34, height: 34, fontSize: 15, fontWeight: 700 }}>
                           {(c.firstName || '?')[0]?.toUpperCase()}
                         </Avatar>
                         <Box minWidth={0}>
-                          <Typography variant="body1" fontWeight={600} noWrap>
+                          <Typography variant="body1"
+fontWeight={600}
+noWrap>
                             {[c.firstName, (c as any).lastName].filter(Boolean).join(' ') || '—'}
                           </Typography>
                           {c.email && (
-                            <Typography variant="caption" color="text.secondary" noWrap display="block">
+                            <Typography variant="caption"
+color="text.secondary"
+noWrap
+display="block">
                               {c.email}
                             </Typography>
                           )}
@@ -223,13 +256,16 @@ export default function Results(props: ResultsProps) {
                       </Box>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" whiteSpace="nowrap">{'+' + c.phoneNumber}</Typography>
+                      <Typography variant="body2"
+whiteSpace="nowrap">{formatPhone(c.phoneNumber)}</Typography>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">{(c as any).zipCode || '—'}</Typography>
                     </TableCell>
                     <TableCell>
-                      <Stack direction="row" alignItems="center" gap={0.5}>
+                      <Stack direction="row"
+alignItems="center"
+gap={0.5}>
                         <Chip
                           size="small"
                           label={isActive ? 'Activo' : 'Inactivo'}
@@ -238,35 +274,60 @@ export default function Results(props: ResultsProps) {
                           sx={{ fontWeight: 600 }}
                         />
                         {onToggleActive && (
-                          togglingPhone === c.phoneNumber ? (
-                            <CircularProgress size={18} sx={{ mx: 1 }} />
-                          ) : (
-                            <Tooltip title={isActive ? 'Inactivar (no recibe campañas)' : 'Activar'}>
-                              <Switch
-                                size="small"
-                                checked={isActive}
-                                color="success"
-                                onChange={(e) => onToggleActive(c, e.target.checked)}
-                                inputProps={{ 'aria-label': isActive ? 'Inactivar cliente' : 'Activar cliente' }}
-                              />
-                            </Tooltip>
-                          )
+                          <Tooltip
+                            title={
+                              isActive
+                                ? 'Inactivar: deja de recibir campañas en todas sus tiendas'
+                                : 'Activar en todas sus tiendas'
+                            }
+                          >
+                            <Switch
+                              size="small"
+                              checked={isActive}
+                              color="success"
+                              onChange={(e) => onToggleActive(c, e.target.checked)}
+                              inputProps={{ 'aria-label': isActive ? 'Inactivar cliente' : 'Activar cliente' }}
+                            />
+                          </Tooltip>
                         )}
                       </Stack>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" whiteSpace="nowrap">
-                        {dayjs(c.createdAt).format('DD/MM/YYYY')}
+                      <Typography variant="body2"
+whiteSpace="nowrap">
+                        {c.createdAt ? dayjs(c.createdAt).format('DD/MM/YYYY') : '—'}
                       </Typography>
                     </TableCell>
                   </TableRow>
                 );
               })}
-              {customers.length === 0 && !isLoading && (
+              {isError && (
                 <TableRow>
                   <TableCell colSpan={5}>
-                    <Box p={4} textAlign="center">
-                      <Typography variant="body2" color="text.secondary">
+                    <Alert
+                      severity="error"
+                      action={
+                        onRetry && (
+                          <Button color="inherit"
+size="small"
+onClick={onRetry}>
+                            Reintentar
+                          </Button>
+                        )
+                      }
+                    >
+                      No se pudieron cargar los clientes. Revisa la búsqueda o inténtalo de nuevo.
+                    </Alert>
+                  </TableCell>
+                </TableRow>
+              )}
+              {customers.length === 0 && !isLoading && !isError && (
+                <TableRow>
+                  <TableCell colSpan={5}>
+                    <Box p={4}
+textAlign="center">
+                      <Typography variant="body2"
+color="text.secondary">
                         No se encontraron clientes
                       </Typography>
                     </Box>
@@ -286,6 +347,9 @@ export default function Results(props: ResultsProps) {
           onRowsPerPageChange={(e) => onLimitChange(parseInt(e.target.value, 10))}
           rowsPerPageOptions={[10, 25, 50, 100]}
           labelRowsPerPage="Filas:"
+          labelDisplayedRows={({ from, to, count }) =>
+            `${from}–${to} de ${count !== -1 ? count.toLocaleString() : `más de ${to}`}`
+          }
         />
       </Card>
     </Box>

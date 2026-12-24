@@ -1,5 +1,6 @@
 'use client';
 
+import { useScreenHelp } from '@/slices/screen-help';
 import { alpha, Grow, Paper, Stack, useTheme } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
@@ -17,6 +18,8 @@ export type BotPanelProps = {
   open: boolean;
   pathname: string;
   pageName: string;
+  /** Guía de la pantalla a la vista, si la publicó: el bot la usa para explicarla. */
+  guide?: string;
   chatRoute: string;
   /** Posición del botón flotante: el panel se ancla encima. */
   anchor: { right: string; bottom: string };
@@ -32,6 +35,7 @@ export default function BotPanel({
   open,
   pathname,
   pageName,
+  guide,
   chatRoute,
   anchor,
   onClose,
@@ -41,7 +45,8 @@ export default function BotPanel({
   const { push } = useRouter();
 
   const chat = useBotChat(
-    `estoy en la pantalla "${pageName || pathname}" del panel, ruta ${pathname}`
+    `estoy en la pantalla "${pageName || pathname}" del panel, ruta ${pathname}` +
+      (guide ? `. Guía de esta pantalla, úsala para explicarla con palabras sencillas: ${guide}` : '')
   );
   const { ask, stop, reset, notify } = chat;
   const voiceMode = useVoiceMode({ ask, stop, notify });
@@ -55,6 +60,15 @@ export default function BotPanel({
   }, [open, stopVoice]);
 
   const send = useCallback((text: string) => void ask(text), [ask]);
+
+  // Pregunta que dejó un botón de ayuda de la pantalla: se hace sola al abrir.
+  const question = useScreenHelp((s) => s.question);
+  const clearQuestion = useScreenHelp((s) => s.clearQuestion);
+  useEffect(() => {
+    if (!open || !question) return;
+    clearQuestion();
+    void ask(question);
+  }, [open, question, clearQuestion, ask]);
   const toggleVoice = useCallback(
     () => (voiceOn ? stopVoice() : void startVoice()),
     [voiceOn, startVoice, stopVoice]

@@ -16,15 +16,19 @@ import {
   TextField,
   Tooltip,
   Typography,
-  useMediaQuery,
   useTheme,
 } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import FilterAltOffRoundedIcon from '@mui/icons-material/FilterAltOffRounded';
 import { alpha } from '@mui/material/styles';
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import RangePickerField from 'src/components/base/range-picker-field';
+import {
+  PLATFORM_OPTIONS,
+  platformColors,
+  STATUS_CONFIG,
+  STATUS_FILTER_OPTIONS,
+} from './campaign-constants';
 
 type CampaignFilters = {
   status?: string;
@@ -47,13 +51,6 @@ type Props = {
   total?: number;
 };
 
-const PLATFORM_OPTIONS = [
-  { value: 'all', label: 'All Providers' },
-  { value: 'bandwidth', label: 'Bandwidth' },
-  { value: 'infobip', label: 'Infobip' },
-  { value: 'twilio', label: 'Twilio' },
-];
-
 /**
  * Filtros en píldora, como el Store Panel 2.0: 31px de alto, radio 9 y borde
  * fino. Antes eran selects de 36px con el radio del theme, que sobre la tabla
@@ -72,15 +69,8 @@ const selectSx = {
 } as const;
 
 export default function CampaignsFilters({ filters, setFilters, storeId, total }: Props) {
-  const { t } = useTranslation();
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-
-  const PLATFORM_COLORS: Record<string, string> = {
-    bandwidth: theme.palette.info.main,
-    infobip: theme.palette.primary.main,
-    twilio: theme.palette.error.main,
-  };
+  const PLATFORM_COLORS = platformColors(theme);
 
   const patch = (p: Partial<CampaignFilters>) => {
     setFilters({ ...filters, ...p, page: 1 });
@@ -138,7 +128,7 @@ export default function CampaignsFilters({ filters, setFilters, storeId, total }
         {/* Date Range */}
         <Box sx={{ flex: { xs: '1 1 100%', sm: '0 0 220px' } }}>
           <RangePickerField
-            label={t('Date Range')}
+            label="Rango de fechas"
             value={{ startYmd: filters.startDate || '', endYmd: filters.endDate || '' }}
             onChange={({ startYmd, endYmd }) => patch({ startDate: startYmd, endDate: endYmd })}
           />
@@ -151,11 +141,19 @@ sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 128px' }, ...selectSx }}>
             value={filters.status || 'all'}
             onChange={(e) => patch({ status: e.target.value === 'all' ? '' : String(e.target.value) })}
           >
-            {['all', 'active', 'completed', 'draft', 'scheduled', 'cancelled'].map((opt) => (
-              <MenuItem key={opt}
-value={opt}
-sx={{ fontSize: 13 }}>
-                {opt === 'all' ? t('All Status') : t(opt.charAt(0).toUpperCase() + opt.slice(1))}
+            <MenuItem
+              value="all"
+              sx={{ fontSize: 13 }}
+            >
+              Todo estado
+            </MenuItem>
+            {STATUS_FILTER_OPTIONS.map((opt) => (
+              <MenuItem
+                key={opt}
+                value={opt}
+                sx={{ fontSize: 13 }}
+              >
+                {STATUS_CONFIG[opt].label}
               </MenuItem>
             ))}
           </Select>
@@ -172,7 +170,7 @@ sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 88px' }, ...selectSx }}>
               <MenuItem key={opt}
 value={opt}
 sx={{ fontSize: 13 }}>
-                {opt === 'all' ? t('All Types') : opt === 'MIXED' ? 'MIXED · RCS' : opt}
+                {opt === 'all' ? 'Todo tipo' : opt === 'MIXED' ? 'MIXED · RCS' : opt}
               </MenuItem>
             ))}
           </Select>
@@ -187,7 +185,7 @@ sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 124px' }, ...selectSx }}>
             onChange={(e) => patch({ platform: e.target.value === 'all' ? '' : String(e.target.value) })}
             renderValue={(val) => {
               if (!val || val === 'all') return <Typography fontSize={13}
-color="text.secondary">Provider</Typography>;
+color="text.secondary">Proveedor</Typography>;
               const color = PLATFORM_COLORS[val as string];
               return (
                 <Stack direction="row"
@@ -201,6 +199,12 @@ textTransform="capitalize">{val}</Typography>
               );
             }}
           >
+            <MenuItem
+              value="all"
+              sx={{ fontSize: 13 }}
+            >
+              Todos los proveedores
+            </MenuItem>
             {PLATFORM_OPTIONS.map((opt) => (
               <MenuItem key={opt.value}
 value={opt.value}
@@ -220,14 +224,14 @@ spacing={1}>
 
         {/* Delivery Rate */}
         <FormControl size="small"
-sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 104px' }, ...selectSx }}>
+sx={{ flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 124px' }, ...selectSx }}>
           <Select
             value={filters.deliveryRate || 'all'}
             displayEmpty
             onChange={(e) => patch({ deliveryRate: e.target.value === 'all' ? '' : String(e.target.value) })}
           >
             <MenuItem value="all"
-sx={{ fontSize: 13 }}>{t('All Rates')}</MenuItem>
+sx={{ fontSize: 13 }}>Toda entrega</MenuItem>
             <MenuItem value="0"
 sx={{ fontSize: 13 }}>0%</MenuItem>
             <MenuItem value="lt_20"
@@ -299,7 +303,7 @@ noWrap>
                   </Box>
                   {!option.active && (
                     <Chip size="small"
-label={t('Inactive')}
+label="Inactiva"
 variant="outlined"
 sx={{ ml: 'auto' }} />
                   )}
@@ -310,8 +314,8 @@ sx={{ ml: 'auto' }} />
               <TextField
                 {...params}
                 size="small"
-                label={t('Store')}
-                placeholder={t('Select store')}
+                label="Tienda"
+                placeholder="Elige una tienda"
                 fullWidth
                 sx={{ '& .MuiOutlinedInput-root': { height: 40, fontSize: 13, borderRadius: '12px' } }}
                 InputProps={{

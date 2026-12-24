@@ -11,9 +11,3 @@ export const SOURCE_STATUS: Record<
   active: { label: 'Vigente', color: 'success' },
   scheduled: { label: 'Agendado', color: 'info' },
 };
-
-/** "14 oct": fecha corta del rango del flyer/circular (guardada como día UTC). */
-export const fmtShortDate = (d?: string) =>
-  d
-    ? new Date(d).toLocaleDateString('es', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    : '';

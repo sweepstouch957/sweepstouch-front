@@ -4,7 +4,7 @@
  *  Contenedor: es el único que conoce React Query; lo demás recibe datos y callbacks. */
 import type { StoreProduct } from '@/services/circular';
 import type { DropResult } from '@hello-pangea/dnd';
-import PublishRoundedIcon from '@mui/icons-material/PublishRounded';
+import SyncRoundedIcon from '@mui/icons-material/SyncRounded';
 import { Box, Button, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { PanelCard, SectionHeader } from '../../../panel-kit';
@@ -21,7 +21,7 @@ import { CatalogTable } from './catalog-table';
 import { CatalogToolbar } from './catalog-toolbar';
 import { ClearCatalogDialog } from './clear-catalog-dialog';
 import { ConfirmShowDialog } from './confirm-show-dialog';
-import { PAGE_SIZE, PASTE_HINT, type CatalogShow } from './constants';
+import { PAGE_SIZE, PASTE_HINT, type CatalogShow, type PatchFn } from './constants';
 import { DeleteProductDialog } from './delete-product-dialog';
 import { FillDetailsDialog } from './fill-details-dialog';
 import { RescanPhotosDialog } from './rescan-photos-dialog';
@@ -48,6 +48,10 @@ import { ValidityBar } from './validity-bar';
 
 type Dialog = 'clear' | 'sync' | 'rescan' | 'details' | null;
 
+// Filtros que muestran sólo un pedazo de lo que el cliente NO ve en ese orden: ordenar ahí
+// guardaría posiciones 0, 1, 2… y esos productos saltarían arriba de la lista.
+const NO_REORDER: ReadonlySet<CatalogShow> = new Set(['hidden', 'pending', 'review']);
+
 export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -72,7 +76,7 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
     () => pickTodayAndNext([...circs.items, ...circs.flyers], Date.now()),
     [circs.items, circs.flyers]
   );
-  // Prender un producto pide confirmación (Revisar y publicar); apagarlo es inmediato.
+  // Prender un producto a mano pide confirmación; apagarlo es inmediato.
   const [toShow, setToShow] = useState<StoreProduct | null>(null);
   const categoryOptions = useCategoryOptions(storeSlug);
   const cleaning = !!catalog.data?.cleaning;
@@ -91,13 +95,13 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
   });
 
   const { onPatch: patchNow, onPatchPending, onCategory } = useProductPatches(storeSlug);
-  const onPatch = useCallback(
-    (id: string, body: Parameters<typeof patchNow>[1]) => {
+  const onPatch = useCallback<PatchFn>(
+    (id, body, revert) => {
       if (body.visibleInRcs === true && Object.keys(body).length === 1) {
         const p = (catalog.data?.items ?? []).find((x) => x._id === id);
         if (p) return setToShow(p);
       }
-      patchNow(id, body);
+      patchNow(id, body, revert);
     },
     [patchNow, catalog.data]
   );
@@ -108,10 +112,6 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
   const syncVisibility = useSyncVisibility(storeSlug);
   const fillAll = useFillRegulars(storeSlug);
 
-  const openPreview = useCallback(
-    (url: string, title: string) => setImgPreview({ url, title }),
-    []
-  );
   const rescan = useRescanPhotos(storeSlug, ruling);
   const details = useFillDetails(storeSlug);
 
@@ -140,8 +140,18 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
   );
   const refreshCatalog = useRefreshCatalog(storeSlug);
 
+  // El orden se guarda como posición dentro de la página: con una búsqueda o un filtro
+  // parcial lo arrastrado pisaría las posiciones del resto del catálogo.
+  const dragHint = saveOrder.isPending
+    ? 'Guardando orden…'
+    : searching
+      ? 'Borra la búsqueda para cambiar el orden'
+      : NO_REORDER.has(show)
+        ? 'Para ordenar usa "Vigentes y próximos" o "Visibles"'
+        : '';
+
   const handleDragEnd = ({ source, destination }: DropResult) => {
-    if (!destination || destination.index === source.index || saveOrder.isPending) return;
+    if (!destination || destination.index === source.index || dragHint) return;
     const ids = items.map((p) => p._id);
     saveOrder.mutate({
       store: storeSlug,
@@ -188,20 +198,20 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
           count={catalog.isLoading ? undefined : total}
           hint="Lo que ve el cliente en sus listas"
           action={
-            <Tooltip title="Muestra a los clientes SOLO los productos del último flyer (o del último circular) y oculta el resto. Pide confirmar que revisaste.">
+            <Tooltip title="Deja a la vista SOLO los productos del flyer (o del circular) que manda hoy y oculta el resto. Los agentes ya publican solos: úsalo si la lista quedó con productos de más o de menos. Pide confirmar que revisaste.">
               <Button
                 size="small"
                 variant="contained"
                 color={reviewCount ? 'warning' : 'primary'}
-                startIcon={<PublishRoundedIcon />}
+                startIcon={<SyncRoundedIcon />}
                 disabled={syncVisibility.isPending}
                 onClick={() => setDialog('sync')}
               >
                 {syncVisibility.isPending
-                  ? 'Publicando…'
+                  ? 'Sincronizando…'
                   : reviewCount
-                    ? `Publicar ${reviewCount} cambio${reviewCount === 1 ? '' : 's'}`
-                    : 'Publicar'}
+                    ? `Sincronizar lista · ${reviewCount} por revisar`
+                    : 'Sincronizar lista'}
               </Button>
             </Tooltip>
           }
@@ -216,9 +226,10 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
             color="text.secondary"
             sx={{ display: { xs: 'none', sm: 'block' } }}
           >
-            Lo que trae un flyer nuevo queda <strong>Por revisar</strong> y el cliente no lo ve
-            hasta que lo publiques. Revisa y corrige en la misma fila (nombre, precios, categoría)
-            comparando con el flyer, y después <strong>Publicar</strong>. {PASTE_HINT}
+            Los agentes publican solos lo que trae cada flyer o circular cuando llega su fecha:{' '}
+            <strong>lo que está visible acá ya lo ve el cliente</strong>. Compara con el flyer y
+            corrige en la misma fila (nombre, precios, categoría); cada cambio se guarda al salir
+            del campo. {PASTE_HINT}
           </Typography>
           <ValidityBar
             current={validity.current}
@@ -263,10 +274,11 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
             storeSlug={storeSlug}
             items={items}
             cleaning={cleaning}
-            dragDisabled={saveOrder.isPending}
+            dragDisabled={!!dragHint}
+            dragHint={dragHint}
             onDragEnd={handleDragEnd}
             empty={
-              deferredSearch.trim()
+              searching
                 ? {
                     title: 'Nada coincide con la búsqueda.',
                     hint: 'Prueba con otro nombre o marca.',
@@ -309,7 +321,7 @@ export default function CatalogSection({ storeSlug }: { storeSlug: string }) {
       />
       <ClearCatalogDialog
         open={dialog === 'clear'}
-        count={items.length}
+        count={summary?.total}
         busy={clearAll.isPending}
         onClose={closeDialog}
         onConfirm={(circulars) => clearAll.mutate(circulars, { onSuccess: closeDialog })}

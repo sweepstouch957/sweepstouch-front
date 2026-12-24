@@ -54,6 +54,8 @@ export function useReviewActions(storeSlug: string) {
       toast.success(`${d.applied} precios aplicados`);
       refreshCatalog();
     },
+    onError: (e: any) =>
+      toast.error(e?.response?.data?.error || 'No se pudieron aplicar los precios'),
   });
   const apply = useMutation({
     mutationFn: (id: string) => circularService.applyReview(id),
@@ -63,6 +65,7 @@ export function useReviewActions(storeSlug: string) {
   const ignore = useMutation({
     mutationFn: (id: string) => circularService.ignoreReview(id),
     onSuccess: () => void refresh(),
+    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo ignorar el cambio'),
   });
   return { applySafe, apply, ignore };
 }

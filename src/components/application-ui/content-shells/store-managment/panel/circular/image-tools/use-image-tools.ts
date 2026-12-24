@@ -8,6 +8,7 @@ import { circularService, type StoreProduct } from '@/services/circular';
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { nyDayStart } from '../domain/dates';
 import { errMsg } from '../domain/errors';
 import { CLEANING, type CropSource, type PctBox, type ProductFormValues } from './constants';
 import { aiClean, hostImage } from './image-api';
@@ -64,8 +65,8 @@ export function useSaveProduct(storeSlug: string) {
           originalPrice: pRegular,
           packQty: pQty,
           packUnit: pUnit,
-          // 00:00 hora del Este del día elegido (04:00 UTC), igual que el import de campañas.
-          ...(movedDay ? { from: `${day}T04:00:00.000Z` } : {}),
+          // 00:00 de Nueva York del día elegido (con horario de verano o de invierno).
+          ...(movedDay ? { from: nyDayStart(day) } : {}),
         });
       } else if (product) {
         await circularService.updateStoreProduct(product._id, {

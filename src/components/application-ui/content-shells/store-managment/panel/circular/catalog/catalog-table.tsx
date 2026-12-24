@@ -27,6 +27,7 @@ import { useWidthBucket } from './use-width-bucket';
 type RowHandlers = Pick<
   CatalogRowProps,
   | 'categoryOptions'
+  | 'dragHint'
   | 'onActivate'
   | 'onPatch'
   | 'onPatchPending'

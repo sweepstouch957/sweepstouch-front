@@ -13,6 +13,7 @@ import { BlurField } from '../catalog/product-cell';
 import { fineText } from '../domain/catalog';
 import { MoreMenu } from '../panelUi';
 import RegularPricePicker from './RegularPricePicker';
+import type { UpcomingPatchFn } from './utils';
 
 type Props = {
   product: StoreProduct;
@@ -21,10 +22,7 @@ type Props = {
   rephotoing: boolean;
   onEdit: (p: StoreProduct) => void;
   onRephoto: (p: StoreProduct) => void;
-  onPatch: (
-    id: string,
-    body: { name?: string; brand?: string; size?: string; price?: string; originalPrice?: string }
-  ) => void;
+  onPatch: UpcomingPatchFn;
   onPublish: (p: StoreProduct) => void;
   onCancel: (p: StoreProduct) => void;
 };
@@ -135,7 +133,7 @@ function UpcomingProductCard({
           value={p.name}
           ariaLabel="Nombre del producto"
           allowEmpty={false}
-          onSave={(name) => onPatch(p._id, { name })}
+          onSave={(name, revert) => onPatch(p._id, { name }, revert)}
         />
         <Stack
           direction="row"
@@ -146,13 +144,13 @@ function UpcomingProductCard({
             value={p.brand ?? ''}
             placeholder="marca"
             ariaLabel="Marca"
-            onSave={(brand) => onPatch(p._id, { brand })}
+            onSave={(brand, revert) => onPatch(p._id, { brand }, revert)}
           />
           <BlurField
             value={p.size ?? ''}
             placeholder="tamaño"
             ariaLabel="Tamaño"
-            onSave={(size) => onPatch(p._id, { size })}
+            onSave={(size, revert) => onPatch(p._id, { size }, revert)}
           />
         </Stack>
         <Stack
@@ -175,7 +173,7 @@ function UpcomingProductCard({
                 color: 'inherit',
                 fontVariantNumeric: 'tabular-nums',
               }}
-              onSave={(price) => onPatch(p._id, { price })}
+              onSave={(price, revert) => onPatch(p._id, { price }, revert)}
             />
           </Box>
           <Box sx={{ flex: '1 1 45%', minWidth: 0 }}>
@@ -188,7 +186,7 @@ function UpcomingProductCard({
                 fontSize: 13,
                 textDecoration: pend?.originalPrice ? 'line-through' : 'none',
               }}
-              onSave={(originalPrice) => onPatch(p._id, { originalPrice })}
+              onSave={(originalPrice, revert) => onPatch(p._id, { originalPrice }, revert)}
             />
           </Box>
         </Stack>

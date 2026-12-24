@@ -33,6 +33,7 @@ import {
   type Confirm,
   type EditorTarget,
   type UpcomingBanner,
+  type UpcomingPatchFn,
 } from './utils';
 
 // Constantes estables: un `?? []` nuevo por render invalidaba el useMemo de abajo.
@@ -51,11 +52,8 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
   const { refresh, openEditor, openArt, agents, rephoto, patch, act, add } =
     useUpcomingActions(storeSlug);
   const { mutate: patchMutate } = patch;
-  const handlePatch = useCallback(
-    (
-      id: string,
-      body: { name?: string; brand?: string; size?: string; price?: string; originalPrice?: string }
-    ) => patchMutate({ id, body }),
+  const handlePatch = useCallback<UpcomingPatchFn>(
+    (id, body, revert) => patchMutate({ id, body, revert }),
     [patchMutate]
   );
   // `mutate` de React Query es estable: las cards memoizadas no se repintan por esto.

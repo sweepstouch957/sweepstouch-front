@@ -5,10 +5,12 @@
  * paso y resúmenes. Los componentes de paso reciben este objeto y no manejan
  * estado propio — una sola fuente de verdad.
  */
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { useDebouncedValue } from '@/hooks/useDebounceValue';
 import { circularService } from '@/services/circular.service';
 import { customerClient } from '@/services/customerService';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   blankCard,
   Btn,
@@ -23,6 +25,10 @@ import {
 } from './rcs-domain';
 
 export type AudMode = 'all' | 'limit' | 'numbers';
+
+export const PAST_SCHEDULE_PROBLEM = 'La fecha de envío ya pasó: elige una hora futura.';
+/** Mismo margen que el formulario de campaña: un minuto. */
+export const isPastSchedule = (date: Date) => date.getTime() <= Date.now() - 60_000;
 
 export function useRcsBuilder({
   storeId,
@@ -68,11 +74,7 @@ export function useRcsBuilder({
   const [audLimit, setAudLimit] = useState<number>(10);
   const [audSelected, setAudSelected] = useState<Array<any>>([]);
   const [audInput, setAudInput] = useState('');
-  const [audSearch, setAudSearch] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setAudSearch(audInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [audInput]);
+  const audSearch = useDebouncedValue(audInput.trim(), 300);
 
   // ── Data ──
   const { data: catalog, isLoading: loadingCatalog } = useQuery({
@@ -149,7 +151,9 @@ export function useRcsBuilder({
     return [...new Set(nums)];
   }, [audSelected]);
 
-  const isTest = audMode !== 'all';
+  // "numbers" es la única prueba. "limit" también sale ahora, pero a clientes reales.
+  const isTest = audMode === 'numbers';
+  const sendsNow = audMode !== 'all';
   const audienceCount =
     audMode === 'numbers'
       ? parsedNumbers.length
@@ -160,10 +164,10 @@ export function useRcsBuilder({
   // ── Validación por paso (causa + solución) ──
   const msgProblems = useMemo(() => {
     const out: string[] = [];
-    if (msgType === 'TEXT' && !text.trim()) out.push('Escribí el texto del mensaje.');
-    if (msgType === 'FILE' && !fileUrl.trim()) out.push('Pegá la URL del archivo a enviar.');
+    if (msgType === 'TEXT' && !text.trim()) out.push('Escribe el texto del mensaje.');
+    if (msgType === 'FILE' && !fileUrl.trim()) out.push('Pega la URL del archivo a enviar.');
     if (msgType === 'CARD') {
-      if (!singleCard) out.push('Elegí un producto del catálogo o agregá una card en blanco.');
+      if (!singleCard) out.push('Elige un producto del catálogo o agrega una card en blanco.');
       else {
         if (!singleCard.title.trim() && !singleCard.mediaUrl)
           out.push('La card necesita al menos un título o una imagen.');
@@ -173,7 +177,7 @@ export function useRcsBuilder({
     if (msgType === 'CAROUSEL') {
       if (cards.length < 2)
         out.push(
-          `El carrusel necesita mínimo 2 cards (tenés ${cards.length}). Elegí productos del catálogo.`
+          `El carrusel necesita mínimo 2 cards (tienes ${cards.length}). Elige productos del catálogo.`
         );
       cards.forEach((c, i) => out.push(...btnProblems(c.buttons, `Card ${i + 1}`)));
     }
@@ -182,19 +186,18 @@ export function useRcsBuilder({
 
   const btnStepProblems = useMemo(() => btnProblems(globalButtons, 'Botones'), [globalButtons]);
 
-  const audProblems = useMemo(() => {
-    const out: string[] = [];
-    if (audMode === 'numbers' && parsedNumbers.length === 0)
-      out.push('Buscá y elegí al menos un cliente de la base (o pegá un número y Enter).');
-    if (audMode === 'all' && !title.trim())
-      out.push('La campaña necesita un título para identificarla.');
-    return out;
-  }, [audMode, parsedNumbers, title]);
+  // Sin useMemo: la fecha se compara contra el reloj de cada render.
+  const audProblems: string[] = [];
+  if (audMode === 'numbers' && parsedNumbers.length === 0)
+    audProblems.push('Busca y elige al menos un cliente de la base (o pega un número y Enter).');
+  if (audMode === 'all' && !title.trim())
+    audProblems.push('La campaña necesita un título para identificarla.');
+  if (audMode === 'all' && isPastSchedule(startDate)) audProblems.push(PAST_SCHEDULE_PROBLEM);
 
   const reviewProblems = useMemo(() => {
     const out: string[] = [];
     if (!failover.trim())
-      out.push('Escribí el SMS de respaldo — es lo que reciben los teléfonos sin RCS.');
+      out.push('Escribe el SMS de respaldo — es lo que reciben los teléfonos sin RCS.');
     return out;
   }, [failover]);
 
@@ -215,7 +218,7 @@ export function useRcsBuilder({
     audMode === 'numbers'
       ? `${parsedNumbers.length} número(s) — prueba inmediata`
       : audMode === 'limit'
-        ? `Primeros ${audLimit} — prueba inmediata`
+        ? `Primeros ${audienceCount.toLocaleString()} clientes — envío real, ahora`
         : `Toda la base (${totalAudience.toLocaleString()}) — programada`,
     validityAmount > 0
       ? `Validez ${validityAmount} ${validityUnit === 'HOURS' ? 'h' : 'min'}`
@@ -234,6 +237,9 @@ export function useRcsBuilder({
       cards,
       globalButtons,
     });
+
+  // Ya hay algo escrito: salir de la sección pide confirmación.
+  useUnsavedChanges(!!(title.trim() || text.trim() || fileUrl || cards.length));
 
   return {
     // wizard
@@ -300,6 +306,7 @@ export function useRcsBuilder({
     searchingCustomers,
     parsedNumbers,
     isTest,
+    sendsNow,
     audienceCount,
     totalAudience,
     storeName,

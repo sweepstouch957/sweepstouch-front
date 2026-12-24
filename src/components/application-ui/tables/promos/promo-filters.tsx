@@ -19,10 +19,11 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useState } from 'react';
 
 import type { PromoFilters } from '@/services/promo.service';
+import { PROMO_TYPES } from './constants';
+import { useAdsT } from './use-ads-t';
 
 /** Lo que el usuario toca. La paginación la maneja el panel, no esta barra. */
 export type PromoFilterValues = Omit<PromoFilters, 'page' | 'limit' | 'storeId'>;
@@ -56,7 +57,7 @@ interface Props {
  * las tablets, la URL es lo único que se tiene a mano — no el sorteo, no el id.
  */
 export const PromoFiltersBar = ({ value, onChange, onBulkByImage, resultCount }: Props) => {
-  const { t } = useTranslation();
+  const t = useAdsT();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
@@ -116,7 +117,7 @@ export const PromoFiltersBar = ({ value, onChange, onBulkByImage, resultCount }:
         fullWidth={isMobile}
         label={t('Status')}
         value={value.status || ''}
-        onChange={(e) => set({ status: (e.target.value || undefined) as any })}
+        onChange={(e) => set({ status: (e.target.value || undefined) as PromoFilterValues['status'] })}
         sx={{ minWidth: { md: 150 } }}
       >
         <MenuItem value="">{t('All')}</MenuItem>
@@ -131,13 +132,16 @@ export const PromoFiltersBar = ({ value, onChange, onBulkByImage, resultCount }:
         fullWidth={isMobile}
         label={t('Type')}
         value={value.type || ''}
-        onChange={(e) => set({ type: (e.target.value || undefined) as any })}
+        onChange={(e) => set({ type: (e.target.value || undefined) as PromoFilterValues['type'] })}
         sx={{ minWidth: { md: 140 } }}
       >
         <MenuItem value="">{t('All')}</MenuItem>
-        <MenuItem value="tablet">Tablet</MenuItem>
-        <MenuItem value="app">App</MenuItem>
-        <MenuItem value="kiosk">Kiosk</MenuItem>
+        {PROMO_TYPES.map((o) => (
+          <MenuItem key={o.value}
+value={o.value}>
+            {t(o.label)}
+          </MenuItem>
+        ))}
       </TextField>
 
       <TextField
@@ -146,7 +150,7 @@ export const PromoFiltersBar = ({ value, onChange, onBulkByImage, resultCount }:
         fullWidth={isMobile}
         label={t('Category')}
         value={value.category || ''}
-        onChange={(e) => set({ category: (e.target.value || undefined) as any })}
+        onChange={(e) => set({ category: (e.target.value || undefined) as PromoFilterValues['category'] })}
         sx={{ minWidth: { md: 150 } }}
       >
         <MenuItem value="">{t('All')}</MenuItem>
@@ -169,7 +173,11 @@ export const PromoFiltersBar = ({ value, onChange, onBulkByImage, resultCount }:
         value={imageUrl}
         onChange={(e) => setImageUrl(e.target.value)}
         placeholder={t('Paste the image URL that came out wrong')}
-        helperText={t('A generic ad is copied to every store: the same image lives in many records.')}
+        helperText={
+          onBulkByImage
+            ? t('A generic ad is copied to every store: the same image lives in many records.')
+            : undefined
+        }
         inputProps={{ 'aria-label': t('Filter by image URL') }}
         InputProps={{
           startAdornment: (

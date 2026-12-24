@@ -1,6 +1,40 @@
 import { api } from '@/libs/axios';
 import type { AxiosResponse } from 'axios';
 
+export type PromoType = 'tablet' | 'app' | 'kiosk';
+export type PromoCategory = 'generic' | 'custom';
+
+/** Anuncio tal como lo entrega el listado. */
+export interface Promo {
+  _id: string;
+  title: string;
+  imageMobile: string;
+  imageDesktop?: string;
+  link?: string;
+  type: string;
+  category: PromoCategory;
+  isActive: boolean;
+  status: 'active' | 'in_progress' | 'pending' | 'completed';
+  startDate: string;
+  genericType?: string;
+  endDate: string;
+  storeId?: {
+    _id: string;
+    image: string;
+    name: string;
+  };
+  sweepstakeId?: {
+    _id: string;
+    name: string;
+  };
+}
+
+export interface PromoListResponse {
+  customPromos: Promo[];
+  genericPromos: Promo[];
+  meta: { customTotal: number; genericTotal: number; total: number; skip: number; limit: number };
+}
+
 export interface PromoPayload {
   isActive?: boolean;
   title: string;
@@ -104,7 +138,7 @@ export class PromoService {
     const res = await api.get('/promos');
     return res.data;
   }
-  async getAllPromosWithPagination(params?: PromoFilters) {
+  async getAllPromosWithPagination(params?: PromoFilters): Promise<PromoListResponse> {
     // Los vacíos no se mandan: `status=` sin valor filtraba por cadena vacía
     const clean = Object.fromEntries(
       Object.entries(params || {}).filter(([, v]) => v !== '' && v !== undefined && v !== null)

@@ -348,6 +348,8 @@ export interface ScheduleCircularPayload {
   startDate: string;
   endDate: string;
   title?: string;
+  /** Hay un circular en esas fechas y el usuario confirmó sobrescribirlo (se borra el anterior). */
+  override?: boolean;
 }
 
 export interface ReschedulePayload {

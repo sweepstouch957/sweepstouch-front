@@ -1,20 +1,8 @@
 'use client';
-import { textHas } from '@/utils/text';
-/**
- * SmsAuditPanel.tsx
- * Auditoría de validación SMS para una tienda.
- * 
- * Muestra todos los números registrados por las cajeras en el rango de fechas,
- * incluyendo:
- *   - Los que SÍ tuvieron SMS (smsMessageId != null): estado de entrega Infobip
- *   - Los que NO tuvieron SMS (smsMessageId == null): marcados como "Sin SMS"
- * 
- * Export a XLSX usando SheetJS (xlsx).
- */
 
-import { useSmsAudit } from '@/services/cashier.service';
+import { useMemo, useState } from 'react';
+import { CheckCircle, Download, ErrorOutline, HelpOutline, Refresh, Search, SmsOutlined } from '@mui/icons-material';
 import {
-  alpha,
   Box,
   Button,
   Chip,
@@ -33,69 +21,51 @@ import {
   TextField,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
-import {
-  CheckCircle,
-  Download,
-  ErrorOutline,
-  HelpOutline,
-  PhoneDisabled,
-  Refresh,
-  Search,
-  SmsFailed,
-  SmsOutlined,
-} from '@mui/icons-material';
+import { useMutation } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { useMemo, useState } from 'react';
-
-// ── Types ────────────────────────────────────────────────────────────────────
+import toast from 'react-hot-toast';
+import { phoneValidLabel } from '@/components/application-ui/tables/cashiers/cashier-helpers';
+import { useSmsAudit } from '@/hooks/fetching/cashiers/useCashiers';
+import type { SmsAuditRow } from '@/services/cashier.service';
+import { tint, tintBorder } from '@/theme/semantic';
+import { textHas } from '@/utils/text';
+import { formatRangeLabel } from '@/utils/ymd-range';
+import { exportSmsAuditXlsx } from './sms-audit-export';
+import { matchesSmsFilter, SMS_FILTERS, SMS_STATUS, type SmsFilter } from './sms-audit-status';
 
 interface Props {
   storeId: string;
-  startDate: string; // 'YYYY-MM-DD'
-  endDate: string;   // 'YYYY-MM-DD'
+  storeName?: string;
+  /** Rango del panel, días locales 'YYYY-MM-DD'. */
+  startDate: string;
+  endDate: string;
 }
 
-// ── Status config ─────────────────────────────────────────────────────────────
-
-const STATUS_CONFIG: Record<string, { label: string; color: 'success' | 'error' | 'warning' | 'default' | 'info'; icon: React.ReactNode }> = {
-  delivered  : { label: 'Entregado',   color: 'success', icon: <CheckCircle  sx={{ fontSize: 14 }} /> },
-  pending    : { label: 'Pendiente',   color: 'warning', icon: <SmsOutlined  sx={{ fontSize: 14 }} /> },
-  failed     : { label: 'Fallido',     color: 'error',   icon: <SmsFailed    sx={{ fontSize: 14 }} /> },
-  undelivered: { label: 'No entregado',color: 'error',   icon: <SmsFailed    sx={{ fontSize: 14 }} /> },
-  no_sms     : { label: 'Sin SMS',     color: 'default', icon: <PhoneDisabled sx={{ fontSize: 14 }} /> },
-  // Campaign cross-ref statuses
-  sent       : { label: 'Enviado',     color: 'info',    icon: <SmsOutlined  sx={{ fontSize: 14 }} /> },
-  unknown    : { label: 'Desconocido', color: 'default', icon: <HelpOutline  sx={{ fontSize: 14 }} /> },
-};
-
-// ── Summary card ──────────────────────────────────────────────────────────────
+const ROWS_PER_PAGE = 25;
+const chipSx = { fontWeight: 600, fontSize: 11 } as const;
+const headCellSx = { fontWeight: 700 } as const;
 
 function SummaryCard({ label, value, pct, color }: { label: string; value: number; pct?: number; color: string }) {
   return (
     <Paper
-      elevation={0}
-      sx={{
-        flex           : '1 1 140px',
-        p              : 2,
-        borderRadius   : 2,
-        border         : '1px solid',
-        borderColor    : 'divider',
-        background     : (t) => t.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
-        textAlign      : 'center',
-        transition     : 'border-color .2s, background-color .2s',
-        '&:hover'      : { borderColor: 'primary.main', bgcolor: (t) => alpha(t.palette.primary.main, 0.04) },
-      }}
+      variant="outlined"
+      sx={{ flex: '1 1 140px', p: 2, borderRadius: 2, bgcolor: 'action.hover', textAlign: 'center' }}
     >
-      <Typography variant="h4" fontWeight={800} color={color}>
-        {value}
+      <Typography variant="h4"
+fontWeight={800}
+color={color}>
+        {value.toLocaleString('es')}
       </Typography>
-      <Typography variant="caption" color="text.secondary" display="block">
+      <Typography variant="caption"
+color="text.secondary"
+display="block">
         {label}
       </Typography>
       {pct !== undefined && (
-        <Typography variant="caption" sx={{ fontWeight: 600, color }}>
+        <Typography variant="caption"
+fontWeight={600}
+color={color}>
           {pct}%
         </Typography>
       )}
@@ -103,127 +73,69 @@ function SummaryCard({ label, value, pct, color }: { label: string; value: numbe
   );
 }
 
-// ── Main component ────────────────────────────────────────────────────────────
+function StatusChip({ status }: { status: string }) {
+  const cfg = SMS_STATUS[status];
+  return <Chip label={cfg?.label ?? status}
+color={cfg?.color ?? 'default'}
+icon={cfg?.icon}
+size="small"
+sx={chipSx} />;
+}
 
-// ── Status filter chips — allocated once at module scope ──────────────────────
-const statuses = ['all', 'delivered', 'pending', 'failed', 'no_sms'];
-
-export default function SmsAuditPanel({ storeId, startDate, endDate }: Props) {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
-
-  const [search, setSearch]   = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [page, setPage]       = useState(0);
-  const [rowsPerPage]         = useState(25);
-
-  const { data, isLoading, isError, refetch, isFetching } = useSmsAudit(
-    { storeId, startDate, endDate },
-    { refetchInterval: false }
+function PhoneValidity({ row }: { row: SmsAuditRow }) {
+  const icon =
+    row.isPhoneValid === true ? <CheckCircle fontSize="small"
+color="success" />
+    : row.isPhoneValid === false ? <ErrorOutline fontSize="small"
+color="error" />
+    : <HelpOutline fontSize="small"
+color="disabled" />;
+  return (
+    <Tooltip title={row.phoneValidationReason ?? ''}
+placement="top">
+      <Box display="flex"
+alignItems="center"
+gap={0.5}>
+        {icon}
+        <Typography variant="caption"
+color="text.secondary">
+          {phoneValidLabel(row.isPhoneValid)}
+        </Typography>
+      </Box>
+    </Tooltip>
   );
+}
 
-  // Filter + search
-  const filtered = useMemo(() => {
-    if (!data?.rows) return [];
-    return data.rows.filter((r) => {
-      const matchSearch = !search ||
-        r.phone.includes(search) ||
-        textHas(r.cashierName, search.toLowerCase());
-      const matchStatus = statusFilter === 'all' || r.smsStatus === statusFilter;
-      return matchSearch && matchStatus;
-    });
-  }, [data?.rows, search, statusFilter]);
+/** Números registrados por las cajeras en el rango y qué pasó con su SMS de registro. */
+export default function SmsAuditPanel({ storeId, storeName, startDate, endDate }: Props) {
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<SmsFilter>('all');
+  const [page, setPage] = useState(0);
 
-  const paginated = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+  const { data, isLoading, isError, refetch, isFetching } = useSmsAudit({ storeId, startDate, endDate });
+  const exportXlsx = useMutation({
+    mutationFn: () => exportSmsAuditXlsx(data, { startDate, endDate, storeName }),
+    onError: () => toast.error('No se pudo generar el archivo. Inténtalo de nuevo.'),
+  });
 
-  // ── Export XLSX ──────────────────────────────────────────────────────────────
-  const handleExport = async () => {
-    const { utils, writeFile } = await import('xlsx');
-    if (!data) return;
-
-    const summary   = data.summary;
-    const dateLabel = `${startDate}_${endDate}`;
-
-    // ── Summary sheet ─────────────────────────────────────────────────────────
-    const summaryRows: any[][] = [
-      ['Auditoría SMS — Reporte de Validación'],
-      [],
-      ['Tienda ID',        data.storeId],
-      ['Rango de fechas',  `${startDate} → ${endDate}`],
-      ...(summary.lastCampaignTitle
-        ? [['Última campaña cruzada', summary.lastCampaignTitle]]
-        : []),
-      [],
-      ['─── REGISTRO SMS (Participaciones) ───'],
-      ['Métrica',               'Cantidad',          '%'],
-      ['Total registros',        summary.total,       '100%'],
-      ['✅ Entregados',           summary.delivered,   `${summary.deliveredPct}%`],
-      ['⏳ Pendientes',           summary.pending,     '–'],
-      ['❌ Fallidos',             summary.failed,      `${summary.failedPct}%`],
-      ['📵 Sin SMS',              summary.noSms,       `${summary.noSmsPct}%`],
-      ['🚫 Núm. inválidos',       summary.invalid,     `${summary.invalidPct}%`],
-      ['❓ Estado desconocido',   summary.unknown,     '–'],
-      [],
-      ...(summary.lastCampaignTitle ? [
-        ['─── ÚLTIMA CAMPAÑA (cruce de entrega) ───'],
-        ['Métrica',                       'Cantidad',                '%'],
-        ['Nums encontrados en campaña',    summary.campaignFound,    '–'],
-        ['Entregados por campaña',         summary.campaignDelivered, `${summary.campaignDeliveredPct}%`],
-        ['Fallidos por campaña',           summary.campaignFailed,    `${summary.campaignFailedPct}%`],
-      ] : []),
-    ];
-
-    const summarySheet = utils.aoa_to_sheet(summaryRows);
-    summarySheet['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 8 }];
-
-    // ── Detail sheet ──────────────────────────────────────────────────────────
-    const detailData = (data.rows).map((r) => ({
-      'Teléfono'              : r.phone,
-      'Cajera'                : r.cashierName,
-      'Estado SMS (registro)' : STATUS_CONFIG[r.smsStatus]?.label ?? r.smsStatus,
-      'Núm. válido'           : r.isPhoneValid === true  ? 'Sí'
-                              : r.isPhoneValid === false ? 'No'
-                              : 'Desconocido',
-      'Razón validación'      : r.phoneValidationReason ?? '–',
-      'Estado última campaña' : r.campaignStatus
-                                ? (STATUS_CONFIG[r.campaignStatus]?.label ?? r.campaignStatus)
-                                : '–',
-      'Error campaña'         : r.campaignErrorMsg ?? '–',
-      'Message ID'            : r.smsMessageId ?? 'N/A',
-      'Es nuevo'              : r.isNewUser ? 'Sí' : 'No',
-      'Fecha registro'        : r.registeredAt ? format(new Date(r.registeredAt), 'yyyy-MM-dd HH:mm') : '–',
-      'Campaña cruzada'       : r.lastCampaignTitle ?? '–',
-    }));
-
-    const detailSheet = utils.json_to_sheet(detailData);
-
-    // Column widths
-    detailSheet['!cols'] = [
-      { wch: 16 }, // Teléfono
-      { wch: 22 }, // Cajera
-      { wch: 22 }, // Estado SMS
-      { wch: 14 }, // Núm. válido
-      { wch: 30 }, // Razón validación
-      { wch: 22 }, // Estado última campaña
-      { wch: 34 }, // Error campaña
-      { wch: 36 }, // Message ID
-      { wch: 10 }, // Es nuevo
-      { wch: 18 }, // Fecha registro
-      { wch: 28 }, // Campaña cruzada
-    ];
-
-    // Freeze header row
-    detailSheet['!freeze'] = { xSplit: 0, ySplit: 1 };
-
-    const wb = utils.book_new();
-    utils.book_append_sheet(wb, summarySheet, 'Resumen');
-    utils.book_append_sheet(wb, detailSheet,  'Detalle');
-    writeFile(wb, `sms_audit_${dateLabel}.xlsx`);
-  };
+  const rows = data?.rows;
+  const filtered = useMemo(
+    () =>
+      (rows ?? []).filter(
+        (r) => matchesSmsFilter(r, filter) && (!search || r.phone.includes(search) || textHas(r.cashierName, search))
+      ),
+    [rows, search, filter]
+  );
+  // Al cambiar de rango puede haber menos páginas que la que estaba abierta.
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / ROWS_PER_PAGE) - 1));
+  const pageRows = filtered.slice(safePage * ROWS_PER_PAGE, (safePage + 1) * ROWS_PER_PAGE);
 
   if (isLoading) {
     return (
-      <Box display="flex" alignItems="center" gap={2} p={4}>
+      <Box display="flex"
+alignItems="center"
+gap={2}
+p={4}>
         <CircularProgress size={24} />
         <Typography color="text.secondary">Cargando auditoría SMS…</Typography>
       </Box>
@@ -233,8 +145,11 @@ export default function SmsAuditPanel({ storeId, startDate, endDate }: Props) {
   if (isError) {
     return (
       <Box p={4}>
-        <Typography color="error">Error al cargar auditoría SMS.</Typography>
-        <Button onClick={() => refetch()} sx={{ mt: 1 }}>Reintentar</Button>
+        <Typography color="error">No se pudo cargar la auditoría SMS.</Typography>
+        <Button onClick={() => refetch()}
+sx={{ mt: 1 }}>
+          Reintentar
+        </Button>
       </Box>
     );
   }
@@ -243,95 +158,126 @@ export default function SmsAuditPanel({ storeId, startDate, endDate }: Props) {
 
   return (
     <Box>
-      {/* Header */}
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2} mb={3}>
+      <Stack direction="row"
+alignItems="center"
+justifyContent="space-between"
+flexWrap="wrap"
+gap={2}
+mb={3}>
         <Box>
-          <Typography variant="h6" fontWeight={700} gutterBottom>
-            Auditoría de Validación SMS
+          <Typography variant="h6"
+fontWeight={700}
+gutterBottom>
+            Auditoría de validación SMS
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Números registrados del <strong>{startDate}</strong> al <strong>{endDate}</strong>.
-            Incluye los que no tuvieron SMS (smsMessageId = null).
+          <Typography variant="body2"
+color="text.secondary">
+            Números registrados del <strong>{formatRangeLabel({ start: startDate, end: endDate })}</strong>,
+            incluidos los que no recibieron SMS.
           </Typography>
         </Box>
-        <Stack direction="row" gap={1}>
-          <Tooltip title="Actualizar">
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<Refresh />}
-              onClick={() => refetch()}
-              disabled={isFetching}
-            >
-              {isFetching ? 'Actualizando…' : 'Actualizar'}
-            </Button>
-          </Tooltip>
+        <Stack direction="row"
+gap={1}>
+          <Button variant="outlined"
+size="small"
+startIcon={<Refresh />}
+onClick={() => refetch()}
+disabled={isFetching}>
+            {isFetching ? 'Actualizando…' : 'Actualizar'}
+          </Button>
           <Button
             variant="contained"
             size="small"
-            startIcon={<Download />}
-            onClick={handleExport}
-            disabled={!data?.rows?.length}
-            sx={{
-              fontWeight : 700,
-            }}
+            startIcon={exportXlsx.isPending ? <CircularProgress size={14}
+color="inherit" /> : <Download />}
+            onClick={() => exportXlsx.mutate()}
+            disabled={!rows?.length || exportXlsx.isPending}
+            sx={{ fontWeight: 700 }}
           >
-            Exportar XLSX
+            {exportXlsx.isPending ? 'Exportando…' : 'Exportar XLSX'}
           </Button>
         </Stack>
       </Stack>
 
-      {/* Summary cards */}
       {summary && (
-        <Stack direction="row" flexWrap="wrap" gap={2} mb={3}>
-          <SummaryCard label="Total"      value={summary.total}     color="text.primary" />
-          <SummaryCard label="Entregados" value={summary.delivered} pct={summary.deliveredPct} color={theme.palette.success.main} />
-          <SummaryCard label="Pendientes" value={summary.pending}   color={theme.palette.warning.main} />
-          <SummaryCard label="Fallidos"   value={summary.failed}    pct={summary.failedPct}    color={theme.palette.error.main} />
-          <SummaryCard label="Sin SMS"    value={summary.noSms}     pct={summary.noSmsPct}     color={theme.palette.text.disabled} />
-          <SummaryCard label="Inválidos"  value={summary.invalid}   pct={summary.invalidPct}   color={theme.palette.error.main} />
+        <Stack direction="row"
+flexWrap="wrap"
+gap={2}
+mb={3}>
+          <SummaryCard label="Total"
+value={summary.total}
+color="text.primary" />
+          <SummaryCard label="Entregados"
+value={summary.delivered}
+pct={summary.deliveredPct}
+color="success.main" />
+          <SummaryCard label="Pendientes"
+value={summary.pending}
+color="warning.main" />
+          <SummaryCard label="Fallidos"
+value={summary.failed}
+pct={summary.failedPct}
+color="error.main" />
+          <SummaryCard label="Sin SMS"
+value={summary.noSms}
+pct={summary.noSmsPct}
+color="text.disabled" />
+          <SummaryCard label="Inválidos"
+value={summary.invalid}
+pct={summary.invalidPct}
+color="error.main" />
         </Stack>
       )}
 
-      {/* Campaign cross-ref banner */}
       {summary?.lastCampaignTitle && (
         <Box
-          sx={{
+          sx={(theme) => ({
             mb: 2,
             px: 2,
             py: 1,
             borderRadius: 1.5,
-            bgcolor: (t) => t.palette.mode === 'dark' ? 'rgba(99,179,237,0.08)' : 'rgba(66,153,225,0.06)',
-            border: '1px solid',
-            borderColor: (t) => t.palette.mode === 'dark' ? 'rgba(99,179,237,0.2)' : 'rgba(66,153,225,0.2)',
+            bgcolor: tint(theme, 'info', 0.07),
+            border: `1px solid ${tintBorder(theme, 'info', 0.2)}`,
             display: 'flex',
             alignItems: 'center',
             gap: 1,
             flexWrap: 'wrap',
-          }}
+          })}
         >
           <SmsOutlined sx={{ fontSize: 15, color: 'info.main' }} />
-          <Typography variant="caption" color="text.secondary">
-            Cruce con última campaña:
+          <Typography variant="caption"
+color="text.secondary">
+            Cruce con la última campaña:
           </Typography>
-          <Typography variant="caption" fontWeight={700} color="info.main">
+          <Typography variant="caption"
+fontWeight={700}
+color="info.main">
             {summary.lastCampaignTitle}
           </Typography>
-          <Typography variant="caption" color="text.disabled" sx={{ ml: 'auto' }}>
-            {summary.campaignFound} nums encontrados · {summary.campaignDelivered} entregados · {summary.campaignFailed} fallidos
+          <Typography variant="caption"
+color="text.disabled"
+sx={{ ml: 'auto' }}>
+            {summary.campaignFound} números encontrados · {summary.campaignDelivered} entregados ·{' '}
+            {summary.campaignFailed} fallidos
           </Typography>
         </Box>
       )}
 
       <Divider sx={{ mb: 2 }} />
 
-      {/* Filters row */}
-      <Stack direction="row" flexWrap="wrap" gap={2} alignItems="center" mb={2}>
+      <Stack direction="row"
+flexWrap="wrap"
+gap={2}
+alignItems="center"
+mb={2}>
         <TextField
           size="small"
           placeholder="Buscar teléfono o cajera…"
           value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(0);
+          }}
           sx={{ minWidth: 240 }}
           InputProps={{
             startAdornment: (
@@ -341,137 +287,107 @@ export default function SmsAuditPanel({ storeId, startDate, endDate }: Props) {
             ),
           }}
         />
-        <Stack direction="row" gap={0.5} flexWrap="wrap">
-          {statuses.map((s) => {
-            const cfg = s === 'all' ? null : STATUS_CONFIG[s];
+        <Stack direction="row"
+gap={0.5}
+flexWrap="wrap">
+          {SMS_FILTERS.map((option) => {
+            const selected = filter === option.value;
             return (
               <Chip
-                key={s}
-                label={s === 'all' ? `Todos (${data?.rows?.length ?? 0})` : cfg?.label ?? s}
-                color={statusFilter === s ? (cfg?.color ?? 'primary') : 'default'}
-                variant={statusFilter === s ? 'filled' : 'outlined'}
+                key={option.value}
+                label={option.value === 'all' ? `Todos (${rows?.length ?? 0})` : option.label}
+                color={selected ? option.color : 'default'}
+                variant={selected ? 'filled' : 'outlined'}
                 size="small"
-                onClick={() => { setStatusFilter(s); setPage(0); }}
-                icon={cfg?.icon as any}
-                sx={{ fontWeight: statusFilter === s ? 700 : 400 }}
+                icon={option.icon}
+                onClick={() => {
+                  setFilter(option.value);
+                  setPage(0);
+                }}
+                sx={{ fontWeight: selected ? 700 : 400 }}
               />
             );
           })}
         </Stack>
       </Stack>
 
-      {/* Table */}
-      <TableContainer
-        component={Paper}
-        elevation={0}
-        sx={{
-          border     : '1px solid',
-          borderColor: 'divider',
-          borderRadius: 2,
-          overflow   : 'hidden',
-        }}
-      >
+      <TableContainer component={Paper}
+variant="outlined"
+sx={{ borderRadius: 2, overflow: 'hidden' }}>
         <Table size="small">
           <TableHead>
-            <TableRow sx={{ background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }}>
-              <TableCell sx={{ fontWeight: 700 }}>Teléfono</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Cajera</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Estado SMS</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Estado Campaña</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Núm. válido</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Fecha registro</TableCell>
+            <TableRow sx={{ bgcolor: 'action.hover' }}>
+              <TableCell sx={headCellSx}>Teléfono</TableCell>
+              <TableCell sx={headCellSx}>Cajera</TableCell>
+              <TableCell sx={headCellSx}>SMS de registro</TableCell>
+              <TableCell sx={headCellSx}>Última campaña</TableCell>
+              <TableCell sx={headCellSx}>Teléfono válido</TableCell>
+              <TableCell sx={headCellSx}>Fecha de registro</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {paginated.length === 0 ? (
+            {pageRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                <TableCell colSpan={6}
+align="center"
+sx={{ py: 4, color: 'text.secondary' }}>
                   No hay registros con los filtros aplicados.
                 </TableCell>
               </TableRow>
             ) : (
-              paginated.map((row) => {
-                const cfg = STATUS_CONFIG[row.smsStatus] ?? STATUS_CONFIG.no_sms;
-                const phoneValidIcon =
-                  row.isPhoneValid === true  ? <CheckCircle  fontSize="small" color="success" /> :
-                  row.isPhoneValid === false ? <ErrorOutline fontSize="small" color="error"   /> :
-                                              <HelpOutline  fontSize="small" color="disabled" />;
-
-                return (
-                  <TableRow
-                    key={row.participantId}
-                    hover
-                    sx={{ '&:last-child td': { border: 0 } }}
-                  >
-                    <TableCell>
-                      <Typography variant="body2" fontFamily="monospace" fontWeight={600}>
-                        {row.phone}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">{row.cashierName}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={cfg.label}
-                        color={cfg.color}
-                        icon={cfg.icon as any}
-                        size="small"
-                        sx={{ fontWeight: 600, fontSize: 11 }}
-                      />
-                      {row.smsStatus === 'no_sms' && (
-                        <Typography variant="caption" display="block" color="text.disabled">
-                          No se envió SMS
-                        </Typography>
-                      )}
-                    </TableCell>
-                    {/* Campaign cross-reference status */}
-                    <TableCell>
-                      {row.campaignStatus ? (
-                        <Tooltip title={row.campaignErrorMsg ?? row.campaignStatus} placement="top">
-                          <Chip
-                            label={STATUS_CONFIG[row.campaignStatus]?.label ?? row.campaignStatus}
-                            color={STATUS_CONFIG[row.campaignStatus]?.color ?? 'default'}
-                            icon={STATUS_CONFIG[row.campaignStatus]?.icon as any}
-                            size="small"
-                            sx={{ fontWeight: 600, fontSize: 11 }}
-                          />
-                        </Tooltip>
-                      ) : (
-                        <Typography variant="caption" color="text.disabled">–</Typography>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Tooltip title={row.phoneValidationReason ?? ''} placement="top">
-                        <Box display="flex" alignItems="center" gap={0.5}>
-                          {phoneValidIcon}
-                          <Typography variant="caption" color="text.secondary">
-                            {row.isPhoneValid === true  ? 'Válido' :
-                             row.isPhoneValid === false ? 'Inválido' : 'Desconocido'}
-                          </Typography>
-                        </Box>
+              pageRows.map((row) => (
+                <TableRow key={row.participantId}
+hover
+sx={{ '&:last-child td': { border: 0 } }}>
+                  <TableCell>
+                    <Typography variant="body2"
+fontFamily="monospace"
+fontWeight={600}>
+                      {row.phone}
+                    </Typography>
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2">{row.cashierName}</Typography>
+                  </TableCell>
+                  <TableCell>
+                    <StatusChip status={row.smsStatus in SMS_STATUS ? row.smsStatus : 'no_sms'} />
+                  </TableCell>
+                  <TableCell>
+                    {row.campaignStatus ? (
+                      <Tooltip title={row.campaignErrorMsg ?? ''}
+placement="top">
+                        <span>
+                          <StatusChip status={row.campaignStatus} />
+                        </span>
                       </Tooltip>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="caption" color="text.secondary">
-                        {row.registeredAt
-                          ? format(new Date(row.registeredAt), 'MM/dd/yy HH:mm')
-                          : '–'}
+                    ) : (
+                      <Typography variant="caption"
+color="text.disabled">
+                        –
                       </Typography>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <PhoneValidity row={row} />
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="caption"
+color="text.secondary">
+                      {row.registeredAt ? format(new Date(row.registeredAt), 'dd/MM/yy HH:mm') : '–'}
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ))
             )}
           </TableBody>
         </Table>
         <TablePagination
           component="div"
           count={filtered.length}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          onPageChange={(_, p) => setPage(p)}
-          rowsPerPageOptions={[25]}
+          page={safePage}
+          rowsPerPage={ROWS_PER_PAGE}
+          onPageChange={(_, next) => setPage(next)}
+          rowsPerPageOptions={[ROWS_PER_PAGE]}
           labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
           sx={{ borderTop: '1px solid', borderColor: 'divider' }}
         />

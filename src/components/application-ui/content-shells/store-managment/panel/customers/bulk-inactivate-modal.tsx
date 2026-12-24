@@ -1,6 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import { ExcelCustomerDropzone, type ParsedCustomer } from '@/components/shared/ExcelCustomerDropzone';
+import { customerClient, type BulkPhonesMode } from '@/services/customerService';
+import {
+  CheckCircleOutlineRounded,
+  CloseRounded,
+  DeleteSweepRounded,
+  PreviewRounded,
+} from '@mui/icons-material';
 import {
   Alert,
   alpha,
@@ -15,153 +22,118 @@ import {
   FormControl,
   FormControlLabel,
   IconButton,
+  LinearProgress,
   Radio,
   RadioGroup,
   Stack,
   Typography,
   useTheme,
-  LinearProgress,
 } from '@mui/material';
-import {
-  CloseRounded,
-  DeleteSweepRounded,
-  PreviewRounded,
-  CheckCircleOutlineRounded } from '@mui/icons-material';
-import { customerClient } from '@/services/customerService';
-import { ExcelCustomerDropzone, ParsedCustomer } from '@/components/shared/ExcelCustomerDropzone';
+import { useState } from 'react';
+import { useDryRunFlow } from './use-dry-run-flow';
 
 interface BulkInactivateModalProps {
-  open: boolean;
   onClose: () => void;
   storeId: string;
   storeName?: string;
-  onSuccess?: () => void;
 }
 
-interface BulkInactivateResult {
-  dryRun: boolean;
-  mode: string;
-  inputCount: number;
-  matchedCount?: number;
-  toActivateCount?: number;
-  toDeactivateCount?: number;
-  activatedCount?: number;
-  deactivatedCount?: number;
-  preview?: Array<{ phone: string; action: string }>;
-  previewActivate?: string[];
-  previewDeactivate?: string[];
+const MODES: {
+  value: BulkPhonesMode;
+  color: 'error' | 'success' | 'primary';
+  title: string;
+  help: React.ReactNode;
+}[] = [
+  {
+    value: 'inactivate_uploaded',
+    color: 'error',
+    title: 'Opción A: Inactivar los del archivo',
+    help: 'Inactiva los teléfonos del archivo que existan en esta tienda. El resto queda igual.',
+  },
+  {
+    value: 'activate_uploaded',
+    color: 'success',
+    title: 'Opción B: Activar los del archivo',
+    help: 'Activa los teléfonos del archivo que existan en esta tienda. El resto queda igual. Quien respondió STOP no se activa.',
+  },
+  {
+    value: 'keep_uploaded_active',
+    color: 'primary',
+    title: 'Opción C: Dejar activos sólo los del archivo',
+    help: (
+      <>
+        Activa los teléfonos del archivo e <strong>INACTIVA A TODOS LOS DEMÁS</strong> clientes de
+        esta tienda. Quien respondió STOP no se activa.
+      </>
+    ),
+  },
+];
+
+function PhoneSample({ title, phones, color }: { title: string; phones: string[]; color?: string }) {
+  if (!phones.length) return null;
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5, maxHeight: 150, overflow: 'auto' }}>
+      <Typography variant="caption"
+fontWeight={700}
+color="text.secondary"
+display="block"
+mb={0.5}>
+        {title}
+      </Typography>
+      <Stack spacing={0.5}>
+        {phones.map((ph) => (
+          <Typography key={ph}
+variant="body2"
+fontFamily="monospace"
+color={color}>
+            • {ph}
+          </Typography>
+        ))}
+      </Stack>
+    </Box>
+  );
 }
 
-export default function BulkInactivateModal({
-  open,
-  onClose,
-  storeId,
-  storeName,
-  onSuccess,
-}: BulkInactivateModalProps) {
+/**
+ * Activa o inactiva en lote a partir de un archivo de teléfonos: archivo + regla → vista
+ * previa con conteos → confirmar. Se monta sólo mientras está abierto.
+ */
+export default function BulkInactivateModal({ onClose, storeId, storeName }: BulkInactivateModalProps) {
   const theme = useTheme();
-
-  // States
-  const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [parsedData, setParsedData] = useState<ParsedCustomer[] | null>(null);
-  const [mode, setMode] = useState<'inactivate_uploaded' | 'activate_uploaded' | 'keep_uploaded_active'>('inactivate_uploaded');
-  const [previewResult, setPreviewResult] = useState<BulkInactivateResult | null>(null);
-  const [execResult, setExecResult] = useState<BulkInactivateResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState<'upload' | 'preview' | 'done'>('upload');
+  const [mode, setMode] = useState<BulkPhonesMode>('inactivate_uploaded');
 
-  React.useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (loading) {
-      setProgress(0);
-      interval = setInterval(() => {
-        setProgress((prev) => {
-          if (prev >= 95) {
-            return 95;
-          }
-          const stepVal = Math.max(1, Math.floor((100 - prev) / 8));
-          return prev + stepVal;
-        });
-      }, 150);
-    } else {
-      setProgress(100);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [loading]);
-
-  const reset = () => {
-    setParsedData(null);
-    setPreviewResult(null);
-    setExecResult(null);
-    setError(null);
-    setProgress(0);
-    setStep('upload');
-    setMode('inactivate_uploaded');
-  };
-
-  const handleClose = () => {
-    if (loading) return;
-    reset();
-    onClose();
-  };
-
-  // Step 1: Dry run (preview)
-  const handlePreview = async () => {
-    if (!parsedData || parsedData.length === 0) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const phones = parsedData.map(c => c.phone);
-      const data = await customerClient.bulkInactivatePhones({
+  const { step, previewResult, execResult, loading, error, runPreview, execute, back } = useDryRunFlow({
+    storeId,
+    run: (dryRun) =>
+      customerClient.bulkInactivatePhones({
         storeId,
-        phones,
+        phones: (parsedData ?? []).map((c) => c.phone),
         mode,
-        dryRun: true,
-      });
-      setPreviewResult(data);
-      setStep('preview');
-    } catch (err: any) {
-      setError(err?.response?.data?.error || 'Error al obtener vista previa en lote.');
-    } finally {
-      setLoading(false);
-    }
-  };
+        dryRun,
+      }),
+    previewError: 'No se pudo obtener la vista previa.',
+    applyError: 'No se pudo aplicar el cambio.',
+  });
 
-  // Step 2: Execute (dryRun: false)
-  const handleExecute = async () => {
-    if (!parsedData || parsedData.length === 0) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const phones = parsedData.map(c => c.phone);
-      const data = await customerClient.bulkInactivatePhones({
-        storeId,
-        phones,
-        mode,
-        dryRun: false,
-      });
-      setExecResult(data);
-      setStep('done');
-      onSuccess?.();
-    } catch (err: any) {
-      setError(err?.response?.data?.error || 'Error al ejecutar el lote.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const isActivate = mode === 'activate_uploaded';
+  const isExclusive = mode === 'keep_uploaded_active';
+  const color = MODES.find((m) => m.value === mode)?.color ?? 'error';
 
-  // Modos que actúan solo sobre los "encontrados" del archivo (activar o inactivar).
-  const isActivateFound = mode === 'activate_uploaded';
-  const isFoundMode = mode === 'inactivate_uploaded' || mode === 'activate_uploaded';
-  const foundColor = isActivateFound ? 'success' : mode === 'keep_uploaded_active' ? 'primary' : 'error';
+  const matched = previewResult?.matchedCount ?? 0;
+  const toActivate = previewResult?.toActivateCount ?? 0;
+  const toDeactivate = previewResult?.toDeactivateCount ?? 0;
+  const skippedOptOut = previewResult?.skippedOptOut ?? 0;
+  // Sin coincidencias no hay nada que confirmar: antes el botón decía "Inactivar 0 números".
+  const nothingToDo = isExclusive ? toActivate + toDeactivate === 0 : matched === 0;
+  const confirmLabel = isExclusive
+    ? `Inactivar ${toDeactivate} y dejar activos ${toActivate}`
+    : `${isActivate ? 'Activar' : 'Inactivar'} ${matched} números`;
 
   return (
     <Dialog
-      open={open}
-      onClose={handleClose}
+      open
+      onClose={loading ? undefined : onClose}
       maxWidth="sm"
       fullWidth
       PaperProps={{
@@ -173,9 +145,10 @@ export default function BulkInactivateModal({
         },
       }}
     >
-      {/* ─── Header ─── */}
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1.5}>
           <Box
             sx={{
               width: 40,
@@ -187,17 +160,22 @@ export default function BulkInactivateModal({
               background: `linear-gradient(135deg, ${theme.palette.error.dark} 0%, ${theme.palette.error.main} 100%)`,
             }}
           >
-            <DeleteSweepRounded sx={{ color: 'white', fontSize: 20 }} />
+            <DeleteSweepRounded sx={{ color: 'common.white', fontSize: 20 }} />
           </Box>
           <Box flex={1}>
-            <Typography variant="h6" fontWeight={700}>
-              Inactivación / Activación Masiva
+            <Typography variant="h6"
+fontWeight={700}>
+              Inactivar / activar por archivo
             </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {storeName || storeId}: Modificación de estado de clientes en lotes
+            <Typography variant="caption"
+color="text.secondary">
+              {storeName || storeId}: cambia el estado de muchos clientes a la vez
             </Typography>
           </Box>
-          <IconButton size="small" onClick={handleClose} disabled={loading}>
+          <IconButton size="small"
+onClick={onClose}
+disabled={loading}
+aria-label="Cerrar">
             <CloseRounded />
           </IconButton>
         </Stack>
@@ -206,16 +184,11 @@ export default function BulkInactivateModal({
       <Divider />
 
       <DialogContent sx={{ pt: 2.5, minHeight: 280 }}>
-        {loading && (
-          <Box sx={{ width: '100%', mb: 2.5 }}>
-            <LinearProgress variant="determinate" value={progress} color={foundColor} sx={{ height: 6, borderRadius: 3 }} />
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block', textAlign: 'right', fontWeight: 600 }}>
-              Procesando... {progress}%
-            </Typography>
-          </Box>
-        )}
-        {/* ─── Step 1: Upload & Mode ─── */}
-        {step === 'upload' && (
+        {loading && <LinearProgress color={color}
+sx={{ mb: 2.5, height: 6, borderRadius: 3 }} />}
+
+        {/* ─── Paso 1: archivo y regla ─── */}
+        {step === 'form' && (
           <Stack spacing={3}>
             <ExcelCustomerDropzone
               onExtracted={(data) => setParsedData(data.length > 0 ? data : null)}
@@ -223,82 +196,71 @@ export default function BulkInactivateModal({
             />
 
             {parsedData && (
-              <Box 
-                sx={{ 
-                  p: 2, 
-                  borderRadius: 2, 
-                  border: `1px solid ${theme.palette.divider}`,
-                  bgcolor: alpha(theme.palette.action.hover, 0.02)
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: 2,
+                  border: 1,
+                  borderColor: 'divider',
+                  bgcolor: alpha(theme.palette.action.hover, 0.02),
                 }}
               >
-                <Typography variant="subtitle2" fontWeight={700} gutterBottom>
-                  Selecciona la regla de lote a aplicar:
+                <Typography variant="subtitle2"
+fontWeight={700}
+gutterBottom>
+                  ¿Qué quieres hacer con los números del archivo?
                 </Typography>
-                <FormControl component="fieldset" fullWidth>
-                  <RadioGroup
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value as any)}
-                  >
-                    <FormControlLabel
-                      value="inactivate_uploaded"
-                      control={<Radio color="error" />}
-                      label={
-                        <Box sx={{ my: 0.5 }}>
-                          <Typography variant="body2" fontWeight={600} color="error.dark">
-                            Opción A: Inactivar los encontrados
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            Desactiva los teléfonos del archivo que existan en esta tienda. El resto permanece sin cambios.
-                          </Typography>
-                        </Box>
-                      }
-                      sx={{ alignItems: 'flex-start', mb: 1.5 }}
-                    />
-                    <FormControlLabel
-                      value="activate_uploaded"
-                      control={<Radio color="success" />}
-                      label={
-                        <Box sx={{ my: 0.5 }}>
-                          <Typography variant="body2" fontWeight={600} color="success.dark">
-                            Opción B: Activar los encontrados
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            Activa los teléfonos del archivo que existan en esta tienda (si encontró 181, activa esos 181). El resto permanece sin cambios.
-                          </Typography>
-                        </Box>
-                      }
-                      sx={{ alignItems: 'flex-start', mb: 1.5 }}
-                    />
-                    <FormControlLabel
-                      value="keep_uploaded_active"
-                      control={<Radio color="primary" />}
-                      label={
-                        <Box sx={{ my: 0.5 }}>
-                          <Typography variant="body2" fontWeight={600} color="primary.dark">
-                            Opción C: Mantener activos los cargados e inactivar los demás
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            Activa los teléfonos del archivo y <strong>INACTIVA TODOS LOS DEMÁS</strong> clientes en esta tienda.
-                          </Typography>
-                        </Box>
-                      }
-                      sx={{ alignItems: 'flex-start' }}
-                    />
+                <FormControl component="fieldset"
+fullWidth>
+                  <RadioGroup value={mode}
+onChange={(e) => setMode(e.target.value as BulkPhonesMode)}>
+                    {MODES.map((m) => (
+                      <FormControlLabel
+                        key={m.value}
+                        value={m.value}
+                        control={<Radio color={m.color} />}
+                        label={
+                          <Box sx={{ my: 0.5 }}>
+                            <Typography variant="body2"
+fontWeight={600}
+color={`${m.color}.dark`}>
+                              {m.title}
+                            </Typography>
+                            <Typography variant="caption"
+color="text.secondary"
+display="block">
+                              {m.help}
+                            </Typography>
+                          </Box>
+                        }
+                        sx={{ alignItems: 'flex-start', mb: 1 }}
+                      />
+                    ))}
                   </RadioGroup>
                 </FormControl>
+                <Typography variant="caption"
+color="text.secondary"
+display="block"
+mt={0.5}>
+                  El estado es del número: activar o inactivar aquí aplica en todas las tiendas donde
+                  está registrado.
+                </Typography>
               </Box>
             )}
 
             {error && (
-              <Alert severity="error" sx={{ borderRadius: 2 }}>
+              <Alert severity="error"
+sx={{ borderRadius: 2 }}>
                 {error}
               </Alert>
             )}
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="outlined"
-                onClick={handleClose}
+                onClick={onClose}
                 disabled={loading}
                 sx={{ borderRadius: 2, textTransform: 'none' }}
               >
@@ -306,17 +268,12 @@ export default function BulkInactivateModal({
               </Button>
               <Button
                 variant="contained"
-                color={foundColor}
-                onClick={handlePreview}
+                color={color}
+                onClick={runPreview}
                 disabled={loading || !parsedData}
-                startIcon={
-                  loading ? <CircularProgress size={16} color="inherit" /> : <PreviewRounded />
-                }
-                sx={{
-                  borderRadius: 2,
-                  textTransform: 'none',
-                  px: 3,
-                }}
+                startIcon={loading ? <CircularProgress size={16}
+color="inherit" /> : <PreviewRounded />}
+                sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
               >
                 {loading ? 'Analizando...' : 'Obtener vista previa'}
               </Button>
@@ -324,101 +281,87 @@ export default function BulkInactivateModal({
           </Stack>
         )}
 
-        {/* ─── Step 2: Preview ─── */}
+        {/* ─── Paso 2: vista previa ─── */}
         {step === 'preview' && previewResult && (
           <Stack spacing={2.5}>
-            <Alert severity="warning" sx={{ borderRadius: 2 }}>
-              <strong>Confirmación del Lote (Dry Run).</strong> Revisa las estadísticas y confirma para aplicar los cambios a la base de datos.
+            <Alert severity="warning"
+sx={{ borderRadius: 2 }}>
+              <strong>Vista previa.</strong> Aún no se ha cambiado nada. Revisa los números y
+              confirma para aplicar.
             </Alert>
 
-            {/* Stats */}
-            <Stack direction="row" spacing={1.5} flexWrap="wrap" gap={1}>
-              <Chip
-                label={`${previewResult.inputCount} números cargados`}
-                color="default"
-                variant="outlined"
-                size="small"
-              />
-              {isFoundMode ? (
+            <Stack direction="row"
+flexWrap="wrap"
+gap={1}>
+              <Chip label={`${previewResult.inputCount} números en el archivo`}
+variant="outlined"
+size="small" />
+              {isExclusive ? (
+                <>
+                  <Chip label={`${toActivate} quedarán activos`}
+color="primary"
+variant="outlined"
+size="small" />
+                  <Chip label={`${toDeactivate} se inactivarán`}
+color="error"
+variant="filled"
+size="small" />
+                </>
+              ) : (
                 <Chip
-                  label={`${previewResult.matchedCount} encontrados que se ${isActivateFound ? 'activarán' : 'inactivarán'}`}
-                  color={isActivateFound ? 'success' : 'error'}
+                  label={`${matched} encontrados que se ${isActivate ? 'activarán' : 'inactivarán'}`}
+                  color={isActivate ? 'success' : 'error'}
                   variant="outlined"
                   size="small"
                 />
-              ) : (
-                <>
-                  <Chip
-                    label={`${previewResult.toActivateCount} se mantendrán activos`}
-                    color="primary"
-                    variant="outlined"
-                    size="small"
-                  />
-                  <Chip
-                    label={`${previewResult.toDeactivateCount} se inactivarán`}
-                    color="error"
-                    variant="filled"
-                    size="small"
-                  />
-                </>
+              )}
+              {skippedOptOut > 0 && (
+                <Chip
+                  label={`${skippedOptOut} con baja por STOP (no se activan)`}
+                  color="error"
+                  variant="outlined"
+                  size="small"
+                />
               )}
             </Stack>
 
-            {/* Preview tables */}
-            {isFoundMode && previewResult.preview && previewResult.preview.length > 0 && (
-              <Box sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 2, p: 1.5, maxHeight: 150, overflow: 'auto' }}>
-                <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" mb={1}>
-                  Muestra de números a {isActivateFound ? 'activar' : 'inactivar'}:
-                </Typography>
-                <Stack spacing={0.5}>
-                  {previewResult.preview.map((p, i) => (
-                    <Typography key={p.phone} variant="body2" fontFamily="monospace">
-                      • {p.phone}
-                    </Typography>
-                  ))}
-                </Stack>
-              </Box>
+            {nothingToDo && (
+              <Alert severity="info"
+sx={{ borderRadius: 2 }}>
+                Ningún número del archivo coincide con clientes de esta tienda. No hay nada que aplicar.
+              </Alert>
             )}
 
-            {mode === 'keep_uploaded_active' && (
+            {isExclusive ? (
               <Stack spacing={1.5}>
-                {previewResult.previewActivate && previewResult.previewActivate.length > 0 && (
-                  <Box sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 2, p: 1.5, maxHeight: 100, overflow: 'auto' }}>
-                    <Typography variant="caption" fontWeight={700} color="primary.dark" display="block" mb={0.5}>
-                      Muestra de números que quedarán activos:
-                    </Typography>
-                    <Stack spacing={0.5}>
-                      {previewResult.previewActivate.map((ph, i) => (
-                        <Typography key={ph} variant="body2" fontFamily="monospace">• {ph}</Typography>
-                      ))}
-                    </Stack>
-                  </Box>
-                )}
-                {previewResult.previewDeactivate && previewResult.previewDeactivate.length > 0 && (
-                  <Box sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 2, p: 1.5, maxHeight: 100, overflow: 'auto' }}>
-                    <Typography variant="caption" fontWeight={700} color="error.dark" display="block" mb={0.5}>
-                      Muestra de números que se inactivarán:
-                    </Typography>
-                    <Stack spacing={0.5}>
-                      {previewResult.previewDeactivate.map((ph, i) => (
-                        <Typography key={ph} variant="body2" fontFamily="monospace" color="error.main">• {ph}</Typography>
-                      ))}
-                    </Stack>
-                  </Box>
-                )}
+                <PhoneSample title="Muestra de números que quedarán activos:"
+phones={previewResult.previewActivate ?? []} />
+                <PhoneSample
+                  title="Muestra de números que se inactivarán:"
+                  phones={previewResult.previewDeactivate ?? []}
+                  color="error.main"
+                />
               </Stack>
+            ) : (
+              <PhoneSample
+                title={`Muestra de números a ${isActivate ? 'activar' : 'inactivar'}:`}
+                phones={(previewResult.preview ?? []).map((p) => p.phone)}
+              />
             )}
 
             {error && (
-              <Alert severity="error" sx={{ borderRadius: 2 }}>
+              <Alert severity="error"
+sx={{ borderRadius: 2 }}>
                 {error}
               </Alert>
             )}
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="outlined"
-                onClick={() => { setStep('upload'); setPreviewResult(null); }}
+                onClick={back}
                 disabled={loading}
                 sx={{ borderRadius: 2, textTransform: 'none' }}
               >
@@ -426,77 +369,71 @@ export default function BulkInactivateModal({
               </Button>
               <Button
                 variant="contained"
-                color={foundColor}
-                onClick={handleExecute}
-                disabled={loading}
+                color={color}
+                onClick={execute}
+                disabled={loading || nothingToDo}
                 startIcon={
-                  loading ? <CircularProgress size={16} color="inherit" /> : (isActivateFound ? <CheckCircleOutlineRounded /> : <DeleteSweepRounded />)
+                  loading ? (
+                    <CircularProgress size={16}
+color="inherit" />
+                  ) : isActivate ? (
+                    <CheckCircleOutlineRounded />
+                  ) : (
+                    <DeleteSweepRounded />
+                  )
                 }
-                sx={{
-                  borderRadius: 2,
-                  textTransform: 'none',
-                  px: 3,
-                }}
+                sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
               >
-                {loading
-                  ? 'Procesando...'
-                  : isFoundMode
-                  ? `${isActivateFound ? 'Activar' : 'Inactivar'} ${previewResult.matchedCount} números`
-                  : `Ejecutar reemplazo de estado`
-                }
+                {loading ? 'Aplicando...' : confirmLabel}
               </Button>
             </Stack>
           </Stack>
         )}
 
-        {/* ─── Step 3: Done ─── */}
+        {/* ─── Paso 3: resultado ─── */}
         {step === 'done' && execResult && (
           <Stack spacing={2.5}>
-            <Alert
-              severity="success"
-              icon={<CheckCircleOutlineRounded />}
-              sx={{ borderRadius: 2 }}
-            >
-              <strong>¡Lote procesado exitosamente!</strong>
+            <Alert severity="success"
+icon={<CheckCircleOutlineRounded />}
+sx={{ borderRadius: 2 }}>
+              <strong>Cambio aplicado.</strong>
             </Alert>
 
-            <Stack direction="row" spacing={2} flexWrap="wrap">
-              {isActivateFound ? (
+            <Stack direction="row"
+flexWrap="wrap"
+gap={1}>
+              {(isActivate || isExclusive) && (
                 <Chip
                   label={`${execResult.activatedCount || 0} activados`}
-                  color="success"
+                  color={isActivate ? 'success' : 'primary'}
                   variant="filled"
                   size="small"
                 />
-              ) : mode === 'inactivate_uploaded' ? (
+              )}
+              {!isActivate && (
                 <Chip
-                  label={`${execResult.deactivatedCount || 0} desactivados`}
+                  label={`${execResult.deactivatedCount || 0} inactivados`}
                   color="error"
                   variant="filled"
                   size="small"
                 />
-              ) : (
-                <>
-                  <Chip
-                    label={`${execResult.activatedCount || 0} activados`}
-                    color="primary"
-                    variant="filled"
-                    size="small"
-                  />
-                  <Chip
-                    label={`${execResult.deactivatedCount || 0} desactivados`}
-                    color="error"
-                    variant="filled"
-                    size="small"
-                  />
-                </>
+              )}
+              {(execResult.skippedOptOut ?? 0) > 0 && (
+                <Chip
+                  label={`${execResult.skippedOptOut} con baja por STOP sin activar`}
+                  color="error"
+                  variant="outlined"
+                  size="small"
+                />
               )}
             </Stack>
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="contained"
-                onClick={handleClose}
+                onClick={onClose}
                 sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
               >
                 Cerrar

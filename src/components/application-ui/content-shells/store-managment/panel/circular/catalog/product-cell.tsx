@@ -6,9 +6,10 @@
 import type { StoreProduct } from '@/services/circular';
 import { Chip, Stack, TableCell, TextField, Tooltip } from '@mui/material';
 import { cell, fmtDate } from '../shared';
-import { miniChip, sourceTag, type ProductPatch } from './constants';
+import { miniChip, sourceTag, type PatchFn, type Revert } from './constants';
 
-/** Campo de texto que guarda al salir si cambió. */
+/** Campo de texto que guarda al salir si cambió. `onSave` recibe cómo deshacer lo escrito:
+ *  quien guarda lo llama si el servidor rechaza el cambio. */
 export function BlurField({
   value,
   placeholder,
@@ -24,7 +25,7 @@ export function BlurField({
   value: string;
   placeholder?: string;
   ariaLabel: string;
-  onSave: (v: string) => void;
+  onSave: (v: string, revert: Revert) => void;
   allowEmpty?: boolean;
   bold?: boolean;
   fullWidth?: boolean;
@@ -76,9 +77,13 @@ export function BlurField({
         }
       }}
       onBlur={(e) => {
-        const v = e.target.value.trim();
-        if ((allowEmpty || v) && v !== value) onSave(v);
-        else if (!allowEmpty && !v) e.target.value = value;
+        const el = e.target;
+        const v = el.value.trim();
+        if ((allowEmpty || v) && v !== value)
+          onSave(v, () => {
+            el.value = value;
+          });
+        else if (!allowEmpty && !v) el.value = value;
       }}
     />
   );
@@ -109,7 +114,7 @@ export function ProductCell({
   onPatch,
 }: {
   p: StoreProduct;
-  onPatch: (id: string, body: ProductPatch) => void;
+  onPatch: PatchFn;
 }) {
   const source = p.source ? sourceTag(p.source) : null;
   return (
@@ -123,7 +128,7 @@ export function ProductCell({
         value={p.name}
         ariaLabel="Nombre del producto"
         allowEmpty={false}
-        onSave={(name) => onPatch(p._id, { name })}
+        onSave={(name, revert) => onPatch(p._id, { name }, revert)}
       />
       {/* Marca y tamaño: la IA los lee mal seguido. */}
       <Stack
@@ -137,7 +142,7 @@ export function ProductCell({
           ariaLabel="Marca"
           width={96}
           tip="Marca tal como sale en el flyer (Goya, Mazola…)"
-          onSave={(brand) => onPatch(p._id, { brand })}
+          onSave={(brand, revert) => onPatch(p._id, { brand }, revert)}
         />
         <BlurField
           value={p.size ?? ''}
@@ -145,7 +150,7 @@ export function ProductCell({
           ariaLabel="Tamaño"
           width={88}
           tip="Tamaño o peso del paquete (16 oz, 1 gal, 5 lb)"
-          onSave={(size) => onPatch(p._id, { size })}
+          onSave={(size, revert) => onPatch(p._id, { size }, revert)}
         />
       </Stack>
       {/* Letra chica del flyer, editable: lo que el cliente reclama en la caja si no sale
@@ -163,7 +168,7 @@ export function ProductCell({
           ariaLabel="Letra chica"
           width={104}
           tip='Condición de la oferta que imprime el flyer: "2 for $5", "with $20 purchase", "limit 1"'
-          onSave={(offerCondition) => onPatch(p._id, { offerCondition })}
+          onSave={(offerCondition, revert) => onPatch(p._id, { offerCondition }, revert)}
         />
         <BlurField
           value={p.packQty && p.packQty > 1 ? `${p.packQty} ${p.packUnit || ''}`.trim() : ''}
@@ -171,7 +176,7 @@ export function ProductCell({
           ariaLabel="Sólo por caja"
           width={72}
           tip='Sólo se vende por caja: escribe cuánto trae ("15 lb", "12 un"). Vacío = suelto'
-          onSave={(v) => onPatch(p._id, parsePack(v))}
+          onSave={(v, revert) => onPatch(p._id, parsePack(v), revert)}
         />
         <BlurField
           value={p.maxPerCustomer ? String(p.maxPerCustomer) : ''}
@@ -179,7 +184,7 @@ export function ProductCell({
           ariaLabel="Máximo por cliente"
           width={56}
           tip="Máximo por cliente (limit). Vacío = sin límite"
-          onSave={(v) => onPatch(p._id, { maxPerCustomer: parseLimit(v) })}
+          onSave={(v, revert) => onPatch(p._id, { maxPerCustomer: parseLimit(v) }, revert)}
         />
         <Tooltip
           enterDelay={400}
@@ -214,7 +219,7 @@ export function ProductCell({
           ariaLabel="Departamento"
           width={110}
           tip="Sección del flyer con las palabras de la tienda (Meat, Produce, Deli…)"
-          onSave={(department) => onPatch(p._id, { department })}
+          onSave={(department, revert) => onPatch(p._id, { department }, revert)}
         />
         {/* Tag de origen: flyer de campaña / circular / manual. */}
         {source && (

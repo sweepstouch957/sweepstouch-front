@@ -79,7 +79,10 @@ function StatTile({
       transition: 'transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease',
       '&:hover': { borderColor: alpha(color, 0.5), transform: 'translateY(-2px)', bgcolor: alpha(color, isDark ? 0.12 : 0.08) },
     }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2}>
+      <Stack direction="row"
+alignItems="center"
+justifyContent="space-between"
+mb={2}>
         <Box sx={{ width: 36, height: 36, borderRadius: 2, bgcolor: alpha(color, isDark ? 0.22 : 0.14), display: 'flex', alignItems: 'center', justifyContent: 'center', color }}>
           {icon}
         </Box>
@@ -90,7 +93,8 @@ function StatTile({
         )}
       </Stack>
       {loading ? (
-        <Skeleton height={38} sx={{ borderRadius: 1, mb: 0.75 }} />
+        <Skeleton height={38}
+sx={{ borderRadius: 1, mb: 0.75 }} />
       ) : (
         <Typography sx={{ fontSize: 32, fontWeight: 900, lineHeight: 1.1, color, fontVariantNumeric: 'tabular-nums', letterSpacing: '-1px', mb: 0.5 }}>
           {isCurrency
@@ -112,20 +116,30 @@ function DeliveryBar({ stats, accentColor, fetching }: { stats: OptinGlobalStats
   if (stats.total === 0) return null;
   return (
     <Box sx={{ borderRadius: 2.5, border: `1px solid ${alpha(accentColor, isDark ? 0.18 : 0.14)}`, bgcolor: alpha(accentColor, isDark ? 0.04 : 0.025), p: 2, mb: 2 }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1.25}>
-        <Stack direction="row" alignItems="center" spacing={1}>
+      <Stack direction="row"
+alignItems="center"
+justifyContent="space-between"
+mb={1.25}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1}>
           <SmsRoundedIcon sx={{ fontSize: 14, color: accentColor }} />
           <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.secondary' }}>Tasa de entrega global</Typography>
         </Stack>
-        <Stack direction="row" alignItems="center" spacing={1}>
-          {fetching && <CircularProgress size={11} sx={{ color: accentColor }} />}
+        <Stack direction="row"
+alignItems="center"
+spacing={1}>
+          {fetching && <CircularProgress size={11}
+sx={{ color: accentColor }} />}
           <Typography sx={{ fontSize: 15, fontWeight: 900, color: accentColor, fontVariantNumeric: 'tabular-nums' }}>{stats.sentRate}%</Typography>
         </Stack>
       </Stack>
       <Box sx={{ position: 'relative', height: 6, borderRadius: 3, bgcolor: tint(theme, 'error', 0.12), overflow: 'hidden' }}>
         <Box sx={{ position: 'absolute', inset: 0, right: `${100 - stats.sentRate}%`, bgcolor: accentColor, borderRadius: 3, transition: 'right 0.9s cubic-bezier(0.4, 0, 0.2, 1)' }} />
       </Box>
-      <Stack direction="row" justifyContent="space-between" mt={0.75}>
+      <Stack direction="row"
+justifyContent="space-between"
+mt={0.75}>
         <Typography sx={{ fontSize: 10, color: 'text.disabled', fontVariantNumeric: 'tabular-nums' }}>{stats.sent.toLocaleString()} enviados</Typography>
         <Typography sx={{ fontSize: 10, color: 'text.disabled', fontVariantNumeric: 'tabular-nums' }}>{stats.skipped.toLocaleString()} omitidos</Typography>
       </Stack>
@@ -163,13 +177,20 @@ function StoreTableRow({ row, accentColor, onNavigate }: { row: StoreRow; accent
   const barColor = row.sentRate >= 70 ? success.main : row.sentRate >= 40 ? warning.main : error.main;
 
   return (
-    <TableRow hover sx={{ cursor: 'pointer', transition: 'background-color 0.12s', '&:hover': { bgcolor: alpha(accentColor, isDark ? 0.055 : 0.04) }, '&:hover .row-reveal': { opacity: 1 } }} onClick={() => onNavigate(row.id)}>
+    <TableRow hover
+sx={{ cursor: 'pointer', transition: 'background-color 0.12s', '&:hover': { bgcolor: alpha(accentColor, isDark ? 0.055 : 0.04) }, '&:hover .row-reveal': { opacity: 1 } }}
+onClick={() => onNavigate(row.id)}>
       <TableCell sx={{ py: 1.5, pl: 2, pr: 1 }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1.5}>
           <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: row.loading ? alpha(theme.palette.text.disabled, 0.4) : dotColor, flexShrink: 0, transition: 'background-color 0.3s' }} />
           <Box>
             <Typography sx={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3 }}>{row.name}</Typography>
-            <Stack direction="row" alignItems="center" spacing={0.75} mt={0.3}>
+            <Stack direction="row"
+alignItems="center"
+spacing={0.75}
+mt={0.3}>
               <ProviderChip provider={row.provider} />
               {row.type && <Typography sx={{ fontSize: 9, fontWeight: 600, color: 'text.disabled', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{row.type}</Typography>}
             </Stack>
@@ -177,27 +198,38 @@ function StoreTableRow({ row, accentColor, onNavigate }: { row: StoreRow; accent
         </Stack>
       </TableCell>
 
-      <TableCell align="right" sx={{ py: 1.5 }}>
-        {row.loading ? <Skeleton width={36} sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'success.main', fontVariantNumeric: 'tabular-nums' }}>{row.sent.toLocaleString()}</Typography>}
+      <TableCell align="right"
+sx={{ py: 1.5 }}>
+        {row.loading ? <Skeleton width={36}
+sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'success.main', fontVariantNumeric: 'tabular-nums' }}>{row.sent.toLocaleString()}</Typography>}
       </TableCell>
 
-      <TableCell align="right" sx={{ py: 1.5 }}>
-        {row.loading ? <Skeleton width={36} sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{row.skipped.toLocaleString()}</Typography>}
+      <TableCell align="right"
+sx={{ py: 1.5 }}>
+        {row.loading ? <Skeleton width={36}
+sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{row.skipped.toLocaleString()}</Typography>}
       </TableCell>
 
-      <TableCell align="right" sx={{ py: 1.5 }}>
-        {row.loading ? <Skeleton width={36} sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{row.total.toLocaleString()}</Typography>}
+      <TableCell align="right"
+sx={{ py: 1.5 }}>
+        {row.loading ? <Skeleton width={36}
+sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{row.total.toLocaleString()}</Typography>}
       </TableCell>
 
-      <TableCell align="right" sx={{ py: 1.5 }}>
-        {row.loading ? <Skeleton width={52} sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 900, color: costColor, fontVariantNumeric: 'tabular-nums' }}>${row.cost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Typography>}
+      <TableCell align="right"
+sx={{ py: 1.5 }}>
+        {row.loading ? <Skeleton width={52}
+sx={{ ml: 'auto' }} /> : <Typography sx={{ fontSize: 13, fontWeight: 900, color: costColor, fontVariantNumeric: 'tabular-nums' }}>${row.cost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Typography>}
       </TableCell>
 
-      <TableCell align="right" sx={{ py: 1.5 }}>
+      <TableCell align="right"
+sx={{ py: 1.5 }}>
         {row.loading ? (
-          <Skeleton width={40} sx={{ ml: 'auto' }} />
+          <Skeleton width={40}
+sx={{ ml: 'auto' }} />
         ) : row.total > 0 ? (
-          <Stack alignItems="flex-end" spacing={0.5}>
+          <Stack alignItems="flex-end"
+spacing={0.5}>
             <Typography sx={{ fontSize: 11, fontWeight: 800, color: barColor, fontVariantNumeric: 'tabular-nums' }}>{row.sentRate}%</Typography>
             <Box sx={{ width: 52, height: 4, borderRadius: 2, bgcolor: tint(theme, 'error', 0.12), overflow: 'hidden' }}>
               <Box sx={{ height: '100%', borderRadius: 2, width: `${row.sentRate}%`, bgcolor: barColor, transition: 'width 0.6s cubic-bezier(0.4,0,0.2,1)' }} />
@@ -208,9 +240,15 @@ function StoreTableRow({ row, accentColor, onNavigate }: { row: StoreRow; accent
         )}
       </TableCell>
 
-      <TableCell align="center" sx={{ py: 1.5, px: 1, width: 44 }}>
-        <Tooltip title="Ver tienda" placement="left" arrow>
-          <IconButton size="small" className="row-reveal" sx={{ opacity: 0, transition: 'opacity 0.12s', color: accentColor, p: 0.5 }} onClick={(e) => { e.stopPropagation(); onNavigate(row.id); }}>
+      <TableCell align="center"
+sx={{ py: 1.5, px: 1, width: 44 }}>
+        <Tooltip title="Ver tienda"
+placement="left"
+arrow>
+          <IconButton size="small"
+className="row-reveal"
+sx={{ opacity: 0, transition: 'opacity 0.12s', color: accentColor, p: 0.5 }}
+onClick={(e) => { e.stopPropagation(); onNavigate(row.id); }}>
             <OpenInNewRoundedIcon sx={{ fontSize: 15 }} />
           </IconButton>
         </Tooltip>
@@ -302,18 +340,31 @@ export default function OptinMmsGlobalPage() {
         title="Opt-in MMS"
         description={`Cargo automático de confirmación por registro de sorteo · $${OPTIN_PRICE}/msg`}
         actions={
-          <Chip label={periodLabel} size="small" sx={{ fontWeight: 700, fontSize: 12, bgcolor: alpha(primary, 0.08), color: primary, border: `1px solid ${alpha(primary, 0.2)}` }} />
+          <Chip label={periodLabel}
+size="small"
+sx={{ fontWeight: 700, fontSize: 12, bgcolor: alpha(primary, 0.08), color: primary, border: `1px solid ${alpha(primary, 0.2)}` }} />
         }
       />
 
       {/* ── Control bar ─────────────────────────────────────────────────── */}
       <Box sx={{ borderRadius: 3, border: `1px solid ${theme.palette.divider}`, bgcolor: alpha(isDark ? theme.palette.common.white : theme.palette.common.black, isDark ? 0.02 : 0.012), p: 2, mb: 2.5, mt: 0.5 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ xs: 'stretch', md: 'center' }} gap={1.5} flexWrap="wrap">
-          <Stack direction="row" alignItems="center" spacing={0.75} flexWrap="wrap" useFlexGap>
+        <Stack direction={{ xs: 'column', md: 'row' }}
+alignItems={{ xs: 'stretch', md: 'center' }}
+gap={1.5}
+flexWrap="wrap">
+          <Stack direction="row"
+alignItems="center"
+spacing={0.75}
+flexWrap="wrap"
+useFlexGap>
             {PRESETS.map((p) => {
               const isActive = activePreset === p.value;
               return (
-                <Chip key={p.value} label={p.label} size="small" onClick={() => applyPreset(p.value)} sx={{
+                <Chip key={p.value}
+label={p.label}
+size="small"
+onClick={() => applyPreset(p.value)}
+sx={{
                   fontSize: 12, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
                   bgcolor: isActive ? alpha(primary, isDark ? 0.2 : 0.1) : 'transparent',
                   color: isActive ? primary : 'text.secondary',
@@ -326,15 +377,28 @@ export default function OptinMmsGlobalPage() {
 
           <Box sx={{ flex: 1, display: { xs: 'none', md: 'block' } }} />
 
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <DatePicker label="Desde" value={startDate} onChange={(d) => { if (d) { setStartDate(d); setActivePreset('custom'); } }} maxDate={endDate}
+          <Stack direction="row"
+alignItems="center"
+spacing={1}>
+            <DatePicker label="Desde"
+value={startDate}
+onChange={(d) => { if (d) { setStartDate(d); setActivePreset('custom'); } }}
+maxDate={endDate}
               slotProps={{ textField: { size: 'small', sx: { width: 148, '& .MuiOutlinedInput-root': { borderRadius: 2 } } } }} />
             <Typography sx={{ fontSize: 12, color: 'text.disabled', userSelect: 'none' }}>to</Typography>
-            <DatePicker label="Hasta" value={endDate} onChange={(d) => { if (d) { setEndDate(d); setActivePreset('custom'); } }} minDate={startDate}
+            <DatePicker label="Hasta"
+value={endDate}
+onChange={(d) => { if (d) { setEndDate(d); setActivePreset('custom'); } }}
+minDate={startDate}
               slotProps={{ textField: { size: 'small', sx: { width: 148, '& .MuiOutlinedInput-root': { borderRadius: 2 } } } }} />
           </Stack>
 
-          <Button size="small" variant="contained" disableElevation startIcon={<DownloadRoundedIcon sx={{ fontSize: 15 }} />} onClick={exportCSV} disabled={!isAllLoaded || filteredRows.length === 0}
+          <Button size="small"
+variant="contained"
+disableElevation
+startIcon={<DownloadRoundedIcon sx={{ fontSize: 15 }} />}
+onClick={exportCSV}
+disabled={!isAllLoaded || filteredRows.length === 0}
             sx={{ fontWeight: 700, fontSize: 12, borderRadius: 2, textTransform: 'none', whiteSpace: 'nowrap', bgcolor: alpha(primary, 0.12), color: primary, border: `1px solid ${alpha(primary, 0.25)}`, '&:hover': { bgcolor: alpha(primary, 0.2) }, '&.Mui-disabled': { bgcolor: 'action.disabledBackground', color: 'text.disabled', borderColor: 'divider' } }}>
             {isBatchLoading ? 'Cargando tiendas…' : isAllLoaded ? 'Exportar CSV' : 'Exportar CSV'}
           </Button>
@@ -351,31 +415,75 @@ export default function OptinMmsGlobalPage() {
 
       {/* ── KPI tiles ───────────────────────────────────────────────────── */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, 1fr)' }, gap: 1.5, mb: 2.5 }}>
-        <StatTile icon={<CheckCircleRoundedIcon sx={{ fontSize: 18 }} />} label="MMS Enviados" sublabel={`$${OPTIN_PRICE} por mensaje · cargo facturado`} value={globalStats.sent} color={theme.palette.success.main} badge={globalStats.sentRate} loading={globalLoading} />
-        <StatTile icon={<BlockRoundedIcon sx={{ fontSize: 18 }} />} label="MMS Omitidos" sublabel="opt-out activo · sin cargo" value={globalStats.skipped} color={theme.palette.text.disabled} badge={globalStats.total > 0 ? Math.round((globalStats.skipped / globalStats.total) * 100) : 0} loading={globalLoading} />
-        <StatTile icon={<PeopleRoundedIcon sx={{ fontSize: 18 }} />} label="Registros Totales" sublabel="participantes únicos en el periodo" value={globalStats.total} color={accentColor} loading={globalLoading} />
-        <StatTile icon={<AttachMoneyRoundedIcon sx={{ fontSize: 18 }} />} label="Costo Estimado" sublabel={`$${OPTIN_PRICE} × ${globalStats.sent.toLocaleString()} msgs`} value={globalStats.cost} color={accentColor} isCurrency loading={globalLoading} />
+        <StatTile icon={<CheckCircleRoundedIcon sx={{ fontSize: 18 }} />}
+label="MMS Enviados"
+sublabel={`$${OPTIN_PRICE} por mensaje · cargo facturado`}
+value={globalStats.sent}
+color={theme.palette.success.main}
+badge={globalStats.sentRate}
+loading={globalLoading} />
+        <StatTile icon={<BlockRoundedIcon sx={{ fontSize: 18 }} />}
+label="MMS Omitidos"
+sublabel="opt-out activo · sin cargo"
+value={globalStats.skipped}
+color={theme.palette.text.disabled}
+badge={globalStats.total > 0 ? Math.round((globalStats.skipped / globalStats.total) * 100) : 0}
+loading={globalLoading} />
+        <StatTile icon={<PeopleRoundedIcon sx={{ fontSize: 18 }} />}
+label="Registros Totales"
+sublabel="participantes únicos en el periodo"
+value={globalStats.total}
+color={accentColor}
+loading={globalLoading} />
+        <StatTile icon={<AttachMoneyRoundedIcon sx={{ fontSize: 18 }} />}
+label="Costo Estimado"
+sublabel={`$${OPTIN_PRICE} × ${globalStats.sent.toLocaleString()} msgs`}
+value={globalStats.cost}
+color={accentColor}
+isCurrency
+loading={globalLoading} />
       </Box>
 
       {/* ── Delivery bar ────────────────────────────────────────────────── */}
-      {!globalLoading && <DeliveryBar stats={globalStats} accentColor={accentColor} fetching={globalFetching} />}
+      {!globalLoading && <DeliveryBar stats={globalStats}
+accentColor={accentColor}
+fetching={globalFetching} />}
 
       {/* ── Table toolbar ───────────────────────────────────────────────── */}
-      <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'stretch', sm: 'center' }} justifyContent="space-between" gap={1} mb={1}>
-        <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
-          <TextField size="small" placeholder="Buscar tienda…" value={search} onChange={(e) => setSearch(e.target.value)}
+      <Stack direction={{ xs: 'column', sm: 'row' }}
+alignItems={{ xs: 'stretch', sm: 'center' }}
+justifyContent="space-between"
+gap={1}
+mb={1}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1}
+flexWrap="wrap"
+useFlexGap>
+          <TextField size="small"
+placeholder="Buscar tienda…"
+value={search}
+onChange={(e) => setSearch(e.target.value)}
             InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon sx={{ fontSize: 15, color: 'text.disabled' }} /></InputAdornment> }}
             sx={{ width: 210, '& .MuiOutlinedInput-root': { borderRadius: 2, fontSize: 13 } }} />
           <FormControlLabel
-            control={<Switch size="small" checked={showOnlyWithData} onChange={(e) => setShowOnlyWithData(e.target.checked)} sx={{ '& .MuiSwitch-thumb': { bgcolor: showOnlyWithData ? primary : undefined }, '& .MuiSwitch-track': { bgcolor: showOnlyWithData ? `${alpha(primary, 0.4)} !important` : undefined } }} />}
+            control={<Switch size="small"
+checked={showOnlyWithData}
+onChange={(e) => setShowOnlyWithData(e.target.checked)}
+sx={{ '& .MuiSwitch-thumb': { bgcolor: showOnlyWithData ? primary : undefined }, '& .MuiSwitch-track': { bgcolor: showOnlyWithData ? `${alpha(primary, 0.4)} !important` : undefined } }} />}
             label={<Typography sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>Solo con opt-ins</Typography>}
             sx={{ ml: 0 }}
           />
         </Stack>
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1}>
           {isBatchLoading && (
-            <Stack direction="row" alignItems="center" spacing={0.75}>
-              <CircularProgress size={11} sx={{ color: primary }} />
+            <Stack direction="row"
+alignItems="center"
+spacing={0.75}>
+              <CircularProgress size={11}
+sx={{ color: primary }} />
               <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>Cargando tiendas…</Typography>
             </Stack>
           )}
@@ -390,15 +498,24 @@ export default function OptinMmsGlobalPage() {
       {/* ── Table ───────────────────────────────────────────────────────── */}
       <Box sx={{ borderRadius: 2.5, border: `1px solid ${theme.palette.divider}`, overflow: 'hidden', mb: 2.5 }}>
         <TableContainer>
-          <Table size="small" sx={{ minWidth: 640 }}>
+          <Table size="small"
+sx={{ minWidth: 640 }}>
             <TableHead>
               <TableRow sx={{ bgcolor: alpha(isDark ? theme.palette.common.white : theme.palette.common.black, isDark ? 0.03 : 0.02) }}>
                 <TableCell sx={{ py: 1.5, pl: 2, width: '35%' }}>
-                  <TableSortLabel active={sortField === 'name'} direction={sortField === 'name' ? sortDir : 'asc'} onClick={() => handleSort('name')} sx={sortLabelSx}>Tienda</TableSortLabel>
+                  <TableSortLabel active={sortField === 'name'}
+direction={sortField === 'name' ? sortDir : 'asc'}
+onClick={() => handleSort('name')}
+sx={sortLabelSx}>Tienda</TableSortLabel>
                 </TableCell>
                 {([['sent', 'Enviados'], ['skipped', 'Omitidos'], ['total', 'Total'], ['cost', 'Costo'], ['rate', 'Entrega']] as [SortField, string][]).map(([field, label]) => (
-                  <TableCell key={field} align="right" sx={{ py: 1.5 }}>
-                    <TableSortLabel active={sortField === field} direction={sortField === field ? sortDir : 'asc'} onClick={() => handleSort(field)} sx={sortLabelSx}>{label}</TableSortLabel>
+                  <TableCell key={field}
+align="right"
+sx={{ py: 1.5 }}>
+                    <TableSortLabel active={sortField === field}
+direction={sortField === field ? sortDir : 'asc'}
+onClick={() => handleSort(field)}
+sx={sortLabelSx}>{label}</TableSortLabel>
                   </TableCell>
                 ))}
                 <TableCell sx={{ width: 44, py: 1.5 }} />
@@ -410,19 +527,32 @@ export default function OptinMmsGlobalPage() {
                 Array.from({ length: 7 }).map((_, i) => (
                   <TableRow key={i}>
                     <TableCell sx={{ pl: 2 }}>
-                      <Stack direction="row" alignItems="center" spacing={1.5}>
-                        <Skeleton variant="circular" width={9} height={9} sx={{ flexShrink: 0 }} />
-                        <Box><Skeleton width={150} height={14} /><Skeleton width={70} height={12} sx={{ mt: 0.5 }} /></Box>
+                      <Stack direction="row"
+alignItems="center"
+spacing={1.5}>
+                        <Skeleton variant="circular"
+width={9}
+height={9}
+sx={{ flexShrink: 0 }} />
+                        <Box><Skeleton width={150}
+height={14} /><Skeleton width={70}
+height={12}
+sx={{ mt: 0.5 }} /></Box>
                       </Stack>
                     </TableCell>
-                    {Array.from({ length: 5 }).map((_, j) => <TableCell align="right" key={j}><Skeleton width={40} sx={{ ml: 'auto' }} /></TableCell>)}
+                    {Array.from({ length: 5 }).map((_, j) => <TableCell align="right"
+key={j}><Skeleton width={40}
+sx={{ ml: 'auto' }} /></TableCell>)}
                     <TableCell />
                   </TableRow>
                 ))
               ) : filteredRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
-                    <Stack alignItems="center" spacing={1.5}>
+                  <TableCell colSpan={7}
+align="center"
+sx={{ py: 6 }}>
+                    <Stack alignItems="center"
+spacing={1.5}>
                       <Box sx={{ width: 44, height: 44, borderRadius: 2.5, bgcolor: alpha(primary, 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <SmsRoundedIcon sx={{ fontSize: 22, color: alpha(primary, 0.5) }} />
                       </Box>
@@ -434,7 +564,10 @@ export default function OptinMmsGlobalPage() {
                 </TableRow>
               ) : (
                 filteredRows.map((row) => (
-                  <StoreTableRow key={row.id} row={row} accentColor={primary} onNavigate={handleNavigate} />
+                  <StoreTableRow key={row.id}
+row={row}
+accentColor={primary}
+onNavigate={handleNavigate} />
                 ))
               )}
             </TableBody>

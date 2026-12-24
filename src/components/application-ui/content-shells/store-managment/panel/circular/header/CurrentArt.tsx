@@ -225,7 +225,8 @@ function CurrentArt({
         sx={{ px: { xs: 2, md: 2.5 }, pb: { xs: 0.75, sm: 1.5 } }}
       >
         <Piece
-          kind="Circular vigente"
+          // `current` cae al agendado si no hay uno activo: ése todavía no está vigente.
+          kind={current?.status === 'scheduled' ? 'Próximo circular' : 'Circular vigente'}
           icon={<MenuBookRoundedIcon fontSize="small" />}
           loading={circulars.isLoading}
           empty={!current}
@@ -245,7 +246,8 @@ function CurrentArt({
           onOpen={current ? () => openCircular.mutate(current) : undefined}
         />
         <Piece
-          kind="Flyer actual"
+          // Es el arte de la última campaña, por vieja que sea: "actual" lo daba por vigente.
+          kind="Último flyer"
           icon={<CampaignRoundedIcon fontSize="small" />}
           loading={flyer.isLoading}
           empty={!flyer.image}

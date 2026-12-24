@@ -2,105 +2,73 @@
 
 import * as React from 'react';
 import {
-  alpha,
-  Box,
-  Button,
-  Checkbox,
-  CircularProgress,
-  Dialog,
-  DialogContent,
-  Divider,
-  IconButton,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-  useMediaQuery,
-  useTheme,
+  alpha, Box, Button, Checkbox, CircularProgress, Dialog, DialogContent, IconButton, Paper,
+  Stack, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import {
-  AddRounded,
-  CloseRounded,
-  DevicesRounded,
-  Inventory2Outlined,
-  PrintRounded,
-  RemoveRounded,
+  AddRounded, CloseRounded, Inventory2Outlined, PrintRounded, RemoveRounded,
 } from '@mui/icons-material';
+import { useController, useForm, useWatch, type Control } from 'react-hook-form';
+import type { InventorySection } from './equipment-catalog';
+import { rowsTotal, SECTION_LABEL, type InventoryRow } from './equipment-inventory';
 
-import {
-  type BItem,
-  type EquipmentSection,
-  tabletCatalog,
-  printerCatalog,
-  materialCatalogDefault,
-} from './equipment-catalog';
+interface FormValues {
+  rows: InventoryRow[];
+}
 
-/* ── Types ───────────────────────────────────────────────── */
-type QtyMap = Record<string, number>;
+const SECTION_META = {
+  printers: { Icon: PrintRounded, desc: 'Impresoras térmicas asignadas a la tienda', role: 'info' },
+  materials: { Icon: Inventory2Outlined, desc: 'Posters, ánforas, stands y servicios', role: 'success' },
+} as const;
 
-type InventoryItem = {
-  id: string;
-  label: string;
-  description?: string;
-  price: number;
-  image?: string;
-};
+const money = (value: number) => `$${value.toLocaleString('es')}`;
 
 /* ── Qty Stepper ─────────────────────────────────────────── */
 function QtyStepper({
   value, onChange, min = 0, max = 99,
 }: { value: number; onChange: (v: number) => void; min?: number; max?: number }) {
   const theme = useTheme();
-  const accent = theme.palette.primary.main;
+  const buttonSx = {
+    width: 30, height: 30, borderRadius: 1.5,
+    border: `1px solid ${theme.palette.divider}`,
+    '&:hover:not(:disabled)': { bgcolor: alpha(theme.palette.primary.main, 0.08) },
+  };
   return (
-    <Stack direction="row" alignItems="center" spacing={0.5} flexShrink={0}>
-      <IconButton
-        size="small"
-        onClick={() => onChange(Math.max(min, value - 1))}
-        disabled={value <= min}
-        sx={{
-          width: 30, height: 30, borderRadius: 1.5,
-          border: `1px solid ${theme.palette.divider}`,
-          '&:hover:not(:disabled)': { bgcolor: alpha(accent, 0.08) },
-        }}
-      >
+    <Stack direction="row"
+alignItems="center"
+spacing={0.5}
+flexShrink={0}>
+      <IconButton size="small"
+onClick={() => onChange(Math.max(min, value - 1))}
+disabled={value <= min}
+sx={buttonSx}
+aria-label="Quitar uno">
         <RemoveRounded sx={{ fontSize: 14 }} />
       </IconButton>
-      <Typography variant="body2" fontWeight={700} sx={{ minWidth: 26, textAlign: 'center' }}>
+      <Typography variant="body2"
+fontWeight={700}
+sx={{ minWidth: 26, textAlign: 'center' }}>
         {value}
       </Typography>
-      <IconButton
-        size="small"
-        onClick={() => onChange(Math.min(max, value + 1))}
-        disabled={value >= max}
-        sx={{
-          width: 30, height: 30, borderRadius: 1.5,
-          border: `1px solid ${theme.palette.divider}`,
-          '&:hover:not(:disabled)': { bgcolor: alpha(accent, 0.08) },
-        }}
-      >
+      <IconButton size="small"
+onClick={() => onChange(Math.min(max, value + 1))}
+disabled={value >= max}
+sx={buttonSx}
+aria-label="Agregar uno">
         <AddRounded sx={{ fontSize: 14 }} />
       </IconButton>
     </Stack>
   );
 }
 
-/* ── Device product card ─────────────────────────────────── */
-function DeviceProductCard({
-  item, qty, accent, gradient, onChangeQty,
-  imeis, onImeiChange,
-}: {
-  item: InventoryItem;
-  qty: number;
-  accent: string;
-  gradient: string;
-  onChangeQty: (delta: number) => void;
-  imeis?: string[];
-  onImeiChange?: (index: number, value: string) => void;
+/* ── Fila de impresora: foto + cantidad ──────────────────── */
+function PrinterRow({ control, index, row, accent }: {
+  control: Control<FormValues>; index: number; row: InventoryRow; accent: string;
 }) {
   const theme = useTheme();
+  const { field } = useController({ control, name: `rows.${index}.qty` });
   const [imgErr, setImgErr] = React.useState(false);
-  const Icon = item.image?.includes('tablet') ? DevicesRounded : PrintRounded;
+  const qty = field.value;
 
   return (
     <Paper
@@ -113,8 +81,10 @@ function DeviceProductCard({
         transition: 'border-color 0.2s, background 0.2s',
       }}
     >
-      <Stack direction="row" alignItems="center" p={1.5} spacing={1.5}>
-        {/* Product image */}
+      <Stack direction="row"
+alignItems="center"
+p={1.5}
+spacing={1.5}>
         <Box
           sx={{
             width: 68, height: 68, borderRadius: 2, overflow: 'hidden', flexShrink: 0,
@@ -123,349 +93,262 @@ function DeviceProductCard({
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
         >
-          {item.image && !imgErr ? (
+          {row.image && !imgErr ? (
             <Box
               component="img"
-              src={item.image}
-              alt={item.label}
+              src={row.image}
+              alt={row.name}
               onError={() => setImgErr(true)}
               sx={{ width: '100%', height: '100%', objectFit: 'contain', p: 0.75 }}
             />
           ) : (
-            <Icon sx={{ fontSize: 30, color: 'text.disabled' }} />
+            <PrintRounded sx={{ fontSize: 30, color: 'text.disabled' }} />
           )}
         </Box>
 
-        {/* Info */}
-        <Box flex={1} minWidth={0}>
-          <Typography variant="subtitle2" fontWeight={700} lineHeight={1.3}>{item.label}</Typography>
-          {item.description && (
-            <Typography variant="caption" color="text.secondary" display="block">{item.description}</Typography>
+        <Box flex={1}
+minWidth={0}>
+          <Typography variant="subtitle2"
+fontWeight={700}
+lineHeight={1.3}>{row.name}</Typography>
+          {row.detail && (
+            <Typography variant="caption"
+color="text.secondary"
+display="block">{row.detail}</Typography>
           )}
-          <Typography variant="caption" fontWeight={600} sx={{ color: qty > 0 ? accent : 'text.disabled' }}>
-            ${item.price.toLocaleString()} c/u
+          <Typography variant="caption"
+fontWeight={600}
+sx={{ color: qty > 0 ? accent : 'text.disabled' }}>
+            {money(row.price)} c/u
             {qty > 0 && (
-              <Box component="span" sx={{ ml: 0.75, color: accent }}>
-                · ${(item.price * qty).toLocaleString()} total
+              <Box component="span"
+sx={{ ml: 0.75, color: accent }}>
+                · {money(row.price * qty)} total
               </Box>
             )}
           </Typography>
         </Box>
 
-        {/* Stepper */}
-        <QtyStepper value={qty} onChange={(v) => onChangeQty(v - qty)} />
+        <QtyStepper value={qty}
+onChange={field.onChange} />
       </Stack>
-
-      {/* IMEI section */}
-      {qty > 0 && onImeiChange && (
-        <>
-          <Divider />
-          <Box px={1.5} pb={1.5} pt={1.25}>
-            <Typography
-              variant="caption"
-              fontWeight={700}
-              color="text.secondary"
-              textTransform="uppercase"
-              letterSpacing={0.6}
-              display="block"
-              mb={1}
-            >
-              IMEIs ({qty} unidad{qty > 1 ? 'es' : ''})
-            </Typography>
-            <Stack spacing={0.75}>
-              {Array.from({ length: qty }).map((_, i) => (
-                <TextField
-                  key={i}
-                  size="small"
-                  fullWidth
-                  label={`IMEI ${i + 1}`}
-                  value={(imeis ?? [])[i] ?? ''}
-                  onChange={(e) => onImeiChange(i, e.target.value)}
-                  placeholder="35xxxxxxxxxxxxxxx"
-                  inputProps={{ maxLength: 18, style: { fontFamily: 'monospace', fontSize: 12 } }}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                />
-              ))}
-            </Stack>
-          </Box>
-        </>
-      )}
     </Paper>
   );
 }
 
-/* ── Props ───────────────────────────────────────────────── */
-export interface EquipmentSectionModalProps {
-  open: boolean;
-  section: EquipmentSection;
-  onClose: () => void;
-  onSave: (
-    section: EquipmentSection,
-    data: {
-      tabletQty: QtyMap;
-      tabletImei: Record<string, string[]>;
-      printerQty: QtyMap;
-      materials: BItem[];
-    },
-  ) => Promise<void>;
-  initialTabletQty?: QtyMap;
-  initialTabletImei?: Record<string, string[]>;
-  initialPrinterQty?: QtyMap;
-  initialMaterials?: { id: string; name: string; material: string; price: number; qty: number }[];
-}
-
-/* ── Main modal ──────────────────────────────────────────── */
-export function EquipmentSectionModal({
-  open, section, onClose, onSave,
-  initialTabletQty = {}, initialTabletImei = {},
-  initialPrinterQty = {}, initialMaterials = [],
-}: EquipmentSectionModalProps) {
+/* ── Fila de material: casilla + cantidad ────────────────── */
+function MaterialRow({ control, index, row, accent }: {
+  control: Control<FormValues>; index: number; row: InventoryRow; accent: string;
+}) {
   const theme = useTheme();
-  const smUp = useMediaQuery(theme.breakpoints.up('sm'));
-  const [saving, setSaving] = React.useState(false);
+  const { field: checked } = useController({ control, name: `rows.${index}.checked` });
+  const { field: qty } = useController({ control, name: `rows.${index}.qty` });
 
-  /* section config */
-  const sectionCfg = {
-    tablets:   { Icon: DevicesRounded,   label: 'Tablets',     desc: 'Selecciona modelos y registra los IMEIs', accent: theme.palette.primary.main, gradient: `linear-gradient(135deg, ${theme.palette.primary.dark}, ${theme.palette.primary.main})` },
-    printers:  { Icon: PrintRounded,     label: 'Impresoras',  desc: 'Impresoras térmicas asignadas a la tienda', accent: theme.palette.info.main,    gradient: `linear-gradient(135deg, ${theme.palette.info.dark}, ${theme.palette.info.main})` },
-    materials: { Icon: Inventory2Outlined, label: 'Materiales', desc: 'Posters, ánforas, stands y servicios',   accent: theme.palette.success.main, gradient: `linear-gradient(135deg, ${theme.palette.success.dark}, ${theme.palette.success.main})` },
-  }[section];
-
-  /* local state */
-  const [tabletQty, setTabletQty] = React.useState<QtyMap>(initialTabletQty);
-  const [tabletImei, setTabletImei] = React.useState<Record<string, string[]>>(initialTabletImei);
-  const [printerQty, setPrinterQty] = React.useState<QtyMap>(initialPrinterQty);
-
-  const buildMaterials = React.useCallback((): BItem[] => {
-    const matMap = Object.fromEntries(initialMaterials.map((m) => [m.id, m]));
-    return materialCatalogDefault.map((base) => {
-      const found = matMap[base.id];
-      return found ? { ...base, checked: true, qty: found.qty } : { ...base };
-    });
-  }, [initialMaterials]);
-
-  const [materials, setMaterials] = React.useState<BItem[]>(buildMaterials);
-
-  /* reset on open */
-  React.useEffect(() => {
-    if (open) {
-      setTabletQty(initialTabletQty);
-      setTabletImei(initialTabletImei);
-      setPrinterQty(initialPrinterQty);
-      setMaterials(buildMaterials());
-      setSaving(false);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  /* handlers */
-  const changeTabletQty = (id: string, delta: number) =>
-    setTabletQty((p) => ({ ...p, [id]: Math.max(0, (p[id] ?? 0) + delta) }));
-
-  const updateImei = (tabletId: string, index: number, value: string) =>
-    setTabletImei((p) => {
-      const arr = [...(p[tabletId] ?? [])];
-      arr[index] = value;
-      return { ...p, [tabletId]: arr };
-    });
-
-  const changePrinterQty = (id: string, delta: number) =>
-    setPrinterQty((p) => ({ ...p, [id]: Math.max(0, (p[id] ?? 0) + delta) }));
-
-  const toggleMaterial = (id: string) =>
-    setMaterials((p) =>
-      p.map((m) =>
-        m.id === id ? { ...m, checked: !m.checked, qty: !m.checked ? Math.max(1, m.qty) : m.qty } : m
-      )
-    );
-
-  const changeMaterialQty = (id: string, delta: number) =>
-    setMaterials((p) =>
-      p.map((m) => (m.id === id ? { ...m, qty: Math.max(0, m.qty + delta) } : m))
-    );
-
-  /* totals */
-  const tabletTotal = tabletCatalog.reduce((s, t) => s + (tabletQty[t.id] ?? 0) * t.price, 0);
-  const printerTotal = printerCatalog.reduce((s, p) => s + (printerQty[p.id] ?? 0) * p.price, 0);
-  const materialsTotal = materials.reduce((s, m) => s + (m.checked && m.qty > 0 ? m.qty * m.price : 0), 0);
-  const currentTotal =
-    section === 'tablets' ? tabletTotal :
-    section === 'printers' ? printerTotal :
-    materialsTotal;
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      await onSave(section, { tabletQty, tabletImei, printerQty, materials });
-    } finally {
-      setSaving(false);
-    }
+  const toggle = () => {
+    const next = !checked.value;
+    checked.onChange(next);
+    if (next && qty.value < 1) qty.onChange(1);
   };
 
   return (
+    <Paper
+      variant="outlined"
+      sx={{
+        borderRadius: 2, overflow: 'hidden',
+        borderColor: checked.value ? alpha(accent, 0.45) : theme.palette.divider,
+        bgcolor: checked.value ? alpha(accent, 0.025) : 'transparent',
+        transition: 'all 0.18s',
+      }}
+    >
+      <Stack direction="row"
+alignItems="center"
+px={1.25}
+py={1}
+spacing={0.75}>
+        <Checkbox
+          size="small"
+          checked={checked.value}
+          onChange={toggle}
+          inputProps={{ 'aria-label': row.name }}
+          sx={{ p: 0.5, flexShrink: 0, color: alpha(accent, 0.4), '&.Mui-checked': { color: accent } }}
+        />
+        <Box flex={1}
+minWidth={0}>
+          <Typography variant="body2"
+fontWeight={checked.value ? 700 : 400}
+noWrap>
+            {row.name}
+          </Typography>
+          <Typography variant="caption"
+color="text.disabled"
+noWrap>
+            {row.detail} · {money(row.price)}
+          </Typography>
+        </Box>
+        {checked.value && (
+          <Stack direction="row"
+alignItems="center"
+spacing={1}
+flexShrink={0}>
+            <QtyStepper value={qty.value}
+min={1}
+onChange={qty.onChange} />
+            <Typography variant="caption"
+fontWeight={600}
+sx={{ color: accent, minWidth: 52, textAlign: 'right' }}>
+              {money(qty.value * row.price)}
+            </Typography>
+          </Stack>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/** Observa las filas acá abajo para que el total no repinte todo el formulario. */
+function SectionTotal({ control, section, accent }: {
+  control: Control<FormValues>; section: InventorySection; accent: string;
+}) {
+  const rows = useWatch({ control, name: 'rows' });
+  return (
+    <Box>
+      <Typography variant="caption"
+color="text.secondary"
+display="block"
+lineHeight={1.2}>
+        Total sección
+      </Typography>
+      <Typography variant="h6"
+fontWeight={800}
+sx={{ color: accent, lineHeight: 1.3 }}>
+        {money(rowsTotal(section, rows))}
+      </Typography>
+    </Box>
+  );
+}
+
+export interface EquipmentSectionModalProps {
+  section: InventorySection;
+  /** Catálogo + lo guardado. Se toma una vez: el diálogo se monta al abrir. */
+  defaultRows: InventoryRow[];
+  saving: boolean;
+  onSubmit: (rows: InventoryRow[]) => void;
+  onClose: () => void;
+}
+
+/**
+ * Formulario de una sección del inventario. Es dueño de su estado (react-hook-form):
+ * el panel sólo recibe las filas en `onSubmit`.
+ */
+export function EquipmentSectionModal({
+  section, defaultRows, saving, onSubmit, onClose,
+}: EquipmentSectionModalProps) {
+  const theme = useTheme();
+  const smUp = useMediaQuery(theme.breakpoints.up('sm'));
+  const { control, handleSubmit } = useForm<FormValues>({ defaultValues: { rows: defaultRows } });
+
+  const { Icon, desc, role } = SECTION_META[section];
+  const accent = theme.palette[role].main;
+  const gradient = `linear-gradient(135deg, ${theme.palette[role].dark}, ${accent})`;
+  const onWhite = (amount: number) => alpha(theme.palette.common.white, amount);
+  const Row = section === 'printers' ? PrinterRow : MaterialRow;
+
+  return (
     <Dialog
-      open={open}
-      onClose={() => !saving && onClose()}
+      open
+      onClose={saving ? undefined : onClose}
       maxWidth="sm"
       fullWidth
       fullScreen={!smUp}
-      PaperProps={{ sx: { borderRadius: smUp ? 3 : 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' } }}
+      PaperProps={{
+        component: 'form',
+        // Sólo cantidad y casilla se editan; el resto de la fila sale de `defaultRows`.
+        onSubmit: handleSubmit((values) =>
+          onSubmit(defaultRows.map((row, i) => ({ ...row, qty: values.rows[i].qty, checked: values.rows[i].checked })))
+        ),
+        sx: { borderRadius: smUp ? 3 : 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
+      }}
     >
-      {/* ── Gradient banner ─────────────────────── */}
-      <Box sx={{ background: sectionCfg.gradient, px: 2.5, py: 2, flexShrink: 0 }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
+      <Box sx={{ background: gradient, px: 2.5, py: 2, flexShrink: 0 }}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1.5}>
           <Box
             sx={{
               width: 46, height: 46, borderRadius: 2,
-              bgcolor: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(4px)',
+              bgcolor: onWhite(0.18), backdropFilter: 'blur(4px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: 'common.white', flexShrink: 0,
             }}
           >
-            <sectionCfg.Icon sx={{ fontSize: 22 }} />
+            <Icon sx={{ fontSize: 22 }} />
           </Box>
-          <Box flex={1} minWidth={0}>
-            <Typography variant="subtitle1" fontWeight={800} color="common.white" lineHeight={1.2}>
-              {sectionCfg.label}
+          <Box flex={1}
+minWidth={0}>
+            <Typography variant="subtitle1"
+fontWeight={800}
+color="common.white"
+lineHeight={1.2}>
+              {SECTION_LABEL[section]}
             </Typography>
-            <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
-              {sectionCfg.desc}
+            <Typography variant="caption"
+sx={{ color: onWhite(0.75) }}>
+              {desc}
             </Typography>
           </Box>
           <IconButton
-            onClick={() => !saving && onClose()}
+            onClick={onClose}
             disabled={saving}
             size="small"
-            sx={{ color: 'rgba(255,255,255,0.85)', '&:hover': { bgcolor: 'rgba(255,255,255,0.12)' } }}
+            aria-label="Cerrar"
+            sx={{ color: onWhite(0.85), '&:hover': { bgcolor: onWhite(0.12) } }}
           >
             <CloseRounded />
           </IconButton>
         </Stack>
       </Box>
 
-      {/* ── Scrollable content ──────────────────── */}
       <DialogContent sx={{ p: 2.5, flex: 1, overflowY: 'auto' }}>
-
-        {/* TABLETS */}
-        {section === 'tablets' && (
-          <Stack spacing={2}>
-            {tabletCatalog.map((tablet) => (
-              <DeviceProductCard
-                key={tablet.id}
-                item={tablet}
-                qty={tabletQty[tablet.id] ?? 0}
-                accent={sectionCfg.accent}
-                gradient={sectionCfg.gradient}
-                onChangeQty={(delta) => changeTabletQty(tablet.id, delta)}
-                imeis={tabletImei[tablet.id]}
-                onImeiChange={(i, v) => updateImei(tablet.id, i, v)}
-              />
-            ))}
-          </Stack>
-        )}
-
-        {/* PRINTERS */}
-        {section === 'printers' && (
-          <Stack spacing={2}>
-            {printerCatalog.map((printer) => (
-              <DeviceProductCard
-                key={printer.id}
-                item={printer}
-                qty={printerQty[printer.id] ?? 0}
-                accent={sectionCfg.accent}
-                gradient={sectionCfg.gradient}
-                onChangeQty={(delta) => changePrinterQty(printer.id, delta)}
-              />
-            ))}
-          </Stack>
-        )}
-
-        {/* MATERIALS */}
-        {section === 'materials' && (
-          <Stack spacing={1}>
-            {materials.map((mat) => (
-              <Paper
-                key={mat.id}
-                variant="outlined"
-                sx={{
-                  borderRadius: 2, overflow: 'hidden',
-                  borderColor: mat.checked ? alpha(sectionCfg.accent, 0.45) : theme.palette.divider,
-                  bgcolor: mat.checked ? alpha(sectionCfg.accent, 0.025) : 'transparent',
-                  transition: 'all 0.18s',
-                }}
-              >
-                <Stack direction="row" alignItems="center" px={1.25} py={1} spacing={0.75}>
-                  <Checkbox
-                    size="small"
-                    checked={mat.checked}
-                    onChange={() => toggleMaterial(mat.id)}
-                    sx={{
-                      p: 0.5, flexShrink: 0,
-                      color: alpha(sectionCfg.accent, 0.4),
-                      '&.Mui-checked': { color: sectionCfg.accent },
-                    }}
-                  />
-                  <Box flex={1} minWidth={0}>
-                    <Typography variant="body2" fontWeight={mat.checked ? 700 : 400} noWrap>
-                      {mat.name}
-                    </Typography>
-                    <Typography variant="caption" color="text.disabled" noWrap>
-                      {mat.material} · ${mat.price}
-                    </Typography>
-                  </Box>
-                  {mat.checked && (
-                    <Stack direction="row" alignItems="center" spacing={1} flexShrink={0}>
-                      <QtyStepper value={mat.qty} min={1} onChange={(v) => changeMaterialQty(mat.id, v - mat.qty)} />
-                      <Typography
-                        variant="caption"
-                        fontWeight={600}
-                        sx={{ color: sectionCfg.accent, minWidth: 52, textAlign: 'right' }}
-                      >
-                        ${(mat.qty * mat.price).toLocaleString()}
-                      </Typography>
-                    </Stack>
-                  )}
-                </Stack>
-              </Paper>
-            ))}
-          </Stack>
-        )}
+        <Stack spacing={section === 'printers' ? 2 : 1}>
+          {defaultRows.map((row, index) => (
+            <Row key={row.id}
+control={control}
+index={index}
+row={row}
+accent={accent} />
+          ))}
+        </Stack>
       </DialogContent>
 
-      {/* ── Sticky footer ───────────────────────── */}
       <Box
         sx={{
           px: 2.5, py: 2, flexShrink: 0,
           borderTop: `1px solid ${theme.palette.divider}`,
-          bgcolor: alpha(sectionCfg.accent, 0.03),
+          bgcolor: alpha(accent, 0.03),
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2,
         }}
       >
-        <Box>
-          <Typography variant="caption" color="text.secondary" display="block" lineHeight={1.2}>
-            Total sección
-          </Typography>
-          <Typography variant="h6" fontWeight={800} sx={{ color: sectionCfg.accent, lineHeight: 1.3 }}>
-            ${currentTotal.toLocaleString()}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} flexShrink={0}>
-          <Button
-            onClick={onClose}
-            disabled={saving}
-            sx={{ borderRadius: 2, textTransform: 'none' }}
-          >
+        <SectionTotal control={control}
+section={section}
+accent={accent} />
+        <Stack direction="row"
+spacing={1}
+flexShrink={0}>
+          <Button onClick={onClose}
+disabled={saving}
+sx={{ borderRadius: 2, textTransform: 'none' }}>
             Cancelar
           </Button>
           <Button
+            type="submit"
             variant="contained"
-            onClick={handleSave}
             disabled={saving}
-            startIcon={saving ? <CircularProgress size={14} color="inherit" /> : null}
+            startIcon={saving ? <CircularProgress size={14}
+color="inherit" /> : null}
             sx={{
               borderRadius: 2, textTransform: 'none',
-              background: sectionCfg.gradient,
-              '&:hover': { background: sectionCfg.gradient, filter: 'brightness(1.07)' },
+              background: gradient,
+              '&:hover': { background: gradient, filter: 'brightness(1.07)' },
             }}
           >
             {saving ? 'Guardando…' : 'Guardar'}

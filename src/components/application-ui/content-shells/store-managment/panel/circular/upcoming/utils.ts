@@ -19,6 +19,17 @@ export type Confirm =
  *  arte de campaña → "Recortar flyer"; circular semanal → "Recortar circular". */
 export type EditorTarget = { product: StoreProduct; flyerUrl: string; fromCampaign: boolean };
 
+/** Corrección hecha en la card: nombre, marca y tamaño van a la ficha; precio y regular, a
+ *  lo que VA a salir. `revert` devuelve el campo a lo guardado si el servidor la rechaza. */
+export type UpcomingPatch = {
+  name?: string;
+  brand?: string;
+  size?: string;
+  price?: string;
+  originalPrice?: string;
+};
+export type UpcomingPatchFn = (id: string, body: UpcomingPatch, revert?: () => void) => void;
+
 /** Lo que se escribe al agregar un producto a mano a un grupo. */
 export type NewUpcomingProduct = {
   name: string;

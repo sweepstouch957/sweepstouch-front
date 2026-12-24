@@ -18,10 +18,11 @@ import { usePathname } from '@/hooks/use-pathname';
 import type { MenuItem } from '@/router/menuItem';
 import { currentModule, menuModules } from '@/router/nav';
 import { routes } from '@/router/routes';
+import { useScreenHelp } from '@/slices/screen-help';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { Fab, Tooltip, useTheme } from '@mui/material';
 import dynamic from 'next/dynamic';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrandMark, NO_MOTION, useBrand } from './brand';
 
 const loadPanel = () => import('./bot-panel');
@@ -54,12 +55,31 @@ export default function SweepstouchBot({ menuItems }: { menuItems: MenuItem[] })
     () => modules.some((m) => m.pages.some((p) => p.route === chatRoute)),
     [modules, chatRoute]
   );
-  if (!allowed || pathname.startsWith(chatRoute)) return null;
+  const available = allowed && !pathname.startsWith(chatRoute);
+
+  // Los botones de ayuda de las pantallas sólo ofrecen el bot si está a la mano,
+  // y pueden abrirlo con la pregunta ya hecha.
+  const setBotReady = useScreenHelp((s) => s.setBotReady);
+  const question = useScreenHelp((s) => s.question);
+  const screen = useScreenHelp((s) => s.screen);
+  useEffect(() => {
+    setBotReady(available);
+    return () => setBotReady(false);
+  }, [available, setBotReady]);
+  useEffect(() => {
+    if (!question || !available) return;
+    setLoaded(true);
+    setOpen(true);
+  }, [question, available]);
+
+  if (!available) return null;
 
   // En qué pantalla está la persona, con nombre: es el contexto que se le pasa a la IA.
   const here = currentModule(pathname, modules);
   const page = here?.module.pages.find((p) => p.route === here.route);
-  const pageName = page ? (page.module ? `${page.module} › ${page.title}` : page.title) : '';
+  const menuName = page ? (page.module ? `${page.module} › ${page.title}` : page.title) : '';
+  // Una pantalla que publica su nombre (ej. la sección de una tienda) es más precisa que el menú.
+  const pageName = screen?.name || menuName;
 
   return (
     <>
@@ -68,6 +88,7 @@ export default function SweepstouchBot({ menuItems }: { menuItems: MenuItem[] })
           open={open}
           pathname={pathname}
           pageName={pageName}
+          guide={screen?.guide || ''}
           chatRoute={chatRoute}
           anchor={ANCHOR}
           onClose={close}

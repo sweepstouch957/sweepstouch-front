@@ -95,7 +95,7 @@ export default function ButtonEditor({
             value={btn.url || ''}
             onChange={(e) => onChange({ url: e.target.value })}
             error={!btn.url?.trim()}
-            helperText={!btn.url?.trim() ? 'Pegá la URL completa (https://…)' : undefined}
+            helperText={!btn.url?.trim() ? 'Pega la URL completa (https://…)' : undefined}
             sx={{ flex: 1, minWidth: 200 }}
           />
           <TextField

@@ -7,10 +7,10 @@ import { Avatar, Box, Typography } from '@mui/material';
 
 type Props = {
   mapboxToken: string;
+  /** Centro inicial y posición del pin. */
   lng: number;
   lat: number;
-  zoom: number;
-  setZoom: (z: number) => void;
+  /** Sin pin: se muestra el mapa centrado en `lng/lat` y un aviso encima. */
   hasCoords: boolean;
   edit: boolean;
   image?: string;
@@ -19,12 +19,12 @@ type Props = {
   onMarkerDragEnd: (e: any) => void;
 };
 
+const INITIAL_ZOOM = 12;
+
 export default function StoreMap({
   mapboxToken,
   lng,
   lat,
-  zoom,
-  setZoom,
   hasCoords,
   edit,
   image,
@@ -35,6 +35,7 @@ export default function StoreMap({
   return (
     <Box
       sx={{
+        position: 'relative',
         width: '100%',
         height: 280,
         borderRadius: 2,
@@ -44,8 +45,7 @@ export default function StoreMap({
     >
       <Map
         mapboxAccessToken={mapboxToken}
-        initialViewState={{ longitude: lng, latitude: lat, zoom }}
-        onMove={(e) => setZoom(e.viewState.zoom)}
+        initialViewState={{ longitude: lng, latitude: lat, zoom: INITIAL_ZOOM }}
         onClick={onClick}
         mapStyle="mapbox://styles/mapbox/light-v11"
         style={{ width: '100%', height: '100%' }}
@@ -68,14 +68,26 @@ export default function StoreMap({
         )}
       </Map>
       {!hasCoords && (
+        // Encima del mapa y arriba: debajo quedaba fuera de la caja (overflow) y nunca se veía.
+        // `right` deja libre el control de zoom.
         <Typography
           variant="caption"
           color="text.secondary"
-          mt={1}
-          display="block"
-          sx={{ p: 1 }}
+          sx={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            right: 48,
+            px: 1,
+            py: 0.5,
+            borderRadius: 1,
+            bgcolor: 'background.paper',
+            border: (t) => `1px solid ${t.palette.divider}`,
+          }}
         >
-          No hay coordenadas guardadas para esta tienda.
+          {edit
+            ? 'Sin pin. Haz clic en el mapa para ubicar la tienda.'
+            : 'No hay coordenadas guardadas para esta tienda.'}
         </Typography>
       )}
     </Box>

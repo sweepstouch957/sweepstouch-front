@@ -138,7 +138,8 @@ export default function StoreFlyerCard({ storeId }: { storeId: string }) {
               variant="contained"
               disableElevation
               disabled={save.isPending}
-              startIcon={save.isPending ? <CircularProgress size={14} color="inherit" /> : undefined}
+              startIcon={save.isPending ? <CircularProgress size={14}
+color="inherit" /> : undefined}
               sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700 }}
             >
               {flyer ? 'Cambiar imagen' : 'Subir flyer'}

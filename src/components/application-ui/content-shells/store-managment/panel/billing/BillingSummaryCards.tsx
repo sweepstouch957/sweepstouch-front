@@ -43,7 +43,10 @@ function CardItem({ label, value, caption, icon, iconBg, borderColor }: CardItem
       }}
     >
       <CardContent sx={{ py: 2.5, px: 3 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+        <Stack direction="row"
+justifyContent="space-between"
+alignItems="center"
+spacing={2}>
           <Box>
             <Typography
               variant="caption"
@@ -56,10 +59,12 @@ function CardItem({ label, value, caption, icon, iconBg, borderColor }: CardItem
             >
               {label}
             </Typography>
-            <Typography variant="h6" sx={{ mt: 0.5, fontWeight: 700, color: 'text.primary' }}>
+            <Typography variant="h6"
+sx={{ mt: 0.5, fontWeight: 700, color: 'text.primary' }}>
               {value}
             </Typography>
-            <Typography variant="caption" sx={{ mt: 0.5, display: 'block', color: 'text.disabled' }}>
+            <Typography variant="caption"
+sx={{ mt: 0.5, display: 'block', color: 'text.disabled' }}>
               {caption}
             </Typography>
           </Box>
@@ -90,12 +95,21 @@ export function BillingSummaryCards({
   totalPaid,
   totalPending,
   currency = 'USD',
+  maxDaysOverdue = 0,
 }: Props) {
   const theme = useTheme();
   const ratio = totalInvoiced ? Math.min(100, (totalPending / totalInvoiced) * 100) : 0;
+  // La morosidad en palabras: cuánto lleva sin pagarse la factura pendiente más vieja.
+  const overdueText =
+    totalPending <= 0
+      ? 'Sin saldo pendiente'
+      : maxDaysOverdue > 0
+        ? `${maxDaysOverdue} ${maxDaysOverdue === 1 ? 'día' : 'días'} de atraso`
+        : 'Pendiente, sin atraso';
 
   return (
-    <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+    <Stack direction={{ xs: 'column', md: 'row' }}
+spacing={2}>
       <CardItem
         label="Total facturado"
         value={formatMoney(totalInvoiced, currency)}
@@ -108,7 +122,7 @@ export function BillingSummaryCards({
       <CardItem
         label="Total pagado"
         value={formatMoney(totalPaid, currency)}
-        caption="Pagos registrados"
+        caption="Pagos de facturas y pagos sin factura"
         icon={<AttachMoneyIcon color="success" />}
         iconBg={alpha(theme.palette.success.main, 0.08)}
         borderColor={theme.palette.divider}
@@ -126,7 +140,10 @@ export function BillingSummaryCards({
         }}
       >
         <CardContent sx={{ py: 2.5, px: 3 }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+          <Stack direction="row"
+justifyContent="space-between"
+alignItems="center"
+spacing={2}>
             <Box sx={{ flex: 1 }}>
               <Typography
                 variant="caption"
@@ -139,12 +156,21 @@ export function BillingSummaryCards({
               >
                 Pendiente
               </Typography>
-              <Typography variant="h6" sx={{ mt: 0.5, fontWeight: 700, color: 'text.primary' }}>
+              <Typography variant="h6"
+sx={{ mt: 0.5, fontWeight: 700, color: 'text.primary' }}>
                 {formatMoney(totalPending, currency)}
               </Typography>
 
-              <Typography variant="caption" sx={{ mt: 1, display: 'block', color: 'text.disabled' }}>
-                Saldo vencido / pendiente
+              <Typography
+                variant="caption"
+                sx={{
+                  mt: 1,
+                  display: 'block',
+                  fontWeight: maxDaysOverdue > 0 && totalPending > 0 ? 700 : 400,
+                  color: maxDaysOverdue > 0 && totalPending > 0 ? 'error.main' : 'text.disabled',
+                }}
+              >
+                {overdueText}
               </Typography>
               <LinearProgress
                 variant="determinate"

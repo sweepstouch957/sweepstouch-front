@@ -1,6 +1,6 @@
 'use client';
 
-import { Stack } from '@mui/material';
+import { Alert, Button, Stack } from '@mui/material';
 import { useCallback, useState } from 'react';
 import CampaignAutomationCard from '../campaign-automation';
 import CircularCompare from '../circular-compare';
@@ -17,15 +17,22 @@ export default function CircularTab({
   storeSlug,
   storeName,
   circularssUrl,
+  listsEnabled,
+  flyerOnly,
   upcomingCount,
   onOpenUpcoming,
   onOpenAgents,
   onOpenProducts,
-}: Pick<PanelProps, 'storeId' | 'storeSlug' | 'storeName' | 'circularssUrl'> & {
+  onOpenConfig,
+}: Pick<
+  PanelProps,
+  'storeId' | 'storeSlug' | 'storeName' | 'circularssUrl' | 'listsEnabled' | 'flyerOnly'
+> & {
   upcomingCount: number;
   onOpenUpcoming: () => void;
   onOpenAgents: () => void;
   onOpenProducts: () => void;
+  onOpenConfig: () => void;
 }) {
   // Un solo visor para toda la pestaña (arte, circular, portada del PDF).
   const [preview, setPreview] = useState<{ url: string; title: string } | null>(null);
@@ -33,6 +40,26 @@ export default function CircularTab({
 
   return (
     <Stack spacing={2}>
+      {/* Con la tienda así, extraer o traer el circular no carga nada: se avisa antes del clic. */}
+      {(listsEnabled === false || flyerOnly) && (
+        <Alert
+          severity="warning"
+          sx={{ borderRadius: 2 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={onOpenConfig}
+            >
+              Ir a Configuración
+            </Button>
+          }
+        >
+          {listsEnabled === false
+            ? 'Esta tienda no quiere lista: los agentes están pausados y extraer o traer el circular va a fallar hasta que lo cambies en «¿Quiere lista?».'
+            : 'Esta tienda está en «Sólo flyer»: el circular semanal se puede subir, pero no carga productos ni precios en la lista.'}
+        </Alert>
+      )}
       <HowItWorks
         storeId={storeId}
         onOpenAgents={onOpenAgents}

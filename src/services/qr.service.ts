@@ -180,6 +180,15 @@ export const upsertSweepstakeOptinQr = async (sweepstakeId: string, storeId: str
   return data;
 };
 
+// GET /tracking/games/qr/:slug → PNG del QR impreso de Raspa y gana (lo dibuja tracking-service).
+// Responde 404 cuando la tienda no tiene el juego activo.
+export const fetchRaspaQrBlob = async (slug: string): Promise<Blob> => {
+  const { data } = await api.get(`/tracking/games/qr/${encodeURIComponent(slug)}`, {
+    responseType: 'blob',
+  });
+  return data as Blob;
+};
+
 // Descarga el binario de un QR remoto (Cloudinary, etc.) como Blob para su descarga en el navegador.
 export const fetchQrFileBlob = async (url: string): Promise<Blob> => {
   const resp = await fetch(url, { credentials: 'omit' });

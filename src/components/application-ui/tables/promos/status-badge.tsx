@@ -8,10 +8,8 @@ import {
 } from '@mui/icons-material';
 import { Box, useTheme } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-
 import { tint } from '@/theme/semantic';
+import { useAdsT } from './use-ads-t';
 
 type Role = 'info' | 'warning' | 'success';
 
@@ -30,7 +28,7 @@ const CONFIG: Record<string, { key: string; role: Role; Icon: typeof CheckCircle
  */
 export const StatusBadge = ({ status }: { status: string }) => {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const t = useAdsT();
   const cfg = CONFIG[status];
 
   const role: Role | undefined = cfg?.role;

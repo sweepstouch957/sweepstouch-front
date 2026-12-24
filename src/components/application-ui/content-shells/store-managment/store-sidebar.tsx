@@ -3,44 +3,21 @@
 
 import { kioskUrl, kioskUrlByAccessCode, merchantSwitchUrl } from 'src/utils/sweepstouch-urls';
 
-import { UserContext } from '@/contexts/auth/auth-context';
-import {
-  closeSidebar,
-  openSidebar,
-  runStoreManagementThunk,
-  setActiveSection,
-  useStoreManagementStore,
-} from '@/slices/store_managment';
-import {
-  Analytics,
-  AutoAwesomeMosaicTwoTone as CampaignsIcon,
-  InfoTwoTone as InfoIcon,
-  MonetizationOn,
-  QrCode2Outlined,
-  RedeemTwoTone as RewardIcon,
-  ConfirmationNumberTwoTone as CouponIcon,
-  Web as WebIcon,
-  OpenInNewRounded as KioskIcon,
-  Woman2,
-  DevicesOtherTwoTone as DevicesIcon,
-  SmsTwoTone as SmsIcon,
-  PaletteTwoTone as BrandIcon,
-  MenuBookOutlined,
-} from '@mui/icons-material';
-import AccountBalanceIcon from '@mui/icons-material/AccountBalanceTwoTone';
-import CardGiftcardRounded from '@mui/icons-material/CardGiftcardRounded';
+import { useAuth } from '@/hooks/use-auth';
+import { selectHasUnsaved, useStoreManagementStore } from '@/slices/store_managment';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
-import PeopleIcon from '@mui/icons-material/People';
+import KioskIcon from '@mui/icons-material/OpenInNewRounded';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
+import WebIcon from '@mui/icons-material/Web';
 import {
   alpha,
   Box,
   Button,
   Drawer,
+  IconButton,
   List,
   Stack,
   SwipeableDrawer,
-  IconButton,
   Theme,
   Tooltip,
   Typography,
@@ -48,22 +25,25 @@ import {
   useTheme,
 } from '@mui/material';
 import type { FC } from 'react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Scrollbar } from 'src/components/base/scrollbar';
+import { groupsForRole } from './sections';
 import { StoreSidebarItem } from './store-sidebar-item';
 
-/** Preferencia del usuario, no del dispositivo: se guarda y se respeta al volver. */
-const COLLAPSE_KEY = 'storePanel.sidebar.collapsed';
+const NO_ACCESS_CODE = 'La tienda no tiene código de acceso';
 
 interface StoreSidebarProps {
   parentContainer?: HTMLDivElement | null;
+  /** Sección de la URL (`?tag=`): la que se marca como activa. */
+  activeSection: string;
+  /** Clic en otra sección con cambios sin guardar: el panel pregunta antes de salir. */
+  onLeaveSection?: (id: string) => void;
   storeName?: string;
   image?: string;
   storeId: string;
   storeSlug?: string;
-  accessCode: string;
-  portalRedirectPath?: string;
-  portalOpenInNewTab?: boolean;
+  /** Sin código de acceso no hay a qué Merchant entrar: el botón queda apagado. */
+  accessCode?: string;
   /**
    * Conteos por sección. Los pasa el panel desde el `store` que ya tiene
    * cargado: el rail se monta en cada sección, y pedirlos acá serían tres
@@ -71,54 +51,6 @@ interface StoreSidebarProps {
    */
   counts?: Partial<Record<string, number>>;
 }
-
-const buildSwitchUrl = merchantSwitchUrl;
-
-/**
- * Doce secciones en una lista plana obligan a leerlas todas para encontrar una.
- * El diseño las agrupa por lo que la persona viene a hacer: entender la tienda,
- * hablarle a su gente, promocionar, o cobrarle.
- */
-const STORE_GROUPS: {
-  title: string;
-  items: { id: string; label: string; icon: React.ReactNode }[];
-}[] = [
-  {
-    title: 'La tienda',
-    items: [
-      { id: 'general-info', label: 'Perfil de la tienda', icon: <InfoIcon /> },
-      { id: 'brand', label: 'Marca y arte', icon: <BrandIcon /> },
-    ],
-  },
-  {
-    title: 'Marketing',
-    items: [
-      { id: 'campaigns', label: 'Campañas', icon: <CampaignsIcon /> },
-      { id: 'circular', label: 'Circular & Listas', icon: <MenuBookOutlined /> },
-      { id: 'sweepstakes', label: 'Sorteos', icon: <RewardIcon /> },
-      { id: 'welcome-coupons', label: 'Cupones de bienvenida', icon: <CouponIcon /> },
-      { id: 'referral-rewards', label: 'Recompensa por referidos', icon: <CardGiftcardRounded /> },
-      { id: 'opt-in', label: 'Captación de opt-in', icon: <SmsIcon /> },
-      { id: 'ads', label: 'Publicidad en kiosko', icon: <Analytics /> },
-    ],
-  },
-  {
-    title: 'Operación',
-    items: [
-      { id: 'equipment', label: 'Tablets y equipos', icon: <DevicesIcon /> },
-      { id: 'qr', label: 'Códigos QR', icon: <QrCode2Outlined /> },
-      { id: 'cajeras', label: 'Cajeras', icon: <Woman2 /> },
-    ],
-  },
-  {
-    title: 'Datos y dinero',
-    items: [
-      { id: 'customers', label: 'Clientes', icon: <PeopleIcon /> },
-      { id: 'billing', label: 'Facturación', icon: <MonetizationOn /> },
-      { id: 'quickbooks', label: 'QuickBooks', icon: <AccountBalanceIcon /> },
-    ],
-  },
-];
 
 /** 51 498 → "51.5k". Un número largo en una fila de 12px la parte. */
 function shortCount(n?: number): string | undefined {
@@ -130,77 +62,53 @@ function shortCount(n?: number): string | undefined {
 
 export const StoreSidebar: FC<StoreSidebarProps> = ({
   parentContainer,
+  activeSection,
+  onLeaveSection,
   storeName,
   image,
   storeId,
   storeSlug,
-  portalOpenInNewTab = true,
   accessCode,
   counts,
 }) => {
   const theme = useTheme();
   const lgUp = useMediaQuery((theme: Theme) => theme.breakpoints.up('lg'));
+  const { user } = useAuth();
 
-  // ✅ zustand v5: NO armes un objeto acá
   const sidebarOpen = useStoreManagementStore((s) => s.sidebarOpen);
-  const activeSection = useStoreManagementStore((s) => s.activeSection);
-
-  const auth = React.useContext(UserContext);
-  const userRole = auth?.user?.role;
-
-  const openPortal = () => {
-    const url = buildSwitchUrl(accessCode);
-    if (portalOpenInNewTab) window.open(url, '_blank');
-    else window.location.href = url;
-  };
-
-  const openKiosk = () => {
-    // Normalizar: quitar comas y "_" final (formato ConfigurationName de tablets)
-    const cleanSlug = storeSlug ? storeSlug.replace(/,/g, '').replace(/_+$/, '') : null;
-    const target = cleanSlug ? kioskUrl(cleanSlug) : kioskUrlByAccessCode(storeId);
-    window.open(target, '_blank');
-  };
-
-  const handleSectionClick = useCallback(async (id: string) => {
-    await runStoreManagementThunk(setActiveSection(id));
-    await runStoreManagementThunk(closeSidebar());
-  }, []);
-
-  const visibleGroups = useMemo(() => {
-    const puedeVerGente = userRole === 'admin' || userRole === 'promotor_manager';
-    // Campaign manager arma las campañas: necesita ver la base de clientes, no las cajeras.
-    const puedeVerClientes = puedeVerGente || userRole === 'campaign_manager';
-    return STORE_GROUPS.map((g) => ({
-      ...g,
-      items: g.items.filter((i) =>
-        i.id === 'customers' ? puedeVerClientes : i.id !== 'cajeras' || puedeVerGente,
-      ),
-    })).filter((g) => g.items.length > 0);
-  }, [userRole]);
-
+  const openSidebar = useStoreManagementStore((s) => s.openSidebar);
+  const closeSidebar = useStoreManagementStore((s) => s.closeSidebar);
   /**
    * Colapsar en desktop, como en el teléfono se cierra el cajón: hay pantallas (el catálogo
    * de productos, el formulario de campaña con su preview) donde esos 232px son la diferencia
    * entre leer una tabla y pelearse con ella. Se recuerda entre visitas.
    */
-  const [collapsed, setCollapsed] = useState(false);
+  // En el cajón del teléfono no hay rail angosto: siempre se ve completo.
+  const collapsed = useStoreManagementStore((s) => s.collapsed) && lgUp;
+  const toggleCollapsed = useStoreManagementStore((s) => s.toggleCollapsed);
   useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
-    } catch {
-      /* sin storage: arranca abierto */
-    }
+    void useStoreManagementStore.persist.rehydrate();
   }, []);
-  const toggleCollapsed = useCallback(() => {
-    setCollapsed((v) => {
-      try {
-        localStorage.setItem(COLLAPSE_KEY, v ? '0' : '1');
-      } catch {
-        /* nada que guardar: igual colapsa en esta visita */
-      }
-      return !v;
-    });
-  }, []);
+
+  const visibleGroups = useMemo(() => groupsForRole(user?.role), [user?.role]);
+
+  const openPortal = () => {
+    if (accessCode) window.open(merchantSwitchUrl(accessCode), '_blank');
+  };
+
+  const openKiosk = () => {
+    // Normalizar: quitar comas y "_" final (formato ConfigurationName de tablets)
+    const cleanSlug = storeSlug ? storeSlug.replace(/,/g, '').replace(/_+$/, '') : null;
+    window.open(cleanSlug ? kioskUrl(cleanSlug) : kioskUrlByAccessCode(storeId), '_blank');
+  };
+
+  const exitButtonSx = {
+    textTransform: 'none',
+    fontWeight: 700,
+    borderRadius: 2.5,
+    fontSize: 12,
+    py: 0.85,
+  } as const;
 
   const sidebarContent = (
     <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -258,12 +166,13 @@ export const StoreSidebar: FC<StoreSidebarProps> = ({
             <IconButton
               size="small"
               onClick={toggleCollapsed}
+              aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
               sx={{
                 width: 28,
                 height: 28,
                 flexShrink: 0,
                 bgcolor: 'background.paper',
-                boxShadow: '0 1px 2px rgba(0,0,0,.06)',
+                boxShadow: theme.shadows[1],
                 '&:hover': { color: 'primary.main' },
               }}
             >
@@ -283,21 +192,23 @@ export const StoreSidebar: FC<StoreSidebarProps> = ({
         <Box key={group.title}>
           {collapsed ? (
             // Sin rótulo no hay grupos a la vista: una línea los separa igual.
-            <Box sx={{ height: '1px', bgcolor: alpha(theme.palette.text.primary, 0.08), mx: 1, my: 1 }} />
+            <Box
+              sx={{ height: '1px', bgcolor: alpha(theme.palette.text.primary, 0.08), mx: 1, my: 1 }}
+            />
           ) : (
-          <Typography
-            sx={{
-              fontSize: 9,
-              fontWeight: 800,
-              letterSpacing: 1.2,
-              color: 'text.disabled',
-              px: 1.25,
-              pb: 0.75,
-              display: 'block',
-            }}
-          >
-            {group.title.toUpperCase()}
-          </Typography>
+            <Typography
+              sx={{
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: 1.2,
+                color: 'text.disabled',
+                px: 1.25,
+                pb: 0.75,
+                display: 'block',
+              }}
+            >
+              {group.title.toUpperCase()}
+            </Typography>
           )}
           <List disablePadding>
             {group.items.map((section) => (
@@ -306,7 +217,14 @@ export const StoreSidebar: FC<StoreSidebarProps> = ({
                 section={{ ...section, meta: shortCount(counts?.[section.id]) }}
                 active={activeSection === section.id}
                 collapsed={collapsed}
-                onClick={() => handleSectionClick(section.id)}
+                onClick={(event) => {
+                  closeSidebar();
+                  // Con cambios sin guardar el enlace no navega: decide el panel, que pregunta.
+                  const dirty = selectHasUnsaved(useStoreManagementStore.getState());
+                  if (!dirty || section.id === activeSection || !onLeaveSection) return;
+                  event.preventDefault();
+                  onLeaveSection(section.id);
+                }}
               />
             ))}
           </List>
@@ -314,34 +232,73 @@ export const StoreSidebar: FC<StoreSidebarProps> = ({
       ))}
 
       {/* Salidas al exterior: abajo y discretas, no compiten con las secciones */}
-      {!collapsed && (
       <Stack
         gap={0.75}
+        alignItems={collapsed ? 'center' : 'stretch'}
         sx={{ pt: 1.5, borderTop: `1px solid ${alpha(theme.palette.text.primary, 0.06)}` }}
       >
-        <Button
-          fullWidth
-          variant="contained"
-          size="small"
-          disableElevation
-          startIcon={<WebIcon sx={{ fontSize: '1rem !important' }} />}
-          onClick={openPortal}
-          sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2.5, fontSize: 12, py: 0.85 }}
-        >
-          Abrir Merchant
-        </Button>
-        <Button
-          fullWidth
-          variant="outlined"
-          size="small"
-          startIcon={<KioskIcon sx={{ fontSize: '1rem !important' }} />}
-          onClick={openKiosk}
-          sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2.5, fontSize: 12, py: 0.85 }}
-        >
-          Abrir Kiosko
-        </Button>
+        {collapsed ? (
+          <>
+            <Tooltip
+              title={accessCode ? 'Abrir Merchant' : NO_ACCESS_CODE}
+              placement="right"
+            >
+              <span>
+                <IconButton
+                  size="small"
+                  color="primary"
+                  aria-label="Abrir Merchant"
+                  disabled={!accessCode}
+                  onClick={openPortal}
+                >
+                  <WebIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip
+              title="Abrir Kiosko"
+              placement="right"
+            >
+              <IconButton
+                size="small"
+                aria-label="Abrir Kiosko"
+                onClick={openKiosk}
+              >
+                <KioskIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
+          </>
+        ) : (
+          <>
+            <Tooltip title={accessCode ? '' : NO_ACCESS_CODE}>
+              <span>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  size="small"
+                  disableElevation
+                  disabled={!accessCode}
+                  startIcon={<WebIcon sx={{ fontSize: '1rem !important' }} />}
+                  onClick={openPortal}
+                  sx={exitButtonSx}
+                >
+                  Abrir Merchant
+                </Button>
+              </span>
+            </Tooltip>
+            <Button
+              fullWidth
+              variant="outlined"
+              size="small"
+              startIcon={<KioskIcon sx={{ fontSize: '1rem !important' }} />}
+              onClick={openKiosk}
+              sx={exitButtonSx}
+            >
+              Abrir Kiosko
+            </Button>
+          </>
+        )}
       </Stack>
-      )}
     </Box>
   );
 
@@ -373,8 +330,8 @@ export const StoreSidebar: FC<StoreSidebarProps> = ({
       variant="temporary"
       anchor="left"
       open={sidebarOpen}
-      onClose={() => runStoreManagementThunk(closeSidebar())}
-      onOpen={() => runStoreManagementThunk(openSidebar())}
+      onClose={closeSidebar}
+      onOpen={openSidebar}
       SlideProps={{ container: parentContainer }}
       PaperProps={{
         sx: {

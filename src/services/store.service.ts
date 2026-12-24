@@ -58,7 +58,11 @@ export interface Store {
   /** Linktree de esta tienda abre el de otra (slug destino). Vacío = el propio. */
   linktreeStoreSlug?: string;
   mmsTheme?: any;
+  /** Marca del catálogo a la que pertenece la tienda (id). */
+  brand?: string | null;
   image: string;
+  /** Foto de la tienda física (fachada). */
+  storePhoto?: string;
   active: boolean;
   subscription?: string;
   phoneNumber?: string;
@@ -105,6 +109,8 @@ export interface Store {
   kioskTabletStatus?: 'instalada' | 'desinstalada' | 'sin_instalar';
   kioskTabletDate?: string | null; // YYYY-MM-DD o ISO
   kioskTabletQuantity?: number | null;
+  /** Alias con el que se emparejan las tablets cuando su nombre no usa el slug. */
+  kioskTag?: string | null;
 
   // 🆕 Equipment & Materials (Step 2)
   equipment?: EquipmentItem[];
@@ -229,8 +235,8 @@ export interface UpdateStoreBody {
     headerStyle?: 'classic' | 'modern' | 'minimal' | 'bold';
   };
 
-  // 🆕 Brand reference
-  brand?: string;
+  // 🆕 Brand reference (`null` desasocia la marca)
+  brand?: string | null;
 }
 
 export interface GetStoresResponse {
@@ -462,6 +468,25 @@ export async function updateStorePatch(id: string, body: UpdateStoreBody) {
       );
     }
   }
+  return res.data;
+}
+
+/**
+ * Guarda la marca de la tienda tocando SÓLO lo que cambió: cada clave de `theme`
+ * viaja como `mmsTheme.<clave>` (un `$set` por campo). Mandar el objeto entero
+ * pisaba lo que otra persona u otra app (vendor) hubiera guardado en las demás.
+ * `brand: null` desasocia la marca; sin la clave, no se toca.
+ */
+export async function updateStoreBranding(
+  id: string,
+  changes: { theme?: NonNullable<UpdateStoreBody['mmsTheme']>; brand?: string | null }
+): Promise<Store> {
+  const body: Record<string, unknown> = {};
+  Object.entries(changes.theme ?? {}).forEach(([key, value]) => {
+    body[`mmsTheme.${key}`] = value;
+  });
+  if (changes.brand !== undefined) body.brand = changes.brand;
+  const res = await api.patch(`/store/${id}`, body);
   return res.data;
 }
 

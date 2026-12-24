@@ -21,7 +21,7 @@ import {
 } from '@mui/material';
 import { memo } from 'react';
 import { cell } from '../shared';
-import type { PendingPatch, ProductPatch } from './constants';
+import type { PatchFn, PendingPatchFn } from './constants';
 import { PriceCell } from './price-cell';
 import { ProductCell } from './product-cell';
 
@@ -30,11 +30,13 @@ export type CatalogRowProps = {
   index: number;
   generating: boolean;
   dragDisabled: boolean;
+  /** Por qué no se puede arrastrar ahora (se lee en el tooltip de la manija). */
+  dragHint?: string;
   categoryOptions: string[];
   onActivate: (p: StoreProduct) => void;
-  onPatch: (id: string, body: ProductPatch) => void;
+  onPatch: PatchFn;
   /** Precio que espera fecha (pending): oferta / regular / ahorro del flyer que viene. */
-  onPatchPending: (id: string, body: PendingPatch) => void;
+  onPatchPending: PendingPatchFn;
   onCategory: (id: string, category: string) => void;
   onEdit: (p: StoreProduct) => void;
   onPreviewImage: (p: StoreProduct) => void;
@@ -109,6 +111,7 @@ export const CatalogRow = memo(function CatalogRow({
   index,
   generating,
   dragDisabled,
+  dragHint,
   categoryOptions,
   onActivate,
   onPatch,
@@ -163,7 +166,7 @@ export const CatalogRow = memo(function CatalogRow({
               <Tooltip
                 title={
                   dragDisabled
-                    ? 'Guardando orden…'
+                    ? dragHint || 'Guardando orden…'
                     : 'Arrastrar para cambiar el orden de las listas'
                 }
               >
@@ -265,7 +268,7 @@ export const CatalogRow = memo(function CatalogRow({
             data-label="Visible"
           >
             {p.pendingReview && (
-              <Tooltip title="Lo trajo el flyer y nadie lo validó todavía. Revísalo y prende el switch (o usa Publicar).">
+              <Tooltip title="Quedó marcado para revisar. Compáralo con el flyer y prende el switch (o usa «Sincronizar lista»).">
                 <Chip
                   size="small"
                   color="warning"

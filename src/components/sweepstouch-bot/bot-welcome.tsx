@@ -27,7 +27,9 @@ export const BotWelcome = memo(function BotWelcome({ firstName, pageName, onAsk 
     },
     {
       icon: <TravelExploreRoundedIcon />,
-      text: pageName ? `¿Qué puedo hacer en ${pageName}?` : '¿Qué puedo hacer en esta pantalla?',
+      text: pageName
+        ? `Explícame paso a paso cómo se usa ${pageName}`
+        : 'Explícame paso a paso cómo se usa esta pantalla',
     },
     {
       icon: <AddTaskRoundedIcon />,

@@ -9,9 +9,9 @@
  * corriendo) sin pasar props de arriba abajo.
  */
 import { campaignClient } from '@/services/campaing.service';
-import { circularService, type Circular } from '@/services/circular';
+import { circularService, type Circular, type Pipeline } from '@/services/circular';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { splitStoreCirculars } from './domain/circulars';
 import { circularKeys, circularMutationKeys } from './query-keys';
@@ -121,6 +121,65 @@ export function useRefreshStoreData(storeSlug: string) {
   };
 }
 
+/** Bitácora de un circular. Quieto se sondea cada 15 s: un job puede arrancar desde Productos
+ *  ("Completar marca/tamaño", "Rescanear fotos") o desde el cron, y la oficina debe verlo. */
+export function usePipeline(id?: string) {
+  return useQuery({
+    queryKey: circularKeys.pipeline(id),
+    queryFn: () => circularService.getPipeline(id!),
+    enabled: !!id,
+    refetchInterval: (q) => (q.state.data?.running ? 3000 : 15_000),
+  });
+}
+
+/**
+ * Mientras los robots trabajan, cada novedad (otra página leída, catálogo guardado…)
+ * refresca circular y catálogo; al terminar, aviso y refresco final. La usan la bitácora de
+ * Agentes IA (sólo con el texto abierto) y la pestaña Circular, donde la extracción sigue en
+ * el servidor después del 202 y la tarjeta tiene que irse llenando sola.
+ */
+export function usePipelineSync(data: Pipeline | null, storeSlug: string, enabled: boolean) {
+  const refresh = useRefreshStoreData(storeSlug);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const qc = useQueryClient();
+  const lastSig = useRef('');
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (!enabled) {
+      // Cerrada se olvida todo: al reabrir no avisa de un proceso que terminó mientras tanto.
+      lastSig.current = '';
+      wasRunning.current = false;
+      return;
+    }
+    if (!data) return;
+    const sig = data.steps.map((s) => `${s.agent}:${s.status}:${s.message}`).join('|');
+    // Mientras corre, cada novedad refresca sólo circular + catálogo (lo que cambia página a
+    // página); el refresco completo (próximos, banners…) va una vez al terminar.
+    if (data.running && sig !== lastSig.current && lastSig.current) {
+      qc.invalidateQueries({ queryKey: circularKeys.circulars(storeSlug) });
+      qc.invalidateQueries({ queryKey: circularKeys.catalog(storeSlug) });
+    }
+    lastSig.current = sig;
+    if (wasRunning.current && !data.running) {
+      refreshRef.current();
+      const failed = data.steps.find((s) => s.status === 'error');
+      if (failed)
+        toast.error(`${data.agents[failed.agent]?.name || failed.agent}: ${failed.message}`, {
+          duration: 9000,
+        });
+      else
+        toast.success(
+          data.accuracy != null
+            ? `Circular listo. Efectividad de la lectura: ${data.accuracy}%`
+            : 'Circular listo.',
+          { duration: 7000 }
+        );
+    }
+    wasRunning.current = !!data.running;
+  }, [data, enabled, qc, storeSlug]);
+}
+
 /** ¿Hay una extracción/carga corriendo en cualquier sección? */
 export function useCircularBusy(storeSlug: string) {
   const extracting = useIsMutating({ mutationKey: circularMutationKeys.extract(storeSlug) }) > 0;
@@ -133,6 +192,7 @@ const serverError = (e: any) => e?.response?.data?.error || `error ${e?.response
 
 /** Extraer productos de un circular con IA. `max` 0 = todos (por secciones). */
 export function useExtractProducts(storeSlug: string) {
+  const qc = useQueryClient();
   const refresh = useRefreshStoreData(storeSlug);
   return useMutation({
     mutationKey: circularMutationKeys.extract(storeSlug),
@@ -147,13 +207,15 @@ export function useExtractProducts(storeSlug: string) {
       guidance?: string;
       referenceImages?: string[];
     }) => circularService.extractProducts(id, max, { guidance, referenceImages }),
-    onSuccess: (d: any) => {
+    onSuccess: (d: any, { id }) => {
       if (d?.background) {
-        // El backend contesta 202 y sigue solo: un circular grande tarda 20–30 min.
+        // El backend contesta 202 y sigue solo: un circular grande tarda 20–30 min. La
+        // bitácora se pide ya: es la que avisa que está corriendo y va trayendo las páginas.
+        qc.invalidateQueries({ queryKey: circularKeys.pipeline(id) });
         toast.success(
           d?.maxProducts
-            ? `Yuno está leyendo los primeros ${d.maxProducts} productos en segundo plano. Sigue el avance en "Proceso del circular".`
-            : 'Yuno está leyendo TODO el circular en segundo plano, página por página. Sigue el avance en "Proceso del circular"; la lista se va llenando sola.',
+            ? `Yuno está leyendo los primeros ${d.maxProducts} productos en segundo plano. Sigue el avance en Agentes IA.`
+            : 'Yuno está leyendo TODO el circular en segundo plano, página por página. Sigue el avance en Agentes IA; la lista se va llenando sola.',
           { duration: 9000 }
         );
       } else {

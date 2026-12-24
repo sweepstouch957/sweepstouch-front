@@ -19,8 +19,8 @@ export type Tutorial = {
 export const TUTORIALS: Tutorial[] = [
   {
     id: 'review',
-    title: 'Revisar y publicar la lista',
-    goal: 'Que los clientes vean sólo productos y precios que alguien validó contra el flyer.',
+    title: 'Revisar la lista de hoy',
+    goal: 'Que lo que ven los clientes coincida con el flyer: los productos salen solos, tú los revisas y corriges.',
     tabs: ['products'],
     steps: [
       {
@@ -31,15 +31,16 @@ export const TUTORIALS: Tutorial[] = [
         do: 'Toca el botón flotante "Ver flyer o circular" para tener el arte a la vista mientras revisas.',
       },
       {
-        do: 'Compara fila por fila: nombre, precio de oferta, precio regular, letra chica y foto. Los que trajo el flyer salen con la etiqueta "Por revisar".',
+        do: 'Compara fila por fila: nombre, precio de oferta, precio regular, letra chica y foto. Lo que ves en la tabla ya lo ve el cliente.',
+        why: 'Los agentes publican solos en la fecha del flyer; no hay que aprobar nada para que salga.',
       },
       {
         do: 'Si algo está mal, haz clic encima y corrígelo ahí mismo. Enter guarda, Esc deshace.',
         why: 'Cada corrección queda protegida y los agentes aprenden de ella para la próxima semana.',
       },
       {
-        do: 'Cuando todo coincide, toca "Publicar", marca la casilla "revisé todo" y confirma.',
-        why: 'Queda registrado quién verificó la lista.',
+        do: '¿Se ven productos de un flyer viejo o repetidos? Toca "Sincronizar lista", marca la casilla de confirmación y elige "Dejar sólo el flyer" (o "Dejar sólo el circular").',
+        why: 'Deja visible sólo lo de la pieza vigente, quita los repetidos y registra quién verificó la lista.',
       },
     ],
   },
@@ -82,8 +83,8 @@ export const TUTORIALS: Tutorial[] = [
   },
   {
     id: 'upcoming',
-    title: 'Adelantar la semana que viene',
-    goal: 'Dejar aprobado el próximo flyer para que salga solo en su fecha.',
+    title: 'Revisar la semana que viene',
+    goal: 'Dejar corregido el próximo flyer antes de que salga solo en su fecha.',
     tabs: ['upcoming'],
     steps: [
       {
@@ -91,10 +92,12 @@ export const TUTORIALS: Tutorial[] = [
       },
       { do: 'Revisa los productos del grupo contra el arte y corrige precios si hace falta.' },
       {
-        do: 'Toca "Aprobar". Listo: ese día los productos se publican solos, sin que nadie entre.',
-        why: 'Si no lo apruebas, ese día quedan "Por revisar" y ocultos hasta que alguien publique.',
+        do: 'No hay que aprobar nada: el grupo dice "Sale solo ese día, no hagas nada" y ese día se publica solo.',
+        why: 'Lo que corrijas antes de la fecha es lo que va a ver el cliente.',
       },
-      { do: '¿Urge? "Publicar ahora" lo saca hoy mismo sin esperar la fecha.' },
+      {
+        do: '¿Urge? En el menú del grupo o del producto, "Sacarlo hoy mismo" lo publica sin esperar la fecha. "No sacar este producto" lo quita.',
+      },
     ],
   },
   {
@@ -110,7 +113,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         do: 'Si sale un aviso de que la lectura falló, toca "Reintentar ahora".',
       },
-      { do: 'Cuando terminen, ve a Productos y sigue la guía "Revisar y publicar la lista".' },
+      { do: 'Cuando terminen, ve a Productos y sigue la guía "Revisar la lista de hoy".' },
     ],
   },
   {
@@ -127,7 +130,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         do: 'Al agendar, los agentes cargan los productos con la fecha de la campaña y avisan qué no cuadra entre la lista y el arte.',
       },
-      { do: 'Revisa y publica (o aprueba por adelantado) como con cualquier flyer.' },
+      { do: 'Sale solo en la fecha de la campaña: revísalo y corrígelo como cualquier flyer.' },
     ],
   },
   {
@@ -153,8 +156,8 @@ export const TUTORIALS: Tutorial[] = [
         do: 'En "Agentes IA" ves la bitácora: qué leyó cada uno, qué corrigió y quién verificó la lista.',
       },
       {
-        do: 'Ellos manejan las fechas: publican lo aprobado en su día y ocultan lo vencido.',
-        why: 'Nunca prenden solos algo que nadie revisó.',
+        do: 'Ellos manejan las fechas: publican cada flyer o circular en su día y ocultan lo vencido.',
+        why: 'Por eso conviene revisar "Próximas ofertas" antes de la fecha: sale tal como esté.',
       },
       {
         do: 'Si una tienda no quiere listas o es "Sólo flyer", se cambia en Ajustes → Configuración.',

@@ -13,6 +13,3 @@ export const LIST_FILTERS: ReadonlyArray<{
   { value: 'validated', label: 'Validadas', count: (s) => s.validated },
   { value: 'expired', label: 'Vencidas', count: (s) => s.expired },
 ];
-
-/** Cuántas listas se piden de una vez. */
-export const LISTS_PAGE_SIZE = 50;

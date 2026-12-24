@@ -98,12 +98,18 @@ export function useReadArtByHand(storeSlug: string) {
       const ex = await circularService.extractProducts(created.circular._id, max, {
         aiImages: clean,
       });
+      // 202: los robots leen en segundo plano y todavía no hay productos que contar.
+      if (ex?.background) return { mode: 'background' as const, added: 0, found: 0, publish };
       const n = ex?.circular?.products?.length ?? 0;
       return { mode: publish ? ('created' as const) : ('draft' as const), added: n, found: n };
     },
     onSuccess: (d) => {
       toast.success(
-        d.mode === 'added'
+        d.mode === 'background'
+          ? `Los robots están leyendo el arte de la campaña${
+              d.publish ? '' : ' (queda en un borrador)'
+            }. Sigue el avance en Agentes IA.`
+          : d.mode === 'added'
           ? d.added
             ? `${d.added} productos nuevos sumados desde la campaña (de ${d.found} encontrados)`
             : 'Todos los productos de la campaña ya estaban cargados'

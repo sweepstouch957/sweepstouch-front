@@ -18,6 +18,8 @@ import {
   useExtractProducts,
   useLastCampaignArt,
   useLoadCatalog,
+  usePipeline,
+  usePipelineSync,
   useStoreCirculars,
 } from '../hooks';
 import { SectionHeader } from '../panelUi';
@@ -47,7 +49,13 @@ export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPr
   const addMissing = useAddMissing(storeSlug);
   const loadCatalog = useLoadCatalog(storeSlug);
   const preview = useCircularPreview(onPreview);
-  // La bitácora de los robots y la auditoría por página viven en la pestaña Agentes IA.
+  // La bitácora de los robots y la auditoría por página se VEN en la pestaña Agentes IA; acá
+  // se sigue sólo para saber si están leyendo este circular. La extracción contesta 202 y
+  // sigue en el servidor: sin esto la tarjeta decía "Todavía no tiene productos" con el botón
+  // otra vez prendido, y nada la refrescaba.
+  const pipeline = usePipeline(circular?._id);
+  usePipelineSync(pipeline.data ?? null, storeSlug, true);
+  const robotsBusy = !!pipeline.data?.running;
   const appendPages = useAppendPages(storeSlug);
 
   // Indicaciones para la IA ("sólo productos Cherry Valley") + fotos de apoyo: van en cada
@@ -111,14 +119,15 @@ export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPr
             job?.result?.circularId === circular._id ? job?.result?.added ?? 0 : null
           }
           addingPages={appendPages.isPending}
-          disabled={busy}
+          disabled={busy || robotsBusy}
           onAppendPages={(files) => appendPages.mutate({ circularId: circular._id, files })}
         />
 
         <CircularActions
           hasFile={!!circular.fileUrl}
           productCount={n}
-          busy={busy}
+          busy={busy || robotsBusy}
+          robotsBusy={robotsBusy}
           extracting={extracting}
           adding={adding}
           loading={loading}
@@ -129,8 +138,8 @@ export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPr
           onAddMissing={() => addMissing.mutate(circular._id)}
           onReextract={() => setReextractOpen(true)}
         />
-        {!busy && ai.fields}
-        {(loading || busy) && <LinearProgress sx={{ borderRadius: 1 }} />}
+        {!busy && !robotsBusy && ai.fields}
+        {(loading || busy || robotsBusy) && <LinearProgress sx={{ borderRadius: 1 }} />}
       </Stack>
 
       <ReextractDialog

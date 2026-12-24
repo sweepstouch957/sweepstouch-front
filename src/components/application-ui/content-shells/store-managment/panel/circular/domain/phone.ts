@@ -10,12 +10,16 @@ export const prettyPhone = (v: string) => {
   return ten.length === 10 ? `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}` : v;
 };
 
-/** Vacío o 10 dígitos (11 con el 1 adelante). */
-export const validateListsPhone = (v: string) =>
-  !v ||
-  digits(v).length === 10 ||
-  (digits(v).length === 11 && digits(v).startsWith('1')) ||
-  'Número de 10 dígitos';
+/** 10 dígitos (11 con el 1 adelante). Vacío vale sólo si el bot no lo muestra: prendido y sin
+ *  número el bot no pone nada y el panel decía "ya sale en el bot". */
+export const validateListsPhone = (v: string, shownInBot = false) => {
+  if (!digits(v)) return shownInBot ? 'Escribe el número para mostrarlo en el bot' : true;
+  return (
+    digits(v).length === 10 ||
+    (digits(v).length === 11 && digits(v).startsWith('1')) ||
+    'Número de 10 dígitos'
+  );
+};
 
 /** Vacío o algo que parezca un link (con o sin http). */
 export const validateListsLink = (v: string) =>

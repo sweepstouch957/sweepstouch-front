@@ -122,7 +122,7 @@ export default function PdfDropzone({
               size="small"
               variant="outlined"
               label={`${i + 1} · ${f.name} (${mb(f.size)})`}
-              onDelete={() => onChange(files.filter((x) => x.name !== f.name))}
+              onDelete={() => onChange(files.filter((_, j) => j !== i))}
               sx={{ maxWidth: '100%' }}
             />
           ))}
