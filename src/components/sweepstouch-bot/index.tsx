@@ -28,8 +28,8 @@ import { BrandMark, NO_MOTION, useBrand } from './brand';
 const loadPanel = () => import('./bot-panel');
 const BotPanel = dynamic(loadPanel, { ssr: false });
 
-/** Rutas de formulario: `/create`, `/edit`, `/new` como carpeta de la URL. */
-const EDIT_ROUTE = /\/(create|edit|new)(\/|$)/;
+/** Rutas de formulario: `/create`, `/edit`, `/new` o `/checklist` (editar un sorteo) como carpeta de la URL. */
+const EDIT_ROUTE = /\/(create|edit|new|checklist)(\/|$)/;
 
 const ANCHOR = {
   right: 'max(20px, env(safe-area-inset-right, 0px))',

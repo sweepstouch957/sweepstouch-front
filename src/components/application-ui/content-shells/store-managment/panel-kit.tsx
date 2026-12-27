@@ -798,6 +798,7 @@ export function Segmented<T extends string>({
       aria-label={ariaLabel}
       sx={{
         display: 'inline-flex',
+        width: 'fit-content',
         flexWrap: 'wrap',
         gap: 0.5,
         p: 0.5,

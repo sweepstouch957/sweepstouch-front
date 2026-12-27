@@ -1,124 +1,102 @@
 'use client';
 
-/**
- * Ligar una tienda de evento a la tienda del vendor que la "posee".
- *
- * Con el vínculo el dueño ve el evento en su panel (vendor /events) con los números
- * entrando en vivo. Dejar vacío y guardar lo desliga.
- */
-
-import { useStoreSearch } from '@/hooks/fetching/stores/useStoreSearch';
-import { sweepstakesClient, type EventStoreRow } from '@/services/sweepstakes.service';
+import DialogFrame from '@/components/application-ui/content-shells/campaign-requests/dialog-frame';
+import { alertSx } from '@/components/application-ui/content-shells/store-managment/panel/billing/billing-ui';
+import { kitButton } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { Store } from '@/services/store.service';
-import {
-  Alert,
-  Autocomplete,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { sweepstakesClient, type EventStoreRow } from '@/services/sweepstakes.service';
+import { Alert, Button, Stack } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import StoreSearchField, { storeIdOf } from './store-search-field';
 
-type Props = {
-  row: EventStoreRow | null;
+/** Elegir qué dueño ve el evento en su propio panel. Guardar vacío lo desliga. */
+export default function ParentStoreDialog({
+  row,
+  onClose,
+}: {
+  row: EventStoreRow;
   onClose: () => void;
-  onDone: (msg: string) => void;
-};
-
-export default function ParentStoreDialog({ row, onClose, onDone }: Props) {
+}) {
   const qc = useQueryClient();
-  const [store, setStore] = useState<Store | null>(null);
-  const [term, setTerm] = useState('');
-  const open = Boolean(row);
+  const current = row.parentStore;
+  const [store, setStore] = useState<Store | null>(
+    current ? ({ _id: current._id, name: current.name } as Store) : null
+  );
 
-  // Precarga la dueña actual (si hay) como opción seleccionada.
-  useEffect(() => {
-    if (row?.parentStore) setStore({ _id: row.parentStore._id, name: row.parentStore.name } as Store);
-    else setStore(null);
-    setTerm('');
-  }, [row]);
-
-  const { options, loading, needsMoreChars } = useStoreSearch(term, { enabled: open, status: 'active' });
-
-  const mutation = useMutation({
+  const save = useMutation({
     mutationFn: () =>
-      sweepstakesClient.setEventStoreParent(row!.store._id, store ? ((store as any)._id || (store as any).id) : null),
+      sweepstakesClient.setEventStoreParent(row.store._id, store ? storeIdOf(store) : null),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['event-stores'] });
-      onDone(store ? `Evento ligado a ${store.name}` : 'Evento desligado del vendor');
+      toast.success(
+        store ? `${store.name} ya ve este evento en su panel` : 'El evento quedó sin tienda dueña'
+      );
       onClose();
     },
   });
 
+  const removing = Boolean(current) && !store;
+
   return (
-    <Dialog
-      open={open}
+    <DialogFrame
+      title="Tienda dueña del evento"
+      hint={
+        <>
+          El dueño de la tienda que elijas verá <b>{row.sweepstake?.name || row.store.name}</b> en su
+          panel, con los participantes entrando en el momento.
+        </>
+      }
       onClose={onClose}
-      fullWidth
-      maxWidth="sm"
-    >
-      <DialogTitle>Tienda dueña del evento</DialogTitle>
-      <DialogContent>
-        <Stack
-          gap={2}
-          sx={{ pt: 1 }}
-        >
-          <Typography
-            variant="body2"
-            color="text.secondary"
+      busy={save.isPending}
+      actions={
+        <>
+          <Button
+            onClick={onClose}
+            disabled={save.isPending}
+            sx={kitButton.outline}
           >
-            El dueño de la tienda elegida ve <b>{row?.sweepstake?.name || row?.store.name}</b> en su
-            panel (Eventos) con los números entrando en vivo.
-          </Typography>
-
-          <Autocomplete
-            options={options}
-            loading={loading}
-            value={store}
-            onChange={(_, v) => setStore(v)}
-            onInputChange={(_, v) => setTerm(v)}
-            getOptionLabel={(o) => o.name || ''}
-            isOptionEqualToValue={(o, v) => (o as any)._id === (v as any)._id}
-            filterOptions={(x) => x}
-            noOptionsText={needsMoreChars ? 'Escribí al menos 2 letras' : 'Sin resultados'}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Tienda del vendor"
-                InputProps={{
-                  ...params.InputProps,
-                  endAdornment: (
-                    <>
-                      {loading && <CircularProgress size={16} />}
-                      {params.InputProps.endAdornment}
-                    </>
-                  ),
-                }}
-              />
-            )}
-          />
-
-          {mutation.isError && <Alert severity="error">No se pudo guardar el vínculo.</Alert>}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Cancelar</Button>
-        <Button
-          variant="contained"
-          disabled={mutation.isPending}
-          onClick={() => mutation.mutate()}
-          startIcon={mutation.isPending ? <CircularProgress size={14} /> : undefined}
-        >
-          Guardar
-        </Button>
-      </DialogActions>
-    </Dialog>
+            Cancelar
+          </Button>
+          <Button
+            onClick={() => save.mutate()}
+            disabled={save.isPending || (!store && !current)}
+            sx={kitButton.primary}
+          >
+            {save.isPending ? 'Guardando…' : removing ? 'Quitar tienda dueña' : 'Guardar'}
+          </Button>
+        </>
+      }
+    >
+      <Stack
+        gap={2.25}
+        sx={{ p: 2.25 }}
+      >
+        <StoreSearchField
+          value={store}
+          onChange={setStore}
+          status="active"
+          label="Tienda dueña"
+          helperText="Escribe el nombre para buscarla. Déjalo vacío si nadie debe ver el evento."
+        />
+        {removing && (
+          <Alert
+            severity="warning"
+            sx={alertSx}
+          >
+            {current!.name} dejará de ver este evento en su panel.
+          </Alert>
+        )}
+        {save.isError && (
+          <Alert
+            severity="error"
+            sx={alertSx}
+          >
+            No se pudo guardar. Inténtalo de nuevo.
+          </Alert>
+        )}
+      </Stack>
+    </DialogFrame>
   );
 }

@@ -2,7 +2,7 @@
 
 Registro del rediseño del panel administrativo al estilo "3.0". Dice qué pantallas ya cambiaron, qué reglas siguen y qué quedó pendiente. Se actualiza cada vez que un módulo pasa a 3.0.
 
-Última actualización: 24 de diciembre de 2026.
+Última actualización: 27 de diciembre de 2026.
 
 ## Estado por módulo
 
@@ -11,6 +11,7 @@ Registro del rediseño del panel administrativo al estilo "3.0". Dice qué panta
 | Panel de tienda (Store Info) | 13 secciones | En producción |
 | Tiendas | Mapa, Marcas, Citas y agenda, Contratos | En producción |
 | Campañas | 10 páginas | En producción |
+| Sorteos | Sorteos y eventos, Crear, Editar, Resultados, Premios, Tablero de sorteos | En producción |
 | Resto del panel | — | Sin empezar |
 
 ## Las reglas del 3.0
@@ -150,6 +151,33 @@ Los permisos por rol no cambiaron.
 
 - `STATUS_LABELS` y `STATUS_COLORS` de `campaign-request.service.ts` quedaron sin uso.
 - Nada de lo que guarda, envía o borra se probó contra el servidor: la revisión fue de sólo lectura. Hay que probar a mano: crear campaña, editar una solicitud, generar un MMS, reponer el relleno, agendar una recaptura, crear un anuncio y una venta secreta.
+
+## Sorteos
+
+| Página | Ruta | Cómo quedó |
+|---|---|---|
+| Sorteos y eventos | `/admin/management/sweepstakes` | Dos vistas: Sorteos de tiendas y Eventos (`?vista=eventos`). Tres números y la tabla. Abre en "En curso". |
+| Crear | `…/sweepstakes/create` | Cuatro pasos: Lo básico · Premios · Participación · Imágenes. Cada campo dice para qué sirve. Al lado, "Así va tu sorteo": qué falta y cómo le llega el mensaje al cliente. |
+| Editar | `…/sweepstakes/[id]/checklist` | Tres pestañas: Datos del sorteo · Pasos · Mensaje. Los datos usan el mismo formulario de Crear. |
+| Resultados | `…/sweepstakes/[id]/stats` | Cinco números, dos filtros y las pestañas Resumen · Por tienda · Participantes. |
+| Premios | `/admin/management/prizes` y `/create` | Lista con foto y buscador; formulario corto para crear. |
+| Tablero | `/admin/dashboards/sweepstakes` | Registros de hoy contra ayer, por sorteo y tiendas por revisar. |
+
+**Por qué no se entendían los filtros.** Dos opciones buscaban estados que el servidor no tiene (`n progress` y `draft`), así que siempre salían vacías; el tablero hacía lo mismo con `active` y `finished`. El servidor sólo conoce tres: `in progress`, `completed` y `cancelled`. Ahora son botones a la vista: En curso · Terminados · Cancelados · Todos. Si una búsqueda no encuentra nada, ofrece buscar en todos.
+
+**Cambios de comportamiento**
+
+- Nada se crea hasta el último paso, y un doble clic en "Siguiente" no crea el sorteo.
+- La imagen principal de más de 500 KB se achica sola.
+- "Cuántos ganadores" se guarda al editar. Antes el servidor no lo devolvía ni lo guardaba. **Se publica primero el panel y después el servidor**: con el formulario viejo, el servidor nuevo guardaría siempre 1.
+
+**Pendiente**
+
+- Resultados: la fecha "Hasta" no incluye ese día, y "hoy" corta cerca de las 7 pm de Nueva York.
+- Resultados: la lista de participantes no respeta el filtro "Cómo se registraron".
+- Premios: no se pueden editar, sólo crear y eliminar.
+
+**Dónde está el código:** `content-shells/sweepstakes/` (`list`, `form`, `manage`), `event-stores`, `prizes`, `sweepstake-stats` y `sweepstakes-dashboard`.
 
 ## Cómo se prueba
 

@@ -1,146 +1,102 @@
 'use client';
 
-import { BriefFormRHF, type BriefFormValues } from '@/components/application-ui/form-layouts/brief';
 import { useSweepstake } from '@/hooks/fetching/sweepstakes/useSweepstakesById';
-import { sweepstakesClient, type Sweepstakes } from '@/services/sweepstakes.service';
-import { Alert, Box, Card, CardContent, CircularProgress, Snackbar, Stack } from '@mui/material';
+import { useCustomization } from '@/hooks/use-customization';
+import { routes } from '@/router/routes';
+import { sweepstakesClient } from '@/services/sweepstakes.service';
+import { Button, Container, Skeleton, Stack } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import React from 'react';
-import PageHeading from 'src/components/base/page-heading';
+import NextLink from 'next/link';
+import { useMemo } from 'react';
+import toast from 'react-hot-toast';
+import { EmptyBlock, kitButton, PageHeader, PanelCard } from '../store-managment/panel-kit';
+import { toFormValues, type SweepstakePayload } from './form/form-model';
+import SweepstakeForm from './form/sweepstake-form';
 
-/**
- * Edición de un sweepstake existente.
- *
- * Reusa `BriefFormRHF` — el mismo formulario de la creación, que ya traía
- * `mode: 'edit'` y el reset para cuando los valores llegan por red. La ruta
- * `routes.admin.management.sweepstakes.edit(id)` también existía desde antes;
- * lo único que faltaba era la pantalla.
- */
-
-interface Props {
-  id: string;
-}
-
-/**
- * Documento del backend → valores del formulario.
- *
- * Dos formas distintas del mismo dato: el backend guarda `prize` (que puede
- * venir poblado con los objetos o como lista de ids) y el formulario trabaja
- * con `prizeIds`. Las fechas ya viajan en ISO de los dos lados.
- */
-function toFormValues(sweepstake: Sweepstakes): Partial<BriefFormValues> {
-  const prizeIds = (sweepstake.prize || [])
-    .map((p: any) => (typeof p === 'string' ? p : p?._id || p?.id))
-    .filter(Boolean) as string[];
-
-  return {
-    name: sweepstake.name || '',
-    description: sweepstake.description || '',
-    startDate: sweepstake.startDate || null,
-    endDate: sweepstake.endDate || null,
-    winnersCount: sweepstake.winnersCount ?? 1,
-    image: sweepstake.image || '',
-    hasQr: !!sweepstake.hasQr,
-    // Sin printTicket guardado = lo de siempre: imprime salvo el opt-in genérico.
-    printTicket: (sweepstake as any).printTicket ?? (sweepstake as any).optinType !== 'generic',
-    ticketCopies: (sweepstake as any).ticketCopies || 1,
-    ticketTemplate: (sweepstake as any).ticketTemplate || '',
-    maxEntries: (sweepstake as any).maxEntries || 0,
-    reentryMinutes: (sweepstake as any).reentryMinutes ?? '',
-    optinType: (sweepstake as any).optinType || '',
-    rules: sweepstake.rules || '',
-    participationMessage: sweepstake.participationMessage || '',
-    sweeptakeDescription: (sweepstake as any).sweeptakeDescription || '',
-    prizeIds,
-    bannerDesktop: sweepstake.bannerDesktop || '',
-    bannerMobile: sweepstake.bannerMobile || '',
-    kioskBannerLandscape: sweepstake.kioskBannerLandscape || '',
-    kioskBannerPortrait: sweepstake.kioskBannerPortrait || '',
-    mainColor: sweepstake.mainColor || undefined,
-    secondaryColor: sweepstake.secondaryColor || undefined,
-  };
-}
-
-export function EditSweepstake({ id }: Props): React.JSX.Element {
+function useUpdateSweepstake(id: string) {
   const queryClient = useQueryClient();
-  const { data: sweepstake, isLoading, isError } = useSweepstake(id);
-  const [saved, setSaved] = React.useState(false);
-  const [failed, setFailed] = React.useState(false);
-
-  const update = useMutation({
-    mutationFn: (values: BriefFormValues) =>
-      // El backend guarda `prize`; el formulario habla de `prizeIds`.
+  return useMutation({
+    // El servidor llama `prize` a lo que el formulario llama `prizeIds`.
+    mutationFn: (values: SweepstakePayload) =>
       sweepstakesClient.updateSweepstake(id, { ...values, prize: values.prizeIds }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sweepstake', id] });
-      queryClient.invalidateQueries({ queryKey: ['sweepstakes'] });
-      // La tarjeta del panel de tienda muestra nombre y fechas de este mismo
-      // sweepstake: sin esto sigue mostrando los viejos hasta recargar.
-      queryClient.invalidateQueries({ queryKey: ['active-sweepstake'] });
-      setSaved(true);
+      // El último es la tarjeta del panel de tienda, que muestra este mismo sorteo.
+      for (const queryKey of [
+        ['sweepstake', id],
+        ['sweepstakes'],
+        ['paginated-sweepstakes'],
+        ['active-sweepstake'],
+      ])
+        void queryClient.invalidateQueries({ queryKey });
+      toast.success('Cambios guardados');
     },
-    onError: () => setFailed(true),
+    onError: () => toast.error('No se pudieron guardar los cambios. Inténtalo otra vez.'),
   });
-
-  const initialValues = React.useMemo(
-    () => (sweepstake ? toFormValues(sweepstake) : undefined),
-    [sweepstake]
-  );
-
-  return (
-    <Box sx={{ px: { xs: 2, sm: 3 }, pb: { xs: 2, sm: 3 } }}>
-      <PageHeading
-        sx={{ px: 0 }}
-        title={sweepstake?.name || 'Editar sweepstake'}
-        description="Los cambios se aplican a todas las tiendas que tengan este sorteo activo."
-      />
-
-      <Card>
-        <CardContent>
-          {isLoading && (
-            <Stack
-              alignItems="center"
-              sx={{ py: 6 }}
-            >
-              <CircularProgress />
-            </Stack>
-          )}
-
-          {isError && <Alert severity="error">No se pudo cargar el sweepstake.</Alert>}
-
-          {/* El form se monta recién con los valores: `initialValues` sin datos
-              lo dejaría en blanco y el diseñador guardaría un sorteo vacío. */}
-          {!isLoading && !isError && initialValues && (
-            <BriefFormRHF
-              mode="edit"
-              initialValues={initialValues}
-              onSubmit={async (values) => {
-                await update.mutateAsync(values);
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
-
-      <Snackbar
-        open={saved}
-        autoHideDuration={4000}
-        onClose={() => setSaved(false)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert severity="success">Sweepstake actualizado.</Alert>
-      </Snackbar>
-
-      <Snackbar
-        open={failed}
-        autoHideDuration={6000}
-        onClose={() => setFailed(false)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert severity="error">No se pudieron guardar los cambios.</Alert>
-      </Snackbar>
-    </Box>
-  );
 }
 
-export default EditSweepstake;
+/** Pantalla Editar sorteo: el mismo formulario de crear, con los datos puestos. */
+export default function EditSweepstake({ id }: { id: string }) {
+  const customization = useCustomization();
+  const { data: sweepstake, isError, refetch } = useSweepstake(id);
+  const update = useUpdateSweepstake(id);
+  const initialValues = useMemo(() => sweepstake && toFormValues(sweepstake), [sweepstake]);
+
+  return (
+    <Container
+      maxWidth={customization.stretch ? false : 'xl'}
+      sx={{ pt: { xs: 1, sm: 1.5 }, pb: { xs: 2, sm: 3 } }}
+    >
+      <Stack gap={2}>
+        <PageHeader
+          eyebrow="Sorteos"
+          title={sweepstake?.name || 'Editar sorteo'}
+          description="Lo que cambies se aplica en todas las tiendas que tengan este sorteo."
+          actions={
+            <Button
+              component={NextLink}
+              href={routes.admin.management.sweepstakes.listing}
+              sx={kitButton.outline}
+            >
+              ‹ Sorteos
+            </Button>
+          }
+        />
+        {isError && (
+          <PanelCard role="alert">
+            <EmptyBlock
+              title="No se pudo cargar el sorteo"
+              hint="Puede ser la conexión."
+            />
+            <Stack
+              alignItems="center"
+              sx={{ pb: 3 }}
+            >
+              <Button
+                onClick={() => void refetch()}
+                sx={kitButton.outline}
+              >
+                Volver a intentar
+              </Button>
+            </Stack>
+          </PanelCard>
+        )}
+        {/* El formulario se monta ya con los datos: vacío, se podría guardar un sorteo en blanco. */}
+        {initialValues ? (
+          <SweepstakeForm
+            mode="edit"
+            initialValues={initialValues}
+            onSubmit={update.mutateAsync}
+          />
+        ) : (
+          !isError && (
+            <Skeleton
+              variant="rounded"
+              height={420}
+              aria-label="Cargando el sorteo"
+            />
+          )
+        )}
+      </Stack>
+    </Container>
+  );
+}
