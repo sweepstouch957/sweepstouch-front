@@ -165,39 +165,54 @@ const storesMenu = (t: (token: string) => string): MenuItem =>
     { title: t('Contratos'), route: routes.admin.management.stores.contracts, icon: <DescriptionRounded /> },
   ]);
 
-// Orden del módulo, de arriba abajo como se trabaja: armar y enviar (listado,
-// solicitudes, generador, opt-in) → seguir lo enviado por RCS (monitoreo, matriz) →
-// piezas de la tienda (anuncios, ventas secretas) → herramientas de audiencia, que
-// son sólo de admin y van al final. Todos con ícono: diez títulos sueltos se
-// reconocen mejor así, y antes sólo los tres últimos lo tenían.
+/**
+ * Varias pantallas hermanas en UNA fila del menú; se cambia entre ellas arriba de la
+ * página. La ruta de la fila es la de la primera que el rol puede ver (filterByRole).
+ */
+const buildTabs = (title: string, icon: React.ReactNode, tabs: MenuItem[]): MenuItem => ({
+  title,
+  icon,
+  tabs,
+  route: tabs[0].route,
+});
+
+// Orden del módulo, de arriba abajo como se trabaja: armar y enviar → seguir lo
+// enviado por RCS → piezas de la tienda → audiencia, que es sólo de admin. Eran diez
+// filas; las que son del mismo tema comparten una.
 const campaignsMenu = (t: (token: string) => string): MenuItem =>
   buildMenu(t('Campañas'), <Campaign />, [
     { title: t('Listado'), route: routes.admin.management.campaings.listing, icon: <ListAltRounded /> },
     // Enviar prueba salió del menú: es una acción sobre campañas, no una sección.
     // Vive en el botón "Enviar prueba" de la portada del listado.
     { title: t('Solicitudes'), route: routes.admin.management['campaign-requests'].listing, icon: <PendingActionsRounded />, roles: ['admin', 'campaign_manager', 'design', 'general_manager'] },
-    { title: t('Generador MMS'), route: routes.admin.management.campaings.mms, icon: <AutoAwesomeRounded />, roles: ADMIN_ACCESS_ROLES },
-    { title: t('Mensajes de confirmación'), route: routes.admin.management.campaings.optin, icon: <HowToRegRounded />, roles: ['admin', 'general_manager', 'campaign_manager'] },
-    { title: t('Monitoreo RCS'), route: routes.admin.dashboards['campaign-analytics'], icon: <QueryStatsRounded />, roles: ADMIN_ACCESS_ROLES },
-    // Matriz RCS: el árbol de llamadas. Quién compró hoy, en qué tienda, en qué
-    // estado quedó su orden y por dónde se le contacta. Mismos roles que el
-    // resto de campañas más soporte, que es quien termina llamando.
-    {
-      title: t('Matriz RCS'),
-      route: routes.admin.management.campaings['rcs-matrix'],
-      icon: <AccountTreeRounded />,
-      roles: [...ADMIN_ACCESS_ROLES, 'campaign_manager', 'support', 'operations'],
-    },
-    // Ads era un módulo entero para una sola página. Los `roles` replican
-    // exactamente quién lo veía cuando estaba arriba: admin, dirección y marketing.
-    { title: t('Anuncios'), route: routes.admin.management.promos.listing, icon: <AdsClickOutlined />, roles: [...ADMIN_ACCESS_ROLES, 'marketing'] },
-    // Secret Sales: el flyer que se desbloquea escaneando el QR de la tienda.
-    // Mismos roles que Ads — es la misma gente que arma las piezas.
-    { title: t('Ventas secretas'), route: routes.admin.management.promos['secret-sales'], icon: <LockOpenRounded />, roles: [...ADMIN_ACCESS_ROLES, 'marketing'] },
-    // Relleno de audiencia: repone lo depurado con clientes indirectos. ESCRIBE clientes → sólo admin.
-    { title: t('Relleno audiencia'), route: routes.admin.management.campaings['audience-experiment'], icon: <GroupAddRounded />, roles: ['admin'] },
-    // Recaptura: agenda campañas a números de tiendas inactivas → sólo admin.
-    { title: t('Recaptura de números'), route: routes.admin.management.campaings.recapture, icon: <PhoneCallbackRounded />, roles: ['admin'] },
+    buildTabs(t('Mensajes'), <AutoAwesomeRounded />, [
+      { title: t('Generador MMS'), route: routes.admin.management.campaings.mms, icon: <AutoAwesomeRounded />, roles: ADMIN_ACCESS_ROLES },
+      { title: t('Mensajes de confirmación'), route: routes.admin.management.campaings.optin, icon: <HowToRegRounded />, roles: ['admin', 'general_manager', 'campaign_manager'] },
+    ]),
+    buildTabs(t('RCS'), <QueryStatsRounded />, [
+      { title: t('Monitoreo RCS'), route: routes.admin.dashboards['campaign-analytics'], icon: <QueryStatsRounded />, roles: ADMIN_ACCESS_ROLES },
+      // Matriz RCS: el árbol de llamadas. Quién compró hoy, en qué tienda, en qué
+      // estado quedó su orden y por dónde se le contacta. Mismos roles que el
+      // resto de campañas más soporte, que es quien termina llamando.
+      {
+        title: t('Matriz RCS'),
+        route: routes.admin.management.campaings['rcs-matrix'],
+        icon: <AccountTreeRounded />,
+        roles: [...ADMIN_ACCESS_ROLES, 'campaign_manager', 'support', 'operations'],
+      },
+    ]),
+    // Las piezas de la tienda: las arma la misma gente (admin, dirección y marketing).
+    buildTabs(t('Promociones'), <AdsClickOutlined />, [
+      { title: t('Anuncios'), route: routes.admin.management.promos.listing, icon: <AdsClickOutlined />, roles: [...ADMIN_ACCESS_ROLES, 'marketing'] },
+      // Secret Sales: el flyer que se desbloquea escaneando el QR de la tienda.
+      { title: t('Ventas secretas'), route: routes.admin.management.promos['secret-sales'], icon: <LockOpenRounded />, roles: [...ADMIN_ACCESS_ROLES, 'marketing'] },
+    ]),
+    buildTabs(t('Audiencia'), <GroupAddRounded />, [
+      // Relleno de audiencia: repone lo depurado con clientes indirectos. ESCRIBE clientes → sólo admin.
+      { title: t('Relleno audiencia'), route: routes.admin.management.campaings['audience-experiment'], icon: <GroupAddRounded />, roles: ['admin'] },
+      // Recaptura: agenda campañas a números de tiendas inactivas → sólo admin.
+      { title: t('Recaptura de números'), route: routes.admin.management.campaings.recapture, icon: <PhoneCallbackRounded />, roles: ['admin'] },
+    ]),
   ]);
 
 const circularsMenu = (t: (token: string) => string): MenuItem =>
@@ -265,6 +280,11 @@ const usersMenu = (t: (token: string) => string): MenuItem =>
 const filterByRole = (role: UserRole) => {
   const keep = (item: MenuItem): MenuItem | null => {
     if (item.roles && !item.roles.includes(role)) return null;
+    if (item.tabs) {
+      const tabs = item.tabs.map(keep).filter(Boolean) as MenuItem[];
+      // Con una sola pantalla visible no hay entre qué cambiar: queda como fila normal.
+      return tabs.length > 1 ? { ...item, tabs, route: tabs[0].route } : tabs[0] || null;
+    }
     if (!item.subMenu?.length) return item;
     const subMenu = item.subMenu.map(keep).filter(Boolean) as MenuItem[];
     // Un padre que se quedó sin hijos y sin ruta propia no lleva a ningún lado

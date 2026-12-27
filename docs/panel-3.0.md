@@ -87,20 +87,20 @@ Las cuatro páginas del módulo además del Listado.
 
 Las diez páginas del módulo. Todas abren igual: rótulo "Campañas", título, una frase que dice para qué sirve, los números del resumen y luego el contenido.
 
-**Menú reordenado** según el camino del trabajo: primero lo de todos los días, después cómo va, al final lo que sólo usa administración. Cada opción tiene su icono.
+**Menú compacto: 6 opciones en vez de 10** (27 de diciembre). Las pantallas del mismo tema comparten una opción y se cambia entre ellas con el botón doble de la barra de arriba. Ninguna página ni dirección cambió; el buscador (Ctrl+K) las sigue encontrando por su nombre.
 
-| Orden | Opción | Para qué |
+| Orden | Opción | Pantallas |
 |---|---|---|
 | 1 | Listado | Ver y crear campañas |
 | 2 | Solicitudes | Lo que piden las tiendas por WhatsApp |
-| 3 | Generador MMS | Armar el mensaje con imagen desde un flyer |
-| 4 | Mensajes de confirmación | Antes "Opt-in MMS" |
-| 5 | Monitoreo RCS | Cómo responden los clientes |
-| 6 | Matriz RCS | A quién hay que contactar |
-| 7 | Anuncios | Lo que sale en tablet, kiosko y app |
-| 8 | Ventas secretas | Volantes que se abren con QR |
-| 9 | Relleno audiencia | Sólo administración |
-| 10 | Recaptura de números | Sólo administración |
+| 3 | Mensajes | Generador MMS · Mensajes de confirmación |
+| 4 | RCS | Monitoreo RCS · Matriz RCS |
+| 5 | Promociones | Anuncios · Ventas secretas |
+| 6 | Audiencia | Relleno audiencia · Recaptura de números (sólo administración) |
+
+Si un rol sólo puede ver una de las dos pantallas, le sale esa con su propio nombre.
+
+**Navegación de todo el panel** (mismo día): en la barra lateral queda abierto el módulo en el que estás y se cierra al pasar a otro; "Inicio" ya no muestra una flecha que no abría nada; las pestañas de arriba van más juntas y en el teléfono se deslizan con el dedo, sin flechas, con la activa siempre completa.
 
 Los permisos por rol no cambiaron.
 
