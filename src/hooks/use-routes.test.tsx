@@ -19,14 +19,14 @@ const campaigns = (role: UserRole) =>
 describe('menú de Campañas', () => {
   it('admin ve 6 opciones y siguen existiendo las 10 pantallas', () => {
     expect(campaigns('admin').map((i) => i.title)).toEqual([
-      'Listado', 'Solicitudes', 'Mensajes', 'RCS', 'Promociones', 'Audiencia',
+      'Listado', 'Mensajes', 'Solicitudes', 'RCS', 'Promociones', 'Audiencia',
     ]);
     expect(menuModules(menu('admin')).find((m) => m.title === 'Campañas')!.pages).toHaveLength(10);
   });
 
   it('si el rol sólo ve una pantalla del grupo, sale con su nombre y su ruta', () => {
     const items = campaigns('campaign_manager');
-    expect(items.map((i) => i.title)).toEqual(['Listado', 'Solicitudes', 'Mensajes de confirmación', 'Matriz RCS']);
+    expect(items.map((i) => i.title)).toEqual(['Listado', 'Mensajes de confirmación', 'Solicitudes', 'Matriz RCS']);
     expect(items[3].route).toBe(routes.admin.management.campaings['rcs-matrix']);
   });
 

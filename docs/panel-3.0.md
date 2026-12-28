@@ -93,8 +93,8 @@ Las diez páginas del módulo. Todas abren igual: rótulo "Campañas", título, 
 | Orden | Opción | Pantallas |
 |---|---|---|
 | 1 | Listado | Ver y crear campañas |
-| 2 | Solicitudes | Lo que piden las tiendas por WhatsApp |
-| 3 | Mensajes | Mensajes de confirmación · Generador MMS |
+| 2 | Mensajes | Mensajes de confirmación · Generador MMS |
+| 3 | Solicitudes | Lo que piden las tiendas por WhatsApp |
 | 4 | RCS | Monitoreo RCS · Matriz RCS |
 | 5 | Promociones | Anuncios · Ventas secretas |
 | 6 | Audiencia | Relleno audiencia · Recaptura de números (sólo administración) |
@@ -112,7 +112,7 @@ Los permisos por rol no cambiaron.
 | Listado | `/admin/management/campaings` | Título "Todas las campañas". Números generales (enviados, entrega, SMS, MMS, costo), pestañas por estado, buscador por título (nuevo en pantalla; el servidor ya lo aceptaba) y "Más filtros" con etiqueta. Botón principal: "Nueva campaña". |
 | Solicitudes | `/admin/management/campaign-requests` | Seis números por estado, filtros de tienda y estado, y la lista. El detalle abre aparte y se edita en un diálogo. No tiene botón rosado: aquí no se crea nada, las solicitudes llegan por WhatsApp. |
 | Generador MMS | `/admin/management/mms` | Cuatro pasos numerados: Tienda y flyer → Productos → Recetas → Prueba y envío, con la vista previa del teléfono al lado. La página pasó de 956 líneas a 10. |
-| Mensajes de confirmación | `/admin/management/campaings/optin` | Reporte de sólo lectura: período (este mes, mes pasado…), cuatro números y la tabla por tienda, que se ordena por columna. Botón principal: "Descargar reporte". |
+| Mensajes de confirmación | `/admin/management/campaings/optin` | Reporte de sólo lectura: período (este mes, mes pasado… o las fechas "Desde" y "Hasta", siempre a la vista), cuatro números y la tabla por tienda, que se ordena por columna. Botón principal: "Descargar reporte". |
 | Monitoreo RCS | `/admin/dashboards/campaign-analytics` | Cuatro números, un solo juego de filtros (tienda y período) para toda la página, y pestañas Resumen · Campañas · Productos · Clientes · Tienda · En vivo. La página pasó de 685 líneas a 10. |
 | Matriz RCS | `/admin/management/rcs-matrix` | Cuatro números, filtro de período y de respuesta al WhatsApp, tiendas a la izquierda y "Personas por atender" a la derecha, separadas en "Sin pagar" y "Con lista". Botón principal: "Enviar WhatsApp a todas". |
 | Anuncios | `/admin/management/ads` | Cuatro números (todos, activos, programados, terminados), buscador con pastillas de estado y tabla con la imagen, las fechas en palabras y dónde se muestra. Botón principal: "Nuevo anuncio". |

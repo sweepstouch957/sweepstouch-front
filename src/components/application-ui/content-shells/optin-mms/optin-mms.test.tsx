@@ -151,7 +151,7 @@ describe('Mensajes de confirmación (Opt-in MMS)', () => {
     });
   });
 
-  it('«Otras fechas» muestra los dos campos y «Descargar reporte» genera el archivo', async () => {
+  it('las fechas están siempre a la vista y «Descargar reporte» genera el archivo', async () => {
     const createObjectURL = jest.fn(() => 'blob:reporte');
     Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
     const downloads: string[] = [];
@@ -163,12 +163,11 @@ describe('Mensajes de confirmación (Opt-in MMS)', () => {
     renderWithProviders(<OptinMms />);
     await screen.findByText('Bravo Newark');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Otras fechas' }));
     expect(screen.getByText('Desde', { selector: 'label' })).toBeInTheDocument();
     expect(screen.getByText('Hasta', { selector: 'label' })).toBeInTheDocument();
     // El calendario también habla español.
     expect(screen.queryByLabelText(/choose date/i)).not.toBeInTheDocument();
-    // Abrir los campos no cambia el período ni vuelve a consultar.
+    // Los campos a la vista no disparan otra consulta.
     expect(getGrouped).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole('button', { name: 'Descargar reporte' }));
