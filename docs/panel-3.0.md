@@ -94,7 +94,7 @@ Las diez páginas del módulo. Todas abren igual: rótulo "Campañas", título, 
 |---|---|---|
 | 1 | Listado | Ver y crear campañas |
 | 2 | Solicitudes | Lo que piden las tiendas por WhatsApp |
-| 3 | Mensajes | Generador MMS · Mensajes de confirmación |
+| 3 | Mensajes | Mensajes de confirmación · Generador MMS |
 | 4 | RCS | Monitoreo RCS · Matriz RCS |
 | 5 | Promociones | Anuncios · Ventas secretas |
 | 6 | Audiencia | Relleno audiencia · Recaptura de números (sólo administración) |

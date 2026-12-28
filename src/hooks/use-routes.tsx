@@ -186,8 +186,8 @@ const campaignsMenu = (t: (token: string) => string): MenuItem =>
     // Vive en el botón "Enviar prueba" de la portada del listado.
     { title: t('Solicitudes'), route: routes.admin.management['campaign-requests'].listing, icon: <PendingActionsRounded />, roles: ['admin', 'campaign_manager', 'design', 'general_manager'] },
     buildTabs(t('Mensajes'), <AutoAwesomeRounded />, [
-      { title: t('Generador MMS'), route: routes.admin.management.campaings.mms, icon: <AutoAwesomeRounded />, roles: ADMIN_ACCESS_ROLES },
       { title: t('Mensajes de confirmación'), route: routes.admin.management.campaings.optin, icon: <HowToRegRounded />, roles: ['admin', 'general_manager', 'campaign_manager'] },
+      { title: t('Generador MMS'), route: routes.admin.management.campaings.mms, icon: <AutoAwesomeRounded />, roles: ADMIN_ACCESS_ROLES },
     ]),
     buildTabs(t('RCS'), <QueryStatsRounded />, [
       { title: t('Monitoreo RCS'), route: routes.admin.dashboards['campaign-analytics'], icon: <QueryStatsRounded />, roles: ADMIN_ACCESS_ROLES },
