@@ -17,7 +17,7 @@ import {
 
 const STEPS = [
   'Se ocultan todos los productos que vinieron del circular.',
-  'Se quita de Próximos lo que el circular dejó esperando fecha (altas y cambios de precio).',
+  'Se quita de «Próximo» lo que el circular dejó esperando fecha (altas y cambios de precio).',
   'El circular semanal deja de cargar productos y precios.',
   'Cada flyer nuevo entra solo con su fecha, como siempre.',
 ];

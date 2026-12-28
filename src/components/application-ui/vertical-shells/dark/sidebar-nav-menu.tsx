@@ -17,7 +17,7 @@ import {
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import React, { FC, useEffect, useMemo, useState } from 'react';
-import { bestRoute, matchRoute, menuModules, norm } from 'src/router/nav';
+import { bestRoute, itemRoutes, matchRoute, menuModules, norm } from 'src/router/nav';
 import { RouterLink } from 'src/components/base/router-link';
 import { usePathname } from 'src/hooks/use-pathname';
 import { MenuItem } from 'src/router/menuItem';
@@ -116,18 +116,21 @@ const SubMenu = styled(List)<ListProps<'div', { component: 'div' }>>(({ theme })
 }));
 
 const NavItem: React.FC<NavItemProps> = ({ item, selected }) => {
-  const { title, icon, route, subMenu } = item;
+  const { title, icon, route } = item;
+  // "Inicio" llega con una lista vacía: no lleva flecha ni se despliega.
+  const subMenu = item.subMenu?.length ? item.subMenu : undefined;
   const pathname = usePathname();
   // Con `includes`, "/stores" quedaba encendido también en "/stores/brands".
   // "/admin" (Inicio) sólo cuenta exacto: si no, estaría activo en todo el panel.
   const isActive = selected ?? (route === '/admin' ? pathname === route : matchRoute(pathname, route));
-  const activeChild = bestRoute(pathname, (subMenu || []).map((sub) => sub.route));
+  const activeChild = bestRoute(pathname, (subMenu || []).flatMap(itemRoutes));
   const isSubMenuActive = !!activeChild;
 
   const [open, setOpen] = useState(isSubMenuActive);
-  // Al llegar por un link o por el buscador, el módulo de la página se abre solo.
+  // El módulo de la página se abre solo al llegar y se cierra al irse a otro: si no,
+  // después de tres saltos la barra quedaba con tres módulos abiertos.
   useEffect(() => {
-    if (isSubMenuActive) setOpen(true);
+    setOpen(isSubMenuActive);
   }, [isSubMenuActive]);
 
   const handleToggle = () => {
@@ -141,6 +144,7 @@ const NavItem: React.FC<NavItemProps> = ({ item, selected }) => {
       <ListItemButtonWrapper
         selected={isActive || isSubMenuActive}
         onClick={handleToggle}
+        aria-expanded={subMenu ? open : undefined}
         //@ts-ignore
         component={route ? RouterLink : 'a'}
         href={route ? route : undefined}
@@ -176,7 +180,7 @@ const NavItem: React.FC<NavItemProps> = ({ item, selected }) => {
               <NavItem
                 key={subItem.title}
                 item={subItem}
-                selected={subItem.route === activeChild}
+                selected={isSubMenuActive && itemRoutes(subItem).includes(activeChild)}
               />
             ))}
           </SubMenu>
@@ -202,7 +206,7 @@ export const SidebarNavMenu: FC<SidebarNavMenuProps> = ({ menuItems = EMPTY_MENU
       q
         ? menuModules(menuItems)
             .flatMap((m) => m.pages)
-            .filter((p) => q.split(/s+/).every((w) => norm(`${p.module} ${p.title} ${p.section}`).includes(w)))
+            .filter((p) => q.split(/\s+/).every((w) => norm(`${p.module} ${p.title} ${p.section}`).includes(w)))
         : [],
     [q, menuItems]
   );

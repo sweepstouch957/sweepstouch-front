@@ -1,267 +1,126 @@
 'use client';
-import { textHas } from '@/utils/text';
 
-import { useStores } from '@/hooks/fetching/stores/useStores';
 import {
-  Box,
-  Button,
-  Chip,
-  InputAdornment,
-  Skeleton,
-  TextField,
-  Typography,
-} from '@mui/material';
+  EmptyBlock,
+  kitButton,
+  PageHeader,
+  PANEL,
+  PanelCard,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
-import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
-import SearchIcon from '@mui/icons-material/Search';
-import { useMemo, useState } from 'react';
-import { StoresMapCanvas } from './StoresMapCanvas';
+import { Box, Button, Skeleton, Stack } from '@mui/material';
+import dynamic from 'next/dynamic';
+import { useCallback, useState } from 'react';
+import { exportStoresToExcel } from './stores-map.domain';
+import { StoresMapFilters } from './StoresMapFilters';
+import { StoresMapLegend } from './StoresMapLegend';
+import { StoresMapSummary } from './StoresMapSummary';
+import { useStoresMap } from './use-stores-map';
 
-type StatusFilter = 'all' | 'active' | 'inactive';
+const MapPlaceholder = () => (
+  <Skeleton
+    variant="rounded"
+    sx={{ height: '100%', borderRadius: `${PANEL.radiusCard}px` }}
+  />
+);
 
-const STATUS_OPTIONS: { value: StatusFilter; label: string; color?: 'success' | 'error' }[] = [
-  { value: 'all', label: 'Todas' },
-  { value: 'active', label: 'Activas', color: 'success' },
-  { value: 'inactive', label: 'Inactivas', color: 'error' },
-];
+// Mapbox pesa y necesita `window`: se baja aparte, con el mismo hueco reservado.
+const StoresMapCanvas = dynamic(
+  () => import('./StoresMapCanvas').then((mod) => mod.StoresMapCanvas),
+  { ssr: false, loading: MapPlaceholder }
+);
 
-const MapboxMap = () => {
-  const { data: stores, isLoading, error } = useStores();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [minCustomers, setMinCustomers] = useState('');
-  const [maxCustomers, setMaxCustomers] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
+// Margen que queda debajo del mapa (el de la página).
+const BOTTOM_GAP = 24;
 
-  const filteredStores = useMemo(() => {
-    const min = minCustomers !== '' ? Number(minCustomers) : null;
-    const max = maxCustomers !== '' ? Number(maxCustomers) : null;
-    return (
-      stores?.filter((store) => {
-        const count = store.customerCount || 0;
-        if (!textHas(store.name, searchTerm.toLowerCase())) return false;
-        if (statusFilter === 'active' && !store.active) return false;
-        if (statusFilter === 'inactive' && store.active) return false;
-        if (min !== null && count < min) return false;
-        if (max !== null && count > max) return false;
-        return true;
-      }) ?? []
-    );
-  }, [stores, statusFilter, minCustomers, maxCustomers, searchTerm]);
-
-  const sumAudience = useMemo(
-    () => filteredStores.reduce((s, st) => s + (st.customerCount || 0), 0),
-    [filteredStores],
-  );
-
-  const exportToExcel = async () => {
-    const XLSX = await import('xlsx');
-    const data = filteredStores.map((s) => ({
-      Tienda: s.name,
-      Clientes: s.customerCount,
-      Activa: s.active ? 'Sí' : 'No',
-      Direccion: s.address,
-      CodigoPostal: s.zipCode,
-    }));
-    const ws = XLSX.utils.json_to_sheet(data);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Tiendas');
-    XLSX.writeFile(wb, 'tiendas.xlsx');
-  };
-
-  if (isLoading) {
-    return (
-      <Box>
-        <Skeleton
-          variant="rounded"
-          height={56}
-          sx={{ mb: 1.5 }}
-        />
-        <Skeleton
-          variant="rounded"
-          height={600}
-        />
-      </Box>
-    );
-  }
-
-  if (error) {
-    return (
-      <Box
-        textAlign="center"
-        py={4}
-      >
-        <Typography
-          color="error"
-          variant="h6"
-        >
-          Error cargando las tiendas.
-        </Typography>
-      </Box>
-    );
-  }
+/**
+ * Mapa de tiendas: cuántas hay, dónde están y cuántos clientes tiene cada una.
+ * Los datos y los filtros viven en `useStoresMap`; acá sólo se arma la pantalla.
+ */
+export default function StoresMap() {
+  const map = useStoresMap();
+  const ready = !map.isLoading && !map.isError;
+  const noMatches = ready && map.activeFilters > 0 && map.stores.length === 0;
+  // Dónde empieza la pantalla, medido: arriba hay navbar y pestañas del módulo, y su alto
+  // cambia con el ancho. Con ese dato el mapa ocupa justo lo que sobra, sin bajar.
+  const [top, setTop] = useState(0);
+  const measureTop = useCallback((el: HTMLDivElement | null) => {
+    if (el) setTop(Math.round(el.getBoundingClientRect().top + window.scrollY));
+  }, []);
 
   return (
-    <Box>
-      {/* Filter bar */}
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 1.5,
-          mb: 1.5,
-          px: 2,
-          py: 1.5,
-          borderRadius: 2,
-          bgcolor: 'background.paper',
-          border: (t) => `1px solid ${t.palette.divider}`,
-        }}
-      >
-        <TextField
-          size="small"
-          placeholder="Buscar tienda..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon
-                  fontSize="small"
-                  sx={{ color: 'text.disabled' }}
-                />
-              </InputAdornment>
-            ),
-          }}
-          sx={{ width: 200 }}
-        />
-
-        <Box
-          sx={{ width: '1px', height: 28, bgcolor: 'divider', display: { xs: 'none', md: 'block' } }}
-        />
-
-        <Box
-          display="flex"
-          alignItems="center"
-          gap={0.75}
-        >
-          <Typography
-            variant="caption"
-            color="text.disabled"
-            sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', mr: 0.25 }}
-          >
-            Estado
-          </Typography>
-          {STATUS_OPTIONS.map(({ value, label, color }) => (
-            <Chip
-              key={value}
-              label={label}
-              size="small"
-              onClick={() => setStatusFilter(value)}
-              variant={statusFilter === value ? 'filled' : 'outlined'}
-              color={statusFilter === value ? (color ?? 'primary') : 'default'}
-              sx={{
-                cursor: 'pointer',
-                fontWeight: statusFilter === value ? 600 : 400,
-                transition: 'all 150ms ease-out',
-              }}
-            />
-          ))}
-        </Box>
-
-        <Box
-          sx={{ width: '1px', height: 28, bgcolor: 'divider', display: { xs: 'none', md: 'block' } }}
-        />
-
-        <Box
-          display="flex"
-          alignItems="center"
-          gap={1}
-        >
-          <Typography
-            variant="caption"
-            color="text.disabled"
-            sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-          >
-            Clientes
-          </Typography>
-          <TextField
-            size="small"
-            placeholder="Mín"
-            value={minCustomers}
-            onChange={(e) => setMinCustomers(e.target.value.replace(/\D/g, ''))}
-            inputProps={{ inputMode: 'numeric' }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <PersonOutlineIcon
-                    fontSize="small"
-                    sx={{ color: 'text.disabled' }}
-                  />
-                </InputAdornment>
-              ),
-            }}
-            sx={{ width: 110 }}
-          />
-          <Typography
-            variant="body2"
-            color="text.disabled"
-            lineHeight={1}
-          >
-            to
-          </Typography>
-          <TextField
-            size="small"
-            placeholder="Máx"
-            value={maxCustomers}
-            onChange={(e) => setMaxCustomers(e.target.value.replace(/\D/g, ''))}
-            inputProps={{ inputMode: 'numeric' }}
-            sx={{ width: 110 }}
-          />
-        </Box>
-
-        <Box flex={1} />
-
-        <Box
-          display="flex"
-          alignItems="center"
-          gap={2}
-        >
-          <Box>
-            <Typography
-              variant="body2"
-              color="text.primary"
-              lineHeight={1.3}
-            >
-              <b>{filteredStores.length}</b>{' '}
-              <Typography
-                component="span"
-                variant="body2"
-                color="text.secondary"
-              >
-                tiendas
-              </Typography>
-            </Typography>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-            >
-              {sumAudience.toLocaleString()} clientes
-            </Typography>
-          </Box>
+    <Stack
+      gap={1.5}
+      ref={measureTop}
+      sx={{ minHeight: top ? `calc(100dvh - ${top + BOTTOM_GAP}px)` : undefined }}
+    >
+      <PageHeader
+        eyebrow="Tiendas"
+        title="Mapa de tiendas"
+        description="Mira dónde está cada tienda y cuántos clientes tiene. Toca una tienda para ver sus datos."
+        actions={
           <Button
-            size="small"
-            variant="outlined"
             startIcon={<FileDownloadOutlinedIcon fontSize="small" />}
-            onClick={exportToExcel}
+            disabled={map.stores.length === 0}
+            onClick={() => void exportStoresToExcel(map.stores)}
+            sx={kitButton.outline}
           >
-            Exportar
+            Descargar en Excel
           </Button>
+        }
+      />
+
+      <StoresMapSummary
+        summary={map.summary}
+        totalStores={map.totalStores}
+        ready={ready}
+      />
+
+      <StoresMapFilters
+        value={map.filters}
+        activeCount={map.activeFilters}
+        onChange={map.changeFilters}
+        onClear={map.clearFilters}
+      />
+
+      {map.isError ? (
+        <PanelCard sx={{ pb: 2.5, textAlign: 'center' }}>
+          <EmptyBlock
+            title="No se pudieron cargar las tiendas"
+            hint="Revisa tu conexión a internet e inténtalo otra vez."
+          />
+          <Button
+            onClick={() => void map.retry()}
+            sx={kitButton.outline}
+          >
+            Reintentar
+          </Button>
+        </PanelCard>
+      ) : (
+        <Box sx={{ position: 'relative', flex: 1, minHeight: { xs: 420, md: 320 } }}>
+          {/* Caja con alto fijo: el mapa necesita una medida real para ocupar el 100%. */}
+          <Box sx={{ position: 'absolute', inset: 0 }}>
+            {map.isLoading ? (
+              <MapPlaceholder />
+            ) : (
+              <StoresMapCanvas
+                stores={map.stores}
+                height="100%"
+              />
+            )}
+          </Box>
+          {noMatches && (
+            <PanelCard sx={{ position: 'absolute', top: 12, left: 12, right: 56, maxWidth: 320 }}>
+              <EmptyBlock
+                title="Ninguna tienda coincide"
+                hint="Cambia lo que buscas o toca «Quitar filtros» para ver todas las tiendas."
+              />
+            </PanelCard>
+          )}
         </Box>
-      </Box>
+      )}
 
-      <StoresMapCanvas stores={filteredStores} />
-    </Box>
+      <StoresMapLegend />
+    </Stack>
   );
-};
-
-export default MapboxMap;
+}

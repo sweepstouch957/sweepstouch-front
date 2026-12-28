@@ -1,13 +1,17 @@
-// components/cashiers/CajerasPanel.tsx
 'use client';
 
-import AudienceWeekSummary from '@/components/application-ui/metrics/AudienceWeekSummary';
-import CashiersTable from '@/components/application-ui/tables/cashiers/cashiers-table';
+import AddRounded from '@mui/icons-material/AddRounded';
+import { Box, Button, Stack } from '@mui/material';
+import { useState } from 'react';
+import { CreateCashierDialog } from '@/components/application-ui/tables/cashiers/CreateCashierDialog';
+import { kitButton, Segmented } from '../../panel-kit';
+import { SectionActions } from '../../SectionFrame';
+import { CajerasKpis } from './CajerasKpis';
+import { GrowthCard } from './GrowthCard';
+import { usePeriod } from './period';
+import { PeriodBar } from './PeriodBar';
+import { RankingCard } from './RankingCard';
 import SmsAuditPanel from './SmsAuditPanel';
-import { Box, Tab, Tabs, Typography } from '@mui/material';
-import { Assessment, ManageAccounts, Sms } from '@mui/icons-material';
-import { endOfWeek, formatISO, startOfWeek } from 'date-fns';
-import { useCallback, useState } from 'react';
 
 interface CajerasPanelProps {
   storeId: string;
@@ -15,66 +19,87 @@ interface CajerasPanelProps {
   customerCount?: number;
 }
 
+type CajerasTab = 'equipo' | 'crece' | 'calidad';
+
+const TABS = [
+  { value: 'equipo', label: 'Equipo' },
+  { value: 'crece', label: 'Crecimiento' },
+  { value: 'calidad', label: 'Calidad de los números' },
+] as const;
+
+/** Sección «Cajeras»: un solo período para los números de arriba y las tres pestañas. */
 export default function CajerasPanel({ storeId, storeName, customerCount }: CajerasPanelProps) {
-  const now = new Date();
-  const s0 = startOfWeek(now, { weekStartsOn: 1 });
-  const e0 = endOfWeek(now, { weekStartsOn: 1 });
-
-  const [startDate, setStartDate] = useState(() => formatISO(s0, { representation: 'date' }));
-  const [endDate, setEndDate] = useState(() => formatISO(e0, { representation: 'date' }));
-  const [activeTab, setActiveTab] = useState(0);
-
-  const handleRangeChange = useCallback((startISO: string, endISO: string) => {
-    setStartDate(startISO);
-    setEndDate(endISO);
-  }, []);
+  const period = usePeriod();
+  const [tab, setTab] = useState<CajerasTab>('equipo');
+  const [createOpen, setCreateOpen] = useState(false);
+  const { start, end } = period.range;
 
   return (
-    <Box p={3}>
-      <Typography variant="h4" fontWeight={800} sx={{ mb: 0.5 }}>
-        Análisis de Cajeras {storeName ? `· ${storeName}` : ''}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Selecciona una semana para ver crecimiento de audiencia, ranking y auditoría de SMS.
-      </Typography>
+    <Stack gap={2}>
+      <SectionActions>
+        <Button
+          sx={kitButton.primary}
+          startIcon={<AddRounded sx={{ fontSize: 18 }} />}
+          onClick={() => setCreateOpen(true)}
+          disabled={!storeId}
+        >
+          Nueva cajera
+        </Button>
+      </SectionActions>
 
-      {/* Tab navigation */}
-      <Tabs
-        value={activeTab}
-        onChange={(_, v) => setActiveTab(v)}
-        sx={{ mb: 3, borderBottom: '1px solid', borderColor: 'divider' }}
-      >
-        <Tab icon={<Assessment sx={{ fontSize: 18 }} />} iconPosition="start" label="Ranking & Métricas" />
-        <Tab icon={<ManageAccounts sx={{ fontSize: 18 }} />} iconPosition="start" label="Gestión de Cajeras" />
-        <Tab icon={<Sms sx={{ fontSize: 18 }} />} iconPosition="start" label="Auditoría SMS" />
-      </Tabs>
+      <PeriodBar {...period} />
 
-      {/* Tab 0 — Ranking & Audience */}
-      {activeTab === 0 && (
-        <>
-          <AudienceWeekSummary
-            cusomerCount={customerCount}
-            storeId={storeId}
-            startDate={startDate}
-            endDate={endDate}
-            onChange={handleRangeChange}
-          />
-        </>
-      )}
+      <CajerasKpis
+        storeId={storeId}
+        startDate={start}
+        endDate={end}
+      />
 
-      {/* Tab 1 — Cashier management table */}
-      {activeTab === 1 && (
-        <CashiersTable storeId={storeId} />
-      )}
+      <Box>
+        <Segmented<CajerasTab>
+          value={tab}
+          onChange={setTab}
+          options={TABS}
+          ariaLabel="Vista de cajeras"
+        />
+      </Box>
 
-      {/* Tab 2 — SMS Audit */}
-      {activeTab === 2 && (
-        <SmsAuditPanel
+      {/* La key reinicia página y búsqueda al cambiar de período. */}
+      {tab === 'equipo' && (
+        <RankingCard
+          key={`${start}_${end}`}
           storeId={storeId}
-          startDate={startDate}
-          endDate={endDate}
+          startDate={start}
+          endDate={end}
         />
       )}
-    </Box>
+
+      {tab === 'crece' && (
+        <GrowthCard
+          storeId={storeId}
+          startDate={start}
+          endDate={end}
+          customerCount={customerCount}
+        />
+      )}
+
+      {tab === 'calidad' && (
+        <SmsAuditPanel
+          storeId={storeId}
+          storeName={storeName}
+          startDate={start}
+          endDate={end}
+        />
+      )}
+
+      {/* Se monta sólo mientras está abierto: cancelar descarta lo escrito. */}
+      {createOpen && storeId && (
+        <CreateCashierDialog
+          storeId={storeId}
+          onCreated={() => setTab('equipo')}
+          onClose={() => setCreateOpen(false)}
+        />
+      )}
+    </Stack>
   );
 }

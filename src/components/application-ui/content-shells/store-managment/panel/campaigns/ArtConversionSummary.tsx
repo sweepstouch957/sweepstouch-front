@@ -49,11 +49,7 @@ function SpecCard({ label, bytes, width, height, format, accent }: Spec) {
       >
         {label}
       </Typography>
-      <Typography
-        variant="h6"
-        fontWeight={800}
-        sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.3 }}
-      >
+      <Typography sx={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums', lineHeight: 1.3 }}>
         {fmtBytes(bytes)}
       </Typography>
       <Typography

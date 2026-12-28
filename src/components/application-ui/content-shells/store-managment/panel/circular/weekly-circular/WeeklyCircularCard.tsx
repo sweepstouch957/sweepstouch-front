@@ -4,8 +4,11 @@
  * 3 · El circular que recibe los productos (de la campaña o del PDF): la base del catálogo.
  * Contenedor: queries y mutaciones acá; la ficha, las acciones y el diálogo reciben props.
  */
-import { PanelCard } from '@/components/application-ui/content-shells/store-managment/panel-kit';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import {
+  kitButton,
+  PanelCard,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { Box, Button, LinearProgress, Stack } from '@mui/material';
 import { useState } from 'react';
 import { useAiGuidance } from '../AiGuidanceFields';
@@ -18,6 +21,7 @@ import {
   useExtractProducts,
   useLastCampaignArt,
   useLoadCatalog,
+  usePipeline,
   useStoreCirculars,
 } from '../hooks';
 import { SectionHeader } from '../panelUi';
@@ -35,7 +39,7 @@ type Props = {
   onPreview: (url: string, title: string) => void;
 };
 
-const bodySx = { p: { xs: 2, md: 2.5 } } as const;
+const bodySx = { p: 2.25 } as const;
 
 export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPreview }: Props) {
   const { top: circular, isLoading } = useStoreCirculars(storeSlug);
@@ -47,7 +51,11 @@ export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPr
   const addMissing = useAddMissing(storeSlug);
   const loadCatalog = useLoadCatalog(storeSlug);
   const preview = useCircularPreview(onPreview);
-  // La bitácora de los robots y la auditoría por página viven en la pestaña Agentes IA.
+  // Lo que hace la IA paso a paso se VE en Ajustes → Avanzado; acá sólo se mira si está
+  // leyendo este circular. La lectura contesta 202 y sigue en el servidor: la tarjeta de
+  // subida (siempre montada en la pestaña) es la que refresca y avisa cuando termina.
+  const pipeline = usePipeline(circular?._id);
+  const robotsBusy = !!pipeline.data?.running;
   const appendPages = useAppendPages(storeSlug);
 
   // Indicaciones para la IA ("sólo productos Cherry Valley") + fotos de apoyo: van en cada
@@ -86,17 +94,15 @@ export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPr
         sx={bodySx}
       >
         <SectionHeader
-          step={3}
+          step={<MenuBookOutlinedIcon sx={{ fontSize: 16 }} />}
           title={circular.status === 'active' ? 'Circular de la semana' : 'Circular más reciente'}
-          description="Es la base de productos de la tienda: de acá salen el catálogo y las listas de los clientes."
+          description="De aquí salen los productos de la lista. Puedes verlo, sumarle páginas o volver a leerlo."
           action={
             circular.fileUrl && (
               <Button
-                size="small"
-                variant="outlined"
-                startIcon={<VisibilityOutlinedIcon />}
                 disabled={preview.isPending}
                 onClick={() => preview.mutate(circular)}
+                sx={kitButton.outline}
               >
                 {preview.isPending ? 'Abriendo…' : 'Ver circular'}
               </Button>
@@ -111,14 +117,15 @@ export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPr
             job?.result?.circularId === circular._id ? job?.result?.added ?? 0 : null
           }
           addingPages={appendPages.isPending}
-          disabled={busy}
+          disabled={busy || robotsBusy}
           onAppendPages={(files) => appendPages.mutate({ circularId: circular._id, files })}
         />
 
         <CircularActions
           hasFile={!!circular.fileUrl}
           productCount={n}
-          busy={busy}
+          busy={busy || robotsBusy}
+          robotsBusy={robotsBusy}
           extracting={extracting}
           adding={adding}
           loading={loading}
@@ -129,8 +136,8 @@ export default function WeeklyCircularCard({ storeId, storeSlug, storeName, onPr
           onAddMissing={() => addMissing.mutate(circular._id)}
           onReextract={() => setReextractOpen(true)}
         />
-        {!busy && ai.fields}
-        {(loading || busy) && <LinearProgress sx={{ borderRadius: 1 }} />}
+        {!busy && !robotsBusy && ai.fields}
+        {(loading || busy || robotsBusy) && <LinearProgress sx={{ borderRadius: 1 }} />}
       </Stack>
 
       <ReextractDialog

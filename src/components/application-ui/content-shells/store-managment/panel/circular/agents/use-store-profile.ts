@@ -56,7 +56,10 @@ export function useRemoveStoreLesson(storeSlug: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (index: number) => circularService.removeStoreLesson(storeSlug, index),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: circularKeys.profile(storeSlug) }),
+    onSuccess: () => {
+      toast.success('Lección borrada');
+      void qc.invalidateQueries({ queryKey: circularKeys.profile(storeSlug) });
+    },
     onError: () => toast.error('No se pudo borrar la lección'),
   });
 }

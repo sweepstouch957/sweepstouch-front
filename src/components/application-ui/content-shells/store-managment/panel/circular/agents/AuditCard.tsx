@@ -4,6 +4,7 @@
 import type { AuditVerification, PageAudit } from '@/services/circular';
 import { Box, Button, Chip, CircularProgress, Stack, Tooltip, Typography } from '@mui/material';
 import { memo } from 'react';
+import { kitButton } from '../../../panel-kit';
 import AgentCard, { EmptyLine } from './AgentCard';
 import { accuracyTone } from './utils';
 
@@ -85,17 +86,16 @@ export default function AuditCard({
   return (
     <AgentCard
       step={step}
-      title="Auditoría por página (Vanessa)"
+      title="Revisión página por página (Vanessa)"
       description="Cuánto acertó la lectura en cada página, qué corrigió sola y el veredicto final: vuelve a leer el flyer con los datos corregidos y dice si lo guardado es lo que imprime."
       action={
         hasFile && (
           <Button
-            size="small"
-            variant="outlined"
             disabled={disabled || running}
             onClick={() => onRerun()}
+            sx={kitButton.outline}
           >
-            {running ? 'Revisando…' : 'Auditar de nuevo'}
+            {running ? 'Revisando…' : 'Revisar de nuevo'}
           </Button>
         )
       }

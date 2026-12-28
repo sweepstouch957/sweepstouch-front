@@ -10,18 +10,13 @@
  */
 import { Stack } from '@mui/material';
 import { useCallback, useState } from 'react';
-import { useCircularBusy } from '../hooks';
+import { useCircularBusy, usePipelineSync } from '../hooks';
 import { circularLabel } from '../shared';
 import AuditCard from './AuditCard';
 import ReviewSection from './ReviewSection';
 import RobotsCard from './RobotsCard';
 import StoreRulesCard from './StoreRulesCard';
-import {
-  useActivePipeline,
-  useCircularAudit,
-  usePipelineSync,
-  useRerunAudit,
-} from './use-pipeline';
+import { useActivePipeline, useCircularAudit, useRerunAudit } from './use-pipeline';
 import { useProductReview, useReviewActions, useRunProductReview } from './use-product-review';
 import {
   useAddStoreLesson,

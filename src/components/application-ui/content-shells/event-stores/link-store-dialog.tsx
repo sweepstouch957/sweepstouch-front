@@ -1,148 +1,113 @@
 'use client';
 
-/**
- * Adoptar una tienda existente como tienda de evento.
- *
- * Los eventos anteriores (NSA y compañía) se armaron creando la tienda a mano.
- * Sin el flag no salen en este módulo, y como el listado de tiendas también las
- * esconde una vez marcadas, no habría otra forma de traerlas acá.
- */
-
-import { useStoreSearch } from '@/hooks/fetching/stores/useStoreSearch';
+import DialogFrame from '@/components/application-ui/content-shells/campaign-requests/dialog-frame';
+import { alertSx } from '@/components/application-ui/content-shells/store-managment/panel/billing/billing-ui';
+import { kitButton } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import { useSweepstakes } from '@/hooks/fetching/sweepstakes/useSweepstakes';
-import { sweepstakesClient, type Sweepstakes } from '@/services/sweepstakes.service';
 import type { Store } from '@/services/store.service';
-import {
-  Alert,
-  Autocomplete,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { sweepstakesClient, type Sweepstakes } from '@/services/sweepstakes.service';
+import { Alert, Autocomplete, Button, Stack, TextField } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import StoreSearchField, { storeIdOf } from './store-search-field';
 
-type Props = {
-  open: boolean;
-  onClose: () => void;
-  onDone: (msg: string) => void;
-};
+const sweepstakeId = (s: Sweepstakes): string => s.id || (s as any)._id;
 
-export default function LinkStoreDialog({ open, onClose, onDone }: Props) {
+/**
+ * Convertir una tienda que ya existe en tienda de evento. Los primeros eventos se
+ * armaron creando la tienda a mano y sin esto no aparecen en la lista.
+ */
+export default function LinkStoreDialog({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [sweepstake, setSweepstake] = useState<Sweepstakes | null>(null);
   const [store, setStore] = useState<Store | null>(null);
-  const [term, setTerm] = useState('');
 
-  // Sólo los que están corriendo: una tienda de evento se engancha al sorteo vivo,
-  // y sin el filtro el autocomplete carga el histórico completo.
-  const { data: sweepstakes = [], isLoading: loadingSw } = useSweepstakes({
-    status: 'in progress',
-  });
-  const { options, loading, needsMoreChars } = useStoreSearch(term, { enabled: open });
+  // Sólo los que están corriendo: sin el filtro se carga el histórico completo.
+  const { data: sweepstakes = [], isLoading } = useSweepstakes({ status: 'in progress' });
 
-  const reset = () => {
-    setSweepstake(null);
-    setStore(null);
-    setTerm('');
-  };
-
-  const mutation = useMutation({
+  const save = useMutation({
     mutationFn: () =>
-      sweepstakesClient.createEventStore(sweepstake!.id || (sweepstake as any)._id, {
-        storeId: (store as any)._id || (store as any).id,
-      }),
+      sweepstakesClient.createEventStore(sweepstakeId(sweepstake!), { storeId: storeIdOf(store!) }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['event-stores'] });
-      onDone('Tienda marcada como evento');
-      reset();
+      toast.success('La tienda ya está en la lista de eventos');
       onClose();
     },
   });
 
   return (
-    <Dialog
-      open={open}
+    <DialogFrame
+      title="Agregar una tienda existente"
+      hint="Para un evento cuya tienda ya se había creado antes."
       onClose={onClose}
-      fullWidth
-      maxWidth="sm"
-    >
-      <DialogTitle>Agregar un evento existente</DialogTitle>
-      <DialogContent>
-        <Stack
-          gap={2}
-          sx={{ pt: 1 }}
-        >
-          <Typography
-            variant="body2"
-            color="text.secondary"
+      busy={save.isPending}
+      actions={
+        <>
+          <Button
+            onClick={onClose}
+            disabled={save.isPending}
+            sx={kitButton.outline}
           >
-            La tienda queda marcada como tienda de evento: sale del listado de tiendas y de los
-            selectores de campañas, y pasa a verse acá.
-          </Typography>
-
-          <Autocomplete
-            options={sweepstakes}
-            loading={loadingSw}
-            value={sweepstake}
-            onChange={(_, v) => setSweepstake(v)}
-            getOptionLabel={(o) => o.name || ''}
-            isOptionEqualToValue={(o, v) => (o.id || o._id) === (v.id || v._id)}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Sorteo del evento"
-              />
-            )}
-          />
-
-          <Autocomplete
-            options={options}
-            loading={loading}
-            value={store}
-            onChange={(_, v) => setStore(v)}
-            onInputChange={(_, v) => setTerm(v)}
-            getOptionLabel={(o) => o.name || ''}
-            isOptionEqualToValue={(o, v) => (o as any)._id === (v as any)._id}
-            filterOptions={(x) => x}
-            noOptionsText={needsMoreChars ? 'Escribí al menos 2 letras' : 'Sin resultados'}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Tienda del evento"
-                InputProps={{
-                  ...params.InputProps,
-                  endAdornment: (
-                    <>
-                      {loading && <CircularProgress size={16} />}
-                      {params.InputProps.endAdornment}
-                    </>
-                  ),
-                }}
-              />
-            )}
-          />
-
-          {mutation.isError && <Alert severity="error">No se pudo marcar la tienda.</Alert>}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Cancelar</Button>
-        <Button
-          variant="contained"
-          disabled={!sweepstake || !store || mutation.isPending}
-          onClick={() => mutation.mutate()}
-          startIcon={mutation.isPending ? <CircularProgress size={14} /> : undefined}
+            Cancelar
+          </Button>
+          <Button
+            onClick={() => save.mutate()}
+            disabled={!sweepstake || !store || save.isPending}
+            sx={kitButton.primary}
+          >
+            {save.isPending ? 'Agregando…' : 'Agregar a eventos'}
+          </Button>
+        </>
+      }
+    >
+      <Stack
+        gap={2.25}
+        sx={{ p: 2.25 }}
+      >
+        <Autocomplete
+          options={sweepstakes}
+          loading={isLoading}
+          loadingText="Cargando sorteos…"
+          noOptionsText="Ningún sorteo en curso coincide"
+          clearText="Quitar"
+          openText="Abrir"
+          closeText="Cerrar"
+          value={sweepstake}
+          onChange={(_, next) => setSweepstake(next)}
+          getOptionLabel={(option) => option.name || ''}
+          getOptionKey={sweepstakeId}
+          isOptionEqualToValue={(option, selected) => sweepstakeId(option) === sweepstakeId(selected)}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              label="Sorteo del evento"
+              helperText="Sólo aparecen los sorteos en curso."
+            />
+          )}
+        />
+        <StoreSearchField
+          value={store}
+          onChange={setStore}
+          label="Tienda del evento"
+          helperText="Escribe el nombre de la tienda para buscarla."
+        />
+        <Alert
+          severity="warning"
+          sx={alertSx}
         >
-          Agregar
-        </Button>
-      </DialogActions>
-    </Dialog>
+          La tienda saldrá de la lista de tiendas y ya no se podrá elegir para campañas. Úsalo sólo
+          con tiendas creadas para un evento.
+        </Alert>
+        {save.isError && (
+          <Alert
+            severity="error"
+            sx={alertSx}
+          >
+            No se pudo agregar la tienda. Inténtalo de nuevo.
+          </Alert>
+        )}
+      </Stack>
+    </DialogFrame>
   );
 }

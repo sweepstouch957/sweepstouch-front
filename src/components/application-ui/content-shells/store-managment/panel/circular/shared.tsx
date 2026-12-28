@@ -47,6 +47,15 @@ const dateFmt = new Intl.DateTimeFormat('es', {
 });
 export const fmtDate = (iso?: string | null) => (iso ? dateFmt.format(new Date(iso)) : '—');
 
+const shortDateFmt = new Intl.DateTimeFormat('es', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'America/New_York',
+});
+/** "14 oct": día corto en hora de la tienda ('' sin fecha). */
+export const fmtShortDate = (iso?: string | null) =>
+  iso ? shortDateFmt.format(new Date(iso)) : '';
+
 export const STATUS_CHIP: Record<
   string,
   { label: string; color: 'success' | 'warning' | 'default' | 'info' }

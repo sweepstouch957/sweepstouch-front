@@ -1,23 +1,28 @@
 'use client';
-import { textHas } from '@/utils/text';
 
 /**
- * Columna de tiendas — el primer filtro de la pantalla.
+ * Columna de tiendas: el primer filtro de la pantalla.
  *
- * Ordenadas por dónde duele: la tienda con pedidos pagados sin aprobar va
- * primero. Cada fila dice cuánta gente está esperando ahí, así se elige por
+ * Vienen ordenadas por dónde hay más trabajo: la tienda con pedidos pagados sin
+ * aprobar va primero. Cada fila dice cuánta gente hay ahí, así se elige por
  * carga y no por orden alfabético.
  */
-import GroupsRounded from '@mui/icons-material/GroupsRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
-import { alpha, Avatar, Box, InputBase, Stack, Typography, useTheme } from '@mui/material';
+
+import {
+  PanelCard,
+  SectionHeader,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import { textHas } from '@/utils/text';
+import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
+import { alpha, Avatar, Box, Stack, Typography } from '@mui/material';
 import React, { useMemo, useState } from 'react';
+import { headerOffset } from 'src/theme/utils';
 import { splitStoreTitle } from './constants';
-import type { PersonRow } from './matrix-model';
-import { storeLoad } from './matrix-model';
+import { SearchField } from './ui';
+import type { StoreInfo } from './use-matrix-data';
 
 /** Iniciales de la tienda para el cuadrito: "Super Supermarket 31" → "SS". */
-export function storeAbbr(name: string): string {
+function storeAbbr(name: string): string {
   return (
     splitStoreTitle(name)
       .title.split(/\s+/)
@@ -28,19 +33,15 @@ export function storeAbbr(name: string): string {
   );
 }
 
-/** Lo que la columna sabe de una tienda además de su carga: logo y audiencia. */
-export interface StoreInfo {
-  image?: string;
-  customerCount?: number;
-}
-
-/** 12.480 → "12.5k": el número entero no entra y tampoco aporta. */
-export function shortAudience(n?: number): string {
+/** 12,480 → "12.5 mil": el número entero no entra y tampoco aporta. */
+function shortAudience(n?: number): string {
   if (!n) return '';
   if (n < 1000) return String(n);
   const k = n / 1000;
-  return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace('.0', '')}k`;
+  return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace('.0', '')} mil`;
 }
+
+const ALL = 'all';
 
 function StoreRow({
   slug,
@@ -59,12 +60,17 @@ function StoreRow({
   meta?: StoreInfo;
   onSelect: (slug: string) => void;
 }) {
-  const theme = useTheme();
   const { title, address } = splitStoreTitle(name);
   const audience = shortAudience(meta?.customerCount);
+  const detail = [audience && `${audience} clientes`, urgent ? `${urgent} por aprobar` : address]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <Box
       component="button"
+      type="button"
+      aria-pressed={active}
       onClick={() => onSelect(slug)}
       sx={{
         display: 'flex',
@@ -73,88 +79,72 @@ function StoreRow({
         width: '100%',
         textAlign: 'left',
         cursor: 'pointer',
-        borderRadius: 2,
-        p: 1.25,
+        borderRadius: '12px',
+        p: 1,
         font: 'inherit',
-        // `color: inherit` es el arreglo del texto blanco: un <button> nativo trae
-        // el color del sistema y el nombre de la tienda quedaba ilegible.
+        // Un <button> nativo trae el color del sistema: sin esto el nombre se pierde.
         color: 'text.primary',
-        border: `1px solid ${active ? theme.palette.primary.main : 'transparent'}`,
-        bgcolor: active ? alpha(theme.palette.primary.main, 0.06) : 'transparent',
-        '&:hover': { bgcolor: active ? alpha(theme.palette.primary.main, 0.08) : 'action.hover' },
+        border: '1px solid',
+        borderColor: active ? 'primary.main' : 'transparent',
+        bgcolor: (t) => (active ? alpha(t.palette.primary.main, 0.06) : 'transparent'),
+        '&:hover': { bgcolor: (t) => (active ? alpha(t.palette.primary.main, 0.09) : t.palette.action.hover) },
+        '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
       }}
     >
       {/* El logo identifica la tienda mucho más rápido que dos iniciales;
           sin logo cargado, se cae a las iniciales de siempre. */}
       <Avatar
-        src={slug === 'all' ? undefined : meta?.image || undefined}
+        src={slug === ALL ? undefined : meta?.image || undefined}
         variant="rounded"
         sx={{
-          width: 38,
-          height: 38,
+          width: 36,
+          height: 36,
           flexShrink: 0,
-          borderRadius: 2,
+          borderRadius: '10px',
           fontSize: 12,
           fontWeight: 700,
-          bgcolor: 'action.selected',
+          bgcolor: 'action.hover',
           color: active ? 'primary.main' : 'text.secondary',
           '& img': { objectFit: 'contain' },
         }}
       >
-        {slug === 'all' ? '★' : storeAbbr(name)}
+        {slug === ALL ? <StorefrontRounded sx={{ fontSize: 18 }} /> : storeAbbr(name)}
       </Avatar>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography
-          variant="body2"
-          fontWeight={700}
+          sx={{ fontSize: 13.5, fontWeight: 650 }}
           noWrap
         >
           {title}
         </Typography>
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={0.75}
-          sx={{ minWidth: 0 }}
-        >
-          {audience && (
-            <Stack
-              direction="row"
-              alignItems="center"
-              gap={0.25}
-              sx={{ flexShrink: 0, color: 'text.secondary' }}
-            >
-              <GroupsRounded sx={{ fontSize: 14 }} />
-              <Typography
-                variant="caption"
-                fontWeight={700}
-              >
-                {audience}
-              </Typography>
-            </Stack>
-          )}
+        {detail && (
           <Typography
-            variant="caption"
-            color={urgent ? 'primary.main' : 'text.secondary'}
+            sx={{
+              fontSize: 12,
+              fontWeight: urgent ? 700 : 400,
+              color: urgent ? 'warning.dark' : 'text.secondary',
+            }}
             noWrap
-            sx={{ minWidth: 0 }}
           >
-            {urgent ? `${urgent} por aprobar` : address || `${peopleCount} esperando`}
+            {detail}
           </Typography>
-        </Stack>
+        )}
       </Box>
       <Box
+        component="span"
+        title={`${peopleCount} ${peopleCount === 1 ? 'persona' : 'personas'}`}
         sx={{
           minWidth: 26,
           height: 22,
           px: 1,
-          borderRadius: 999,
+          borderRadius: '7px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 12,
           fontWeight: 700,
-          bgcolor: 'action.selected',
+          fontVariantNumeric: 'tabular-nums',
+          bgcolor: 'action.hover',
           color: 'text.secondary',
         }}
       >
@@ -167,97 +157,59 @@ function StoreRow({
 const MemoStoreRow = React.memo(StoreRow);
 
 export function StoreRail({
-  people,
+  stores,
+  totalPeople,
   value,
   onChange,
   info,
 }: {
-  /** Personas YA filtradas por período y búsqueda (no por tienda). */
-  people: PersonRow[];
+  /** Tiendas con gente en el período (ya ordenadas por carga). */
+  stores: { slug: string; name: string; people: number; urgent: number }[];
+  /** Personas de todas las tiendas juntas. */
+  totalPeople: number;
   /** Slug seleccionado o 'all'. */
   value: string;
   onChange: (slug: string) => void;
-  /** Logo y audiencia por slug (store-service). Sin esto se cae a las iniciales. */
+  /** Logo y clientes por slug. Sin esto se cae a las iniciales. */
   info?: Record<string, StoreInfo>;
 }): React.JSX.Element {
-  const theme = useTheme();
   const [q, setQ] = useState('');
-  const load = useMemo(() => storeLoad(people), [people]);
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return needle ? load.filter((s) => textHas(s.name, needle)) : load;
-  }, [load, q]);
-  const totalUrgent = load.reduce((n, s) => n + s.urgent, 0);
+    return needle ? stores.filter((s) => textHas(s.name, needle)) : stores;
+  }, [stores, q]);
+  const totalUrgent = stores.reduce((n, s) => n + s.urgent, 0);
 
   return (
-    <Stack
-      sx={{
-        height: '100%',
-        minHeight: 0,
-        borderRight: `1px solid ${theme.palette.divider}`,
-        bgcolor: 'background.default',
-      }}
+    <PanelCard
+      aria-label="Tiendas"
+      // Con muchas tiendas la columna no crece más que la pantalla: se desliza por dentro.
+      sx={{ display: 'flex', flexDirection: 'column', maxHeight: `calc(100vh - ${headerOffset} - 24px)` }}
     >
-      <Stack
-        gap={1.25}
-        sx={{ p: 1.75, pb: 1.25 }}
-      >
-        <Stack
-          direction="row"
-          alignItems="baseline"
-          justifyContent="space-between"
-        >
-          <Typography
-            variant="caption"
-            fontWeight={700}
-            letterSpacing=".14em"
-            color="text.secondary"
-          >
-            TIENDAS
-          </Typography>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            fontWeight={totalUrgent ? 700 : 500}
-          >
-            {totalUrgent ? `${totalUrgent} por aprobar` : `${load.length} con pendientes`}
-          </Typography>
-        </Stack>
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1}
-          sx={{
-            height: 38,
-            px: 1.25,
-            borderRadius: 2.5,
-            bgcolor: 'background.paper',
-            border: `1px solid ${theme.palette.divider}`,
-          }}
-        >
-          <SearchRounded
-            fontSize="small"
-            sx={{ color: 'text.disabled' }}
-          />
-          <InputBase
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Filtrar tiendas"
-            sx={{ flex: 1, fontSize: 13 }}
-          />
-        </Stack>
-      </Stack>
+      <SectionHeader
+        title="Tiendas"
+        hint={totalUrgent ? `${totalUrgent} por aprobar` : `${stores.length} con movimiento`}
+      />
+      <Box sx={{ px: 1.5, pt: 1.5 }}>
+        <SearchField
+          value={q}
+          onChange={setQ}
+          placeholder="Buscar tienda"
+          ariaLabel="Buscar tienda"
+          sx={{ width: '100%' }}
+        />
+      </Box>
 
       <Stack
-        gap={0.5}
-        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 1.25, pb: 2 }}
+        gap={0.25}
+        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 1 }}
       >
         <MemoStoreRow
-          slug="all"
+          slug={ALL}
           name="Todas las tiendas"
-          peopleCount={people.length}
+          peopleCount={totalPeople}
           urgent={totalUrgent}
-          active={value === 'all'}
+          active={value === ALL}
           onSelect={onChange}
         />
         {shown.map((s) => (
@@ -273,15 +225,11 @@ export function StoreRail({
           />
         ))}
         {shown.length === 0 && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ px: 1, py: 2 }}
-          >
-            Ninguna tienda coincide.
+          <Typography sx={{ px: 1, py: 2, fontSize: 12.5, color: 'text.secondary' }}>
+            Ninguna tienda se llama así. Prueba con otro nombre.
           </Typography>
         )}
       </Stack>
-    </Stack>
+    </PanelCard>
   );
 }

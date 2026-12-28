@@ -1,5 +1,7 @@
 'use client';
 
+import { QrCard, QrCardGrid } from '@/components/application-ui/content-shells/qr/QrCard';
+import { LINK_QR, LinkQrGrid, type LinkQrKind } from '@/components/application-ui/content-shells/qr/LinkQrGrid';
 import {
   generateQr,
   listQrs,
@@ -15,9 +17,7 @@ import { sweepstakesClient } from '@/services/sweepstakes.service';
 import { downloadRemoteFile } from '@/services/download.service';
 import {
   AddRounded,
-  CheckRounded,
   CloseRounded,
-  ContentCopyRounded,
   DownloadRounded,
   LinkRounded,
   OpenInNewRounded,
@@ -33,18 +33,18 @@ import {
   Avatar,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Grid,
   IconButton,
   Paper,
   Skeleton,
   Snackbar,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -53,7 +53,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 /* ─────────────────────────── helpers */
 function fmtDate(d?: string | Date) {
@@ -69,145 +69,24 @@ function qrSrc(item: QrListItem): string | undefined {
   return item.qr?.secureUrl || (item.qr as any)?.url;
 }
 
-/* ─────────────────────────── CopyButton */
-function CopyButton({ value }: { value?: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = useCallback(() => {
-    if (!value) return;
-    navigator.clipboard.writeText(value).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
-  }, [value]);
-  if (!value) return null;
-  return (
-    <Tooltip title={copied ? 'Copiado' : 'Copiar'}>
-      <IconButton size="small" onClick={copy} sx={{ color: copied ? 'success.main' : 'action.active' }}>
-        {copied ? <CheckRounded fontSize="inherit" /> : <ContentCopyRounded fontSize="inherit" />}
-      </IconButton>
-    </Tooltip>
-  );
-}
-
-/* ─────────────────────────── QR card */
-function QrCard({ item }: { item: QrListItem }) {
-  const theme = useTheme();
+/* ─────────────────────────── QR guardado (tienda o sorteo) */
+function SavedQrCard({ item, showKind }: { item: QrListItem; showKind: boolean }) {
   const isSweep = item.kind === 'sweepstake';
-  const accent = isSweep ? theme.palette.success.main : theme.palette.primary.main;
-  const accentDark = isSweep ? theme.palette.success.dark : theme.palette.primary.dark;
-  const gradient =
-    theme.palette.mode === 'dark'
-      ? `linear-gradient(135deg, ${alpha(accentDark, 0.9)} 0%, ${alpha(accent, 0.6)} 100%)`
-      : `linear-gradient(135deg, ${accentDark} 0%, ${accent} 100%)`;
-  const store = storeOf(item);
   const src = qrSrc(item);
-  const title = isSweep ? item.sweepstakeName || 'QR del Sorteo' : 'QR de la Tienda';
-
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        borderRadius: 3,
-        overflow: 'hidden',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        transition: 'border-color 0.2s',
-        '&:hover': { borderColor: accent },
-      }}
+    <QrCard
+      name={storeOf(item)?.name || item.slug || 'Tienda sin nombre'}
+      detail={isSweep ? item.sweepstakeName || 'Sorteo' : 'Registro en la tienda'}
+      tag={showKind ? { label: isSweep ? 'Sorteo' : 'Tienda', tone: isSweep ? 'success' : 'neutral' } : undefined}
+      link={item.link}
+      meta={`Actualizado: ${fmtDate(item.updatedAt)}`}
+      emptyText="Este código no tiene imagen."
+      onDownload={src ? () => downloadRemoteFile(src, `${item.kind}-${item.slug}.png`) : undefined}
     >
-      {/* Banner */}
-      <Box sx={{ background: gradient, px: 2, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.25 }}>
-        <Box
-          sx={{
-            width: 34,
-            height: 34,
-            borderRadius: 2,
-            bgcolor: 'rgba(255,255,255,0.18)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'common.white',
-            flexShrink: 0,
-            '& svg': { fontSize: 18 },
-          }}
-        >
-          <QrCode2Rounded />
-        </Box>
-        <Box flex={1} minWidth={0}>
-          <Typography variant="subtitle2" fontWeight={700} color="common.white" noWrap>
-            {title}
-          </Typography>
-          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)' }} noWrap>
-            {store?.name || '—'}
-          </Typography>
-        </Box>
-        <Chip
-          label={isSweep ? 'Sorteo' : 'Tienda'}
-          size="small"
-          sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: 'common.white', fontWeight: 600, fontSize: 11 }}
-        />
-      </Box>
-
-      {/* Body */}
-      <Box p={2} flex={1} display="flex" flexDirection="column">
-        <Box
-          sx={{
-            mx: 'auto',
-            width: 170,
-            aspectRatio: '1 / 1',
-            borderRadius: 2.5,
-            overflow: 'hidden',
-            border: `1px solid ${theme.palette.divider}`,
-            bgcolor: theme.palette.mode === 'dark' ? 'grey.900' : 'white',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            mb: 1.5,
-          }}
-        >
-          {src ? (
-            <Box component="img" src={src} alt="QR" loading="lazy" sx={{ width: '100%', height: '100%', objectFit: 'contain', p: 1.5 }} />
-          ) : (
-            <QrCode2Rounded sx={{ fontSize: 44, color: 'text.disabled', opacity: 0.4 }} />
-          )}
-        </Box>
-
-        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mb: 1 }}>
-          <Chip
-            label={item.link?.replace(/^https?:\/\//, '').slice(0, 40) || '—'}
-            size="small"
-            component="a"
-            href={item.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            clickable
-            icon={<OpenInNewRounded style={{ fontSize: 12 }} />}
-            sx={{ fontFamily: 'monospace', fontSize: 10.5, maxWidth: '100%' }}
-          />
-          <CopyButton value={item.link} />
-        </Stack>
-
-        <Typography variant="caption" color="text.disabled" sx={{ mb: 1.5 }}>
-          Slug: {item.slug || '—'} · {fmtDate(item.updatedAt)}
-        </Typography>
-
-        <Box flex={1} />
-
-        {src && (
-          <Stack direction="row" spacing={1} justifyContent="flex-end">
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<DownloadRounded />}
-              onClick={() => downloadRemoteFile(src, `${item.kind}-${item.slug}.png`)}
-              sx={{ borderRadius: 2, textTransform: 'none' }}
-            >
-              Descargar
-            </Button>
-          </Stack>
-        )}
-      </Box>
-    </Paper>
+      {src && (
+        <Box component="img" src={src} alt="" loading="lazy" sx={{ width: 160, height: 160, objectFit: 'contain' }} />
+      )}
+    </QrCard>
   );
 }
 
@@ -424,11 +303,15 @@ function CreateQrDialog({
 }
 
 /* ─────────────────────────── Page */
+/** Los guardados (tienda y sorteo) vienen del servidor; el resto se arma con cada tienda. */
+type SavedKind = 'all' | 'store' | 'sweepstake';
+const isLinkKind = (k: SavedKind | LinkQrKind): k is LinkQrKind => k in LINK_QR;
+
 export default function QrManagementPage() {
   const theme = useTheme();
   const qc = useQueryClient();
   const [storeFilter, setStoreFilter] = useState<Store | null>(null);
-  const [kind, setKind] = useState<'all' | 'store' | 'sweepstake'>('all');
+  const [kind, setKind] = useState<SavedKind | LinkQrKind>('all');
   const [createOpen, setCreateOpen] = useState(false);
   const [snack, setSnack] = useState<{ open: boolean; msg: string }>({ open: false, msg: '' });
 
@@ -444,7 +327,8 @@ export default function QrManagementPage() {
     refetch,
   } = useQuery({
     queryKey: ['qr-list', storeFilter?._id ?? 'all', kind],
-    queryFn: () => listQrs({ store: storeFilter?._id, kind }),
+    queryFn: () => listQrs({ store: storeFilter?._id, kind: isLinkKind(kind) ? 'all' : kind }),
+    enabled: !isLinkKind(kind),
   });
 
   const items = qrResp?.data ?? [];
@@ -461,7 +345,7 @@ export default function QrManagementPage() {
   const headerCount = useMemo(() => (qrResp ? `${qrResp.total} códigos` : ''), [qrResp]);
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
+    <Box sx={{ width: 1, p: { xs: 2, md: 3 } }}>
       {/* Header */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
@@ -489,8 +373,8 @@ export default function QrManagementPage() {
             <Typography variant="h5" fontWeight={800} lineHeight={1.2}>
               Códigos QR
             </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {isLoading ? 'Cargando...' : `Todos los QR generados · ${headerCount}`}
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {isLinkKind(kind) ? 'Un código por tienda' : isLoading ? 'Cargando...' : `Tienda y sorteo · ${headerCount}`}
             </Typography>
           </Box>
         </Stack>
@@ -499,7 +383,7 @@ export default function QrManagementPage() {
           <Tooltip title="Refrescar">
             <span>
               <IconButton
-                onClick={() => refetch()}
+                onClick={() => (isLinkKind(kind) ? qc.invalidateQueries({ queryKey: [kind === 'linktree' ? 'linktree-short-links' : 'stores'] }) : refetch())}
                 disabled={isFetching}
                 sx={{ bgcolor: alpha(theme.palette.primary.main, 0.06), '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.12) } }}
               >
@@ -512,6 +396,22 @@ export default function QrManagementPage() {
           </Button>
         </Stack>
       </Stack>
+
+      <Tabs
+        value={kind}
+        onChange={(_, v) => setKind(v)}
+        variant="scrollable"
+        allowScrollButtonsMobile
+        aria-label="Tipo de código QR"
+        sx={{ mb: 2.5, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab value="all" label="Generados" sx={{ textTransform: 'none' }} />
+        <Tab value="store" label="Tienda" sx={{ textTransform: 'none' }} />
+        <Tab value="sweepstake" label="Sorteo" sx={{ textTransform: 'none' }} />
+        {(Object.keys(LINK_QR) as LinkQrKind[]).map((k) => (
+          <Tab key={k} value={k} label={LINK_QR[k].label} sx={{ textTransform: 'none' }} />
+        ))}
+      </Tabs>
 
       {/* Filters */}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} mb={3}>
@@ -545,26 +445,21 @@ export default function QrManagementPage() {
             />
           )}
         />
-        <ToggleButtonGroup exclusive size="small" value={kind} onChange={(_, v) => v && setKind(v)}>
-          <ToggleButton value="all" sx={{ textTransform: 'none', px: 2 }}>Todos</ToggleButton>
-          <ToggleButton value="store" sx={{ textTransform: 'none', px: 2 }}>Tienda</ToggleButton>
-          <ToggleButton value="sweepstake" sx={{ textTransform: 'none', px: 2 }}>Sorteo</ToggleButton>
-        </ToggleButtonGroup>
       </Stack>
 
       {/* Content */}
-      {isError ? (
+      {isLinkKind(kind) ? (
+        <LinkQrGrid key={kind} kind={kind} storeId={storeFilter?._id} />
+      ) : isError ? (
         <Alert severity="error" sx={{ borderRadius: 2 }}>
           No se pudieron cargar los códigos QR.
         </Alert>
       ) : isLoading ? (
-        <Grid container spacing={2.5}>
+        <QrCardGrid>
           {[0, 1, 2, 3].map((i) => (
-            <Grid item xs={12} sm={6} md={4} lg={3} key={i}>
-              <Skeleton variant="rounded" height={360} sx={{ borderRadius: 3 }} />
-            </Grid>
+            <Skeleton key={i} variant="rounded" height={360} sx={{ borderRadius: '18px' }} />
           ))}
-        </Grid>
+        </QrCardGrid>
       ) : items.length === 0 ? (
         <Paper variant="outlined" sx={{ borderRadius: 3, py: 8, textAlign: 'center' }}>
           <QrCode2Rounded sx={{ fontSize: 56, color: 'text.disabled', opacity: 0.35, mb: 1.5 }} />
@@ -576,13 +471,11 @@ export default function QrManagementPage() {
           </Button>
         </Paper>
       ) : (
-        <Grid container spacing={2.5}>
+        <QrCardGrid>
           {items.map((item) => (
-            <Grid item xs={12} sm={6} md={4} lg={3} key={`${item.kind}-${item._id}`}>
-              <QrCard item={item} />
-            </Grid>
+            <SavedQrCard key={`${item.kind}-${item._id}`} item={item} showKind={kind === 'all'} />
           ))}
-        </Grid>
+        </QrCardGrid>
       )}
 
       <CreateQrDialog

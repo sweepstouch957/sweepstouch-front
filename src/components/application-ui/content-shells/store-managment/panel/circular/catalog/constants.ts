@@ -9,6 +9,11 @@ export type ProductPatch = Record<string, unknown>;
 /** Precio que espera fecha (pending): oferta / regular / ahorro del flyer que viene. */
 export type PendingPatch = Parameters<typeof circularService.updatePending>[1];
 
+/** Devuelve el campo a lo que tiene el servidor: se llama si el guardado falla. */
+export type Revert = () => void;
+export type PatchFn = (id: string, body: ProductPatch, revert?: Revert) => void;
+export type PendingPatchFn = (id: string, body: PendingPatch, revert?: Revert) => void;
+
 export type RescanMode = 'missing' | 'all' | 'flyer';
 export type SourceKind = 'flyer' | 'circular';
 
@@ -39,7 +44,7 @@ export const PASTE_HINT =
   'Para cambiar una imagen rápido: pasa el mouse sobre el producto y pega (Ctrl+V) una captura o imagen copiada.';
 
 export const DRAG_INSTRUCTIONS =
-  'Presioná espacio para levantar el producto, usá las flechas para moverlo y espacio para soltarlo. Escape cancela.';
+  'Presiona espacio para levantar el producto, usa las flechas para moverlo y espacio para soltarlo. Escape cancela.';
 
 /** Chips chicos de las filas (letra chica, departamento, origen, fecha). */
 export const miniChip = { height: 18, fontSize: 11 } as const;

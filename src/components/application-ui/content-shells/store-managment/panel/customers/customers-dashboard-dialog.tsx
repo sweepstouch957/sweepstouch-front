@@ -52,7 +52,7 @@ export default function CustomersDashboardDialog({
               variant="h6"
               fontWeight={800}
             >
-              Dashboard de clientes
+              Resumen de clientes
             </Typography>
             {storeName && (
               <Typography

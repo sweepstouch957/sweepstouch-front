@@ -1,7 +1,7 @@
 'use client';
 
-/** Paso 3 · Audiencia — prueba (autocomplete de la base / primeros N) o campaña
- *  programada (título + fecha, sólo en ese modo). */
+/** Paso 3 · Audiencia — prueba a números de la base, envío real a los primeros N, o
+ *  campaña programada (título + fecha, sólo en ese modo). */
 import {
   Autocomplete,
   Box,
@@ -13,9 +13,16 @@ import {
   Typography,
 } from '@mui/material';
 import { DateTimePicker } from '@mui/x-date-pickers';
-import type { RcsBuilderApi } from './use-rcs-builder';
+import { nyTime } from '../form/nyTime';
+import {
+  isPastSchedule,
+  PAST_SCHEDULE_PROBLEM,
+  type AudMode,
+  type RcsBuilderApi,
+} from './use-rcs-builder';
 
 export default function StepAudience({ b }: { b: RcsBuilderApi }) {
+  const pastSchedule = b.attempted[2] && isPastSchedule(b.startDate);
   return (
     <>
       <Typography
@@ -23,11 +30,12 @@ export default function StepAudience({ b }: { b: RcsBuilderApi }) {
         color="text.secondary"
         mb={1.5}
       >
-        Las pruebas salen al momento. «Toda la base» crea una campaña programada.
+        Sólo «Números específicos» es una prueba. «Primeros N» les llega de verdad a clientes y
+        sale al momento. «Toda la base» crea una campaña programada.
       </Typography>
       <RadioGroup
         value={b.audMode}
-        onChange={(e) => b.setAudMode(e.target.value as any)}
+        onChange={(e) => b.setAudMode(e.target.value as AudMode)}
       >
         <FormControlLabel
           value="numbers"
@@ -88,7 +96,7 @@ export default function StepAudience({ b }: { b: RcsBuilderApi }) {
                   {...params}
                   label="Buscar en la base"
                   placeholder="Nombre o teléfono…"
-                  helperText={`${b.parsedNumbers.length} seleccionado(s) — también podés pegar un número y Enter.`}
+                  helperText={`${b.parsedNumbers.length} seleccionado(s) — también puedes pegar un número y Enter.`}
                 />
               )}
             />
@@ -97,7 +105,7 @@ export default function StepAudience({ b }: { b: RcsBuilderApi }) {
         <FormControlLabel
           value="limit"
           control={<Radio size="small" />}
-          label="Primeros N clientes de la base — les llega de verdad y se envía ahora"
+          label="Primeros N clientes de la base — NO es prueba: les llega de verdad y se envía ahora"
         />
         {b.audMode === 'limit' && (
           <TextField
@@ -105,9 +113,15 @@ export default function StepAudience({ b }: { b: RcsBuilderApi }) {
             type="number"
             label="Cantidad de clientes"
             value={b.audLimit}
-            onChange={(e) => b.setAudLimit(Math.max(1, Number(e.target.value) || 1))}
+            // Nunca más que la base: el número que se ve es el que se envía.
+            onChange={(e) =>
+              b.setAudLimit(
+                Math.min(Math.max(1, Number(e.target.value) || 1), b.totalAudience || Infinity)
+              )
+            }
             inputProps={{ min: 1, max: b.totalAudience || undefined }}
-            sx={{ maxWidth: 220, ml: 4, mb: 1 }}
+            helperText={`Sale ahora a ${b.audienceCount.toLocaleString()} cliente(s) reales.`}
+            sx={{ maxWidth: 260, ml: 4, mb: 1 }}
           />
         )}
         <FormControlLabel
@@ -141,7 +155,16 @@ export default function StepAudience({ b }: { b: RcsBuilderApi }) {
             label="Fecha y hora de envío"
             value={b.startDate}
             onChange={(d) => d && b.setStartDate(d)}
-            slotProps={{ textField: { size: 'small' } }}
+            disablePast
+            slotProps={{
+              textField: {
+                size: 'small',
+                error: pastSchedule,
+                helperText: pastSchedule
+                  ? PAST_SCHEDULE_PROBLEM
+                  : `= ${nyTime(b.startDate)} hora de Nueva York`,
+              },
+            }}
             sx={{ minWidth: 220 }}
           />
         </Stack>

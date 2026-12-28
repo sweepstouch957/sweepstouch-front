@@ -52,9 +52,7 @@ export default function CircularSummary({
         flexWrap="wrap"
       >
         <Typography
-          variant="subtitle1"
-          fontWeight={700}
-          sx={{ mr: 0.5, minWidth: 0, overflowWrap: 'anywhere' }}
+          sx={{ mr: 0.5, minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}
         >
           {label}
         </Typography>
@@ -69,13 +67,6 @@ export default function CircularSummary({
             variant="outlined"
             icon={<CampaignOutlinedIcon />}
             label={`Recibió ${receivedFromCampaign} de la campaña`}
-          />
-        )}
-        {circular.fileKey === 'campaign' && (
-          <Chip
-            size="small"
-            variant="outlined"
-            label="Creado por la campaña"
           />
         )}
       </Stack>
@@ -124,8 +115,7 @@ export default function CircularSummary({
           variant="outlined"
           sx={{ mt: 1.5, py: 0 }}
         >
-          Borrador: no sale en el linktree. Sus productos se ven en las listas sólo si los cargas al
-          catálogo.
+          Borrador: no sale en el linktree. Sus productos se ven sólo si los pasas a la lista.
         </Alert>
       )}
     </Box>

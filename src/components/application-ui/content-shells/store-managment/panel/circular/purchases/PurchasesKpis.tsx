@@ -1,35 +1,38 @@
 'use client';
 
 import {
-  KpiCard,
-  KpiRow,
+  StatRow,
+  StatTile,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { PurchasesResponse } from '@/services/shopping-lists.service';
 import { money } from '../shared';
 
+/** Los cinco números de las compras, en una sola fila. */
 export default function PurchasesKpis({ totals }: { totals: PurchasesResponse['totals'] }) {
   return (
-    <KpiRow min={150}>
-      <KpiCard
-        label="Recibos escaneados"
-        value={totals.receipts}
+    <StatRow min={140}>
+      <StatTile
+        label="Recibos"
+        value={totals.receipts.toLocaleString('es')}
+        hint="escaneados por clientes"
       />
-      <KpiCard
-        label="Validados"
-        value={totals.success}
+      <StatTile
+        label="Aceptados"
+        value={totals.success.toLocaleString('es')}
       />
-      <KpiCard
+      <StatTile
         label="Rechazados"
-        value={totals.failed}
+        value={totals.failed.toLocaleString('es')}
       />
-      <KpiCard
-        label="Puntos acreditados"
-        value={totals.pointsAwarded}
+      <StatTile
+        label="Puntos dados"
+        value={totals.pointsAwarded.toLocaleString('es')}
       />
-      <KpiCard
-        label="Gasto detectado"
+      <StatTile
+        label="Gasto"
         value={money(totals.spend)}
+        hint="según los recibos"
       />
-    </KpiRow>
+    </StatRow>
   );
 }

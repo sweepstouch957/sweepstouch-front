@@ -41,7 +41,9 @@ export function useScheduleCircular(storeSlug: string) {
       const base = { storeSlug, startDate: start, endDate: end, title };
       if (files.length > 1) return circularService.uploadPages({ ...base, files, override });
       if (files[0]) return circularService.upload({ ...base, file: files[0], override });
-      return circularService.schedule(base);
+      // Sin archivo también: sin `override` el backend volvía a contestar 409 y el diálogo
+      // "Sobrescribir" se reabría para siempre.
+      return circularService.schedule(override ? { ...base, override } : base);
     },
     onSuccess: (d: any, { values }) => {
       qc.invalidateQueries({ queryKey: circularKeys.circulars(storeSlug) });

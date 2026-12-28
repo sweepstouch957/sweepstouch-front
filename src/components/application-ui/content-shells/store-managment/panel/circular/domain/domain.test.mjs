@@ -23,7 +23,7 @@ const { buildUpcomingSummary, missingRegularOf, isGeneratingImage, fineText } = 
 );
 const { jobsNeedingAttention, hasActiveJobs } = await import('./import-jobs.ts');
 const { bannerStatus } = await import('./banners.ts');
-const { validRange, isBadRange } = await import('./dates.ts');
+const { validRange, isBadRange, dayInNY, nyDayStart } = await import('./dates.ts');
 const { digits, prettyPhone, validateListsPhone, validateListsLink } = await import('./phone.ts');
 const { parsePriceNum, regularFromPrice } = await import('./prices.ts');
 const { errMsg } = await import('./errors.ts');
@@ -171,6 +171,21 @@ test('validRange / isBadRange', () => {
   assert.equal(isBadRange('', '2026-11-01'), false);
 });
 
+test('día de la tienda en Nueva York: con horario de verano y de invierno', () => {
+  // 03:30 UTC del 24 dic = 22:30 del 23 en NY (EST, UTC-5).
+  assert.equal(dayInNY('2026-12-24T03:30:00Z'), '2026-12-23');
+  // 03:30 UTC del 24 jul = 23:30 del 23 en NY (EDT, UTC-4).
+  assert.equal(dayInNY('2026-07-24T03:30:00Z'), '2026-07-23');
+  assert.equal(nyDayStart('2026-12-25'), '2026-12-25T05:00:00.000Z');
+  assert.equal(nyDayStart('2026-07-25'), '2026-07-25T04:00:00.000Z');
+  // Días del cambio de hora (8 mar y 1 nov 2026): la medianoche es la de ANTES del cambio.
+  assert.equal(nyDayStart('2026-03-08'), '2026-03-08T05:00:00.000Z');
+  assert.equal(nyDayStart('2026-11-01'), '2026-11-01T04:00:00.000Z');
+  // Ida y vuelta: el día elegido se vuelve a mostrar como ese mismo día.
+  for (const d of ['2026-01-15', '2026-03-08', '2026-06-30', '2026-11-01', '2026-12-25'])
+    assert.equal(dayInNY(nyDayStart(d)), d);
+});
+
 test('teléfono y link de las listas', () => {
   assert.equal(digits('(718) 293-3032'), '7182933032');
   assert.equal(prettyPhone('17182933032'), '(718) 293-3032');
@@ -179,6 +194,9 @@ test('teléfono y link de las listas', () => {
   assert.equal(validateListsPhone('718 293 3032'), true);
   assert.equal(validateListsPhone('1-718-293-3032'), true);
   assert.equal(validateListsPhone('2933032'), 'Número de 10 dígitos');
+  // Prendido en el bot y sin número: el bot no mostraría nada, así que no se deja guardar.
+  assert.equal(validateListsPhone('', true), 'Escribe el número para mostrarlo en el bot');
+  assert.equal(validateListsPhone('718 293 3032', true), true);
   assert.equal(validateListsLink('tienda.com/lista'), true);
   assert.equal(validateListsLink('https://tienda.com'), true);
   assert.equal(validateListsLink('no es link'), 'Link inválido');

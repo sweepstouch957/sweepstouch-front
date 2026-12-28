@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Próximos: productos que ya están en el catálogo pero salen en una fecha (vienen de una
+ * Pestaña «Próximo»: productos que ya están cargados pero salen en una fecha (vienen de una
  * campaña agendada o de un circular que todavía no arrancó). Se revisan ANTES de que el
- * cliente los vea: precio que va a salir, fecha, imagen (recortada del arte de SU campaña
- * o circular), letra chica. Se pueden publicar ya o sacar.
+ * cliente los vea: una tarjeta por día de salida con sus productos; todo se
+ * corrige en la misma tarjeta, sin abrir nada. Al final, plegado, el comparativo con lo de hoy.
  *
- * Contenedor: única pieza que conoce React Query; las vistas y diálogos reciben props.
+ * Contenedor: única pieza que conoce los hooks de datos; las vistas y diálogos reciben props.
  */
 import {
   EmptyBlock,
@@ -14,11 +14,14 @@ import {
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { StoreProduct, UpcomingGroup } from '@/services/circular';
 import { textHas } from '@/utils/text';
-import EventRoundedIcon from '@mui/icons-material/EventRounded';
-import { Box, Stack } from '@mui/material';
+import { Stack } from '@mui/material';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { useUpcoming } from '../hooks';
+import CircularCompare from '../circular-compare';
+import { pickTodayAndNext } from '../domain/circulars';
+import { useStoreCirculars, useUpcoming } from '../hooks';
+import { FoldButton } from '../panelUi';
 import { ProductEditorDialog } from '../ProductImageTools';
+import type { PanelProps } from '../shared';
 import { UpcomingGroupSkeleton } from '../skeletons';
 import AddProductDialog from './AddProductDialog';
 import AgentsDialog from './AgentsDialog';
@@ -33,32 +36,33 @@ import {
   type Confirm,
   type EditorTarget,
   type UpcomingBanner,
+  type UpcomingPatchFn,
 } from './utils';
 
 // Constantes estables: un `?? []` nuevo por render invalidaba el useMemo de abajo.
 const EMPTY_GROUPS: UpcomingGroup[] = [];
 const EMPTY_BANNERS: UpcomingBanner[] = [];
 
-export default function UpcomingProductsSection({ storeSlug }: { storeSlug: string }) {
+type Props = Pick<PanelProps, 'storeSlug' | 'storeName'> & { storeId?: string };
+
+export default function UpcomingProductsSection({ storeSlug, storeName }: Props) {
   const [q, setQ] = useState('');
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [agentsFor, setAgentsFor] = useState<UpcomingGroup | null>(null);
   const [addFor, setAddFor] = useState<UpcomingGroup | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const upcoming = useUpcoming(storeSlug);
   const { refresh, openEditor, openArt, agents, rephoto, patch, act, add } =
     useUpcomingActions(storeSlug);
   const { mutate: patchMutate } = patch;
-  const handlePatch = useCallback(
-    (
-      id: string,
-      body: { name?: string; brand?: string; size?: string; price?: string; originalPrice?: string }
-    ) => patchMutate({ id, body }),
+  const handlePatch = useCallback<UpcomingPatchFn>(
+    (id, body, revert) => patchMutate({ id, body, revert }),
     [patchMutate]
   );
-  // `mutate` de React Query es estable: las cards memoizadas no se repintan por esto.
+  // `mutate` de React Query es estable: las fichas memoizadas no se repintan por esto.
   const { mutate: editMutate } = openEditor;
   const { mutate: artMutate } = openArt;
   const { mutate: rephotoMutate } = rephoto;
@@ -78,7 +82,7 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
     return { total: all.length, nNew: all.filter((p) => p.pending?.isNew).length };
   }, [groups]);
 
-  // La búsqueda filtra en el cliente: diferida para que escribir no espere a la grilla.
+  // La búsqueda filtra en el cliente: diferida para que escribir no espere a la rejilla.
   const needle = useDeferredValue(q.trim().toLowerCase());
   const filtered = useMemo(
     () =>
@@ -91,6 +95,13 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
             .filter((g) => g.items.length)
         : groups,
     [groups, needle]
+  );
+
+  // El comparativo sólo tiene sentido si hay algo agendado después de lo de hoy.
+  const circulars = useStoreCirculars(storeSlug);
+  const hasNext = useMemo(
+    () => !!pickTodayAndNext([...circulars.flyers, ...circulars.items], Date.now()).next,
+    [circulars.flyers, circulars.items]
   );
 
   const handleEdit = useCallback(
@@ -126,16 +137,16 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
   const rephotoingId = rephoto.isPending ? rephoto.variables : undefined;
 
   return (
-    <Stack spacing={1.5}>
-      <UpcomingSummary
-        query={q}
-        onQueryChange={setQ}
-        loading={loading}
-        total={stats.total}
-        nNew={stats.nNew}
-        nextDay={groups[0]?.day}
-        flyerOnly={upcoming.data?.flyerOnly === true}
-      />
+    <Stack gap={2}>
+      {!loading && stats.total > 0 && (
+        <UpcomingSummary
+          query={q}
+          onQueryChange={setQ}
+          total={stats.total}
+          nNew={stats.nNew}
+          flyerOnly={upcoming.data?.flyerOnly === true}
+        />
+      )}
 
       {loading && (
         <>
@@ -146,15 +157,9 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
 
       {!loading && !groups.length && (
         <PanelCard>
-          <Box sx={{ pt: 3, textAlign: 'center' }}>
-            <EventRoundedIcon
-              color="disabled"
-              sx={{ fontSize: 40 }}
-            />
-          </Box>
           <EmptyBlock
-            title="No hay productos esperando fecha"
-            hint="Cuando agendes una campaña con arte o un circular a futuro, sus productos aparecen aquí antes de salir."
+            title="Nada espera fecha"
+            hint="Cuando agendes una campaña con arte o subas un circular para más adelante, sus productos aparecen aquí antes de salir."
           />
         </PanelCard>
       )}
@@ -163,7 +168,7 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
         <PanelCard>
           <EmptyBlock
             title="Ningún producto coincide"
-            hint={`No hay productos próximos que contengan “${q.trim()}”.`}
+            hint={`No hay productos por salir que contengan «${q.trim()}».`}
           />
         </PanelCard>
       )}
@@ -172,10 +177,10 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
         <UpcomingGroupCard
           key={g.key}
           group={g}
-          editingId={editingId}
-          rephotoingId={rephotoingId}
           artBusy={openArt.isPending}
           agentsBusy={agents.isPending}
+          editingId={editingId}
+          rephotoingId={rephotoingId}
           onEdit={handleEdit}
           onRephoto={handleRephoto}
           onPatch={handlePatch}
@@ -187,6 +192,23 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
           onAdd={setAddFor}
         />
       ))}
+
+      {hasNext && (
+        <>
+          <FoldButton
+            title="Comparar con lo de hoy"
+            hint="Qué entra, qué sale y qué precios cambian cuando llegue lo que sigue."
+            open={compareOpen}
+            onClick={() => setCompareOpen((o) => !o)}
+          />
+          {compareOpen && (
+            <CircularCompare
+              storeSlug={storeSlug}
+              storeName={storeName}
+            />
+          )}
+        </>
+      )}
 
       <ProductEditorDialog
         open={!!editor}
@@ -217,7 +239,7 @@ export default function UpcomingProductsSection({ storeSlug }: { storeSlug: stri
         />
       )}
 
-      {/* Poner a los agentes a trabajar sobre un flyer que todavía no salió. */}
+      {/* Que la IA revise otra vez un flyer que todavía no salió. */}
       {agentsFor && (
         <AgentsDialog
           group={agentsFor}

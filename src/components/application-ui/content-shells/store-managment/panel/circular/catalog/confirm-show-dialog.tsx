@@ -39,7 +39,7 @@ export function ConfirmShowDialog({
       maxWidth="xs"
       fullWidth
     >
-      <DialogTitle fontWeight={800}>¿Mostrar este producto a los clientes?</DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>¿Mostrar este producto a los clientes?</DialogTitle>
       <DialogContent>
         {p && (
           <Stack
@@ -73,10 +73,7 @@ export function ConfirmShowDialog({
                 {p.originalPrice ? ` · regular ${p.originalPrice}` : ''}
               </Typography>
               {p.offerCondition && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                >
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                   {p.offerCondition}
                 </Typography>
               )}

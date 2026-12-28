@@ -1,6 +1,5 @@
 'use client';
 
-import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import {
   Button,
   Dialog,
@@ -9,9 +8,10 @@ import {
   DialogTitle,
   Typography,
 } from '@mui/material';
+import { kitButton } from '../../../panel-kit';
 import type { Ruling } from './utils';
 
-/** Qué hace cada agente antes de mandarlos a arreglar la lista del flyer vigente. */
+/** «Arreglar con IA»: qué va a hacer la IA con la lista de hoy, antes de mandarla. */
 export default function AgentsFixDialog({
   ruling: r,
   pending,
@@ -25,6 +25,7 @@ export default function AgentsFixDialog({
   onOpenAgents: () => void;
   onConfirm: () => void;
 }) {
+  const piece = r?.kind === 'circular' ? 'circular' : 'flyer';
   return (
     <Dialog
       open
@@ -32,71 +33,57 @@ export default function AgentsFixDialog({
       maxWidth="xs"
       fullWidth
     >
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <SmartToyOutlinedIcon color="primary" />
-        Que los agentes lo arreglen
-      </DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>Arreglar con IA</DialogTitle>
       <DialogContent>
-        <Typography
-          variant="body2"
-          sx={{ mb: 1 }}
-        >
+        <Typography sx={{ mb: 1, fontSize: 13.5 }}>
           Sobre <b>{r?.title}</b>
-          {r ? ` (${r.products} productos leídos, ${r.uniqueProducts} distintos)` : ''}:
+          {r ? ` (${r.products} productos leídos, ${r.uniqueProducts} distintos)` : ''}, la IA:
         </Typography>
         <Typography
-          variant="body2"
           component="ul"
-          sx={{ pl: 2.5, m: 0, '& li': { mb: 0.5 } }}
+          sx={{ pl: 2.5, m: 0, fontSize: 13.5, '& li': { mb: 0.5 } }}
         >
           <li>
-            <b>Asta</b> corrige de forma lo guardado: precios mal leídos (&quot;9$95&quot; →
-            &quot;$9.95&quot;), regulares absurdos fuera, letra chica sin repetir mostrador, límite
-            o compra mínima.
+            Corrige precios mal escritos (&quot;9$95&quot; → &quot;$9.95&quot;) y quita precios
+            regulares que no tienen sentido.
           </li>
           <li>
-            <b>Yami</b> deja visibles sólo los productos de este flyer, oculta el resto y quita los
+            Deja visibles sólo los productos de este {piece}, oculta el resto y quita los
             repetidos.
           </li>
           <li>
-            <b>Vanessa</b> vuelve a leer el arte página por página y coteja precios, nombres y letra
-            chica. Lo dudoso queda para decidir en Agentes IA.
+            Vuelve a leer el arte página por página y compara precios, nombres y letra chica. Lo
+            dudoso queda en «Hoy» para decidir.
           </li>
-          <li>
-            <b>Gauche</b> rehace las fotos que falten o no se parezcan.
-          </li>
+          <li>Rehace las fotos que falten o no se parezcan al producto.</li>
         </Typography>
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ mt: 1.5, fontSize: 12.5 }}
-        >
-          No toca precios a mano ni lo que ya corregiste. Tarda unos minutos; se ve avanzar en la
-          oficina.
+        <Typography sx={{ mt: 1.5, fontSize: 12.5, color: 'text.secondary' }}>
+          No cambia lo que ya corregiste a mano. Tarda unos minutos.
         </Typography>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ px: 3, pb: 2, flexWrap: 'wrap', gap: 1 }}>
         <Button
-          onClick={onClose}
-          disabled={pending}
-        >
-          Cancelar
-        </Button>
-        <Button
-          variant="text"
           onClick={() => {
             onClose();
             onOpenAgents();
           }}
+          sx={{ ...kitButton.outline, mr: 'auto' }}
         >
-          Ver la oficina
+          Ver cómo va
         </Button>
         <Button
-          variant="contained"
+          onClick={onClose}
+          disabled={pending}
+          sx={kitButton.outline}
+        >
+          Cancelar
+        </Button>
+        <Button
           disabled={pending}
           onClick={onConfirm}
+          sx={kitButton.primary}
         >
-          {pending ? 'Arrancando…' : 'A trabajar'}
+          {pending ? 'Empezando…' : 'Arreglar'}
         </Button>
       </DialogActions>
     </Dialog>

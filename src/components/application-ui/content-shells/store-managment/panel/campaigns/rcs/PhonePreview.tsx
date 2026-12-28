@@ -58,7 +58,8 @@ export default function PhonePreview({ b }: { b: RcsBuilderApi }) {
         variant="outlined"
         sx={{
           borderRadius: 5,
-          border: '10px solid #111',
+          border: '10px solid',
+          borderColor: 'grey.300',
           overflow: 'hidden',
           bgcolor: '#fff',
           boxShadow: 'none',
@@ -118,7 +119,7 @@ export default function PhonePreview({ b }: { b: RcsBuilderApi }) {
                 color="#111"
                 whiteSpace="pre-wrap"
               >
-                {b.text || 'Escribí el texto del mensaje…'}
+                {b.text || 'Escribe el texto del mensaje…'}
               </Typography>
             </Box>
           )}
@@ -199,7 +200,7 @@ export default function PhonePreview({ b }: { b: RcsBuilderApi }) {
               variant="caption"
               color="text.secondary"
             >
-              Elegí un producto o agregá una card en blanco 👆
+              Elige un producto o agrega una card en blanco 👆
             </Typography>
           )}
 
@@ -213,7 +214,7 @@ export default function PhonePreview({ b }: { b: RcsBuilderApi }) {
                   variant="caption"
                   color="text.secondary"
                 >
-                  Elegí productos para ver el carrusel 👀
+                  Elige productos para ver el carrusel 👀
                 </Typography>
               </Box>
             ) : (

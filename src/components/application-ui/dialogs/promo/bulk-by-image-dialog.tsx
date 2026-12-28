@@ -1,20 +1,22 @@
 'use client';
 
+import {
+  kitButton,
+  PANEL,
+  StatusPill,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import { adCountLabel } from '@/components/application-ui/tables/promos/constants';
 import { promoService, type ImageField, type ImageMatchPreview } from '@/services/promo.service';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Warning } from '@mui/icons-material';
 import {
   Alert,
   AlertTitle,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   FormControlLabel,
   MenuItem,
   Radio,
@@ -23,9 +25,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import React, { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { useTranslation } from 'react-i18next';
 
 interface Props {
   open: boolean;
@@ -36,6 +38,28 @@ interface Props {
 }
 
 type Action = 'replace' | 'deactivate' | 'delete';
+
+/** Lo que dice cada opción, el aviso de qué va a pasar y el botón, según la acción. */
+const ACTION_COPY: Record<Action, { option: string; summary: (n: number) => string; button: string }> = {
+  replace: {
+    option: 'Cambiarla por otra imagen',
+    summary: (n) => `Se cambia la imagen en ${adCountLabel(n)}`,
+    button: 'Cambiar en',
+  },
+  deactivate: {
+    option: 'Quitarla de las tiendas (el anuncio queda guardado)',
+    summary: (n) => `${adCountLabel(n)} ${n === 1 ? 'sale' : 'salen'} de las tiendas`,
+    button: 'Quitar',
+  },
+  delete: {
+    option: 'Borrar los anuncios para siempre',
+    summary: (n) => `${adCountLabel(n)} se ${n === 1 ? 'borra' : 'borran'} para siempre`,
+    button: 'Borrar',
+  },
+};
+
+const fieldSx = { '& .MuiOutlinedInput-root': { borderRadius: '12px', fontSize: 13.5 } } as const;
+const noteSx = { fontSize: 12.5, color: 'text.secondary', lineHeight: 1.5 } as const;
 
 /**
  * Acciones masivas sobre una imagen.
@@ -49,8 +73,6 @@ type Action = 'replace' | 'deactivate' | 'delete';
  * una acción masiva a ciegas sobre cien registros no es una herramienta.
  */
 export const BulkByImageDialog = ({ open, imageUrl, onClose, onDone }: Props) => {
-  const { t } = useTranslation();
-
   const [field, setField] = useState<ImageField>('any');
   const [action, setAction] = useState<Action>('replace');
   const [newMobile, setNewMobile] = useState('');
@@ -87,18 +109,21 @@ export const BulkByImageDialog = ({ open, imageUrl, onClose, onDone }: Props) =>
       const n =
         (d.promosModificadas ?? d.promosDesactivadas ?? d.promosEliminadas ?? 0) +
         (d.genericasModificadas ?? d.genericasDesactivadas ?? d.genericasEliminadas ?? 0);
-      toast.success(t('{{count}} promotions updated', { count: n }));
+      toast.success(n === 1 ? '1 anuncio corregido' : `${n.toLocaleString('es-US')} anuncios corregidos`);
       onDone();
       onClose();
     },
     onError: (e: any) =>
-      toast.error(e?.response?.data?.error || t('The bulk action could not be completed.')),
+      toast.error(e?.response?.data?.error || 'No se pudo completar. Inténtalo de nuevo.'),
   });
 
   const nothingToReplace = action === 'replace' && !newMobile.trim() && !newDesktop.trim();
   // Borrar es lo único sin vuelta atrás: se escribe BORRAR para habilitarlo.
   const deleteUnconfirmed = action === 'delete' && typed.trim().toUpperCase() !== 'BORRAR';
   const blocked = total === 0 || nothingToReplace || deleteUnconfirmed || run.isPending;
+  const copy = ACTION_COPY[action];
+  const sweepstakes = preview?.sweepstakes ?? [];
+  const stores = preview?.stores ?? [];
 
   return (
     <Dialog
@@ -106,147 +131,135 @@ export const BulkByImageDialog = ({ open, imageUrl, onClose, onDone }: Props) =>
       onClose={onClose}
       maxWidth="sm"
       fullWidth
-      PaperProps={{ sx: { borderRadius: 3 } }}
+      PaperProps={{ sx: { borderRadius: `${PANEL.radiusCard}px`, backgroundImage: 'none' } }}
     >
-      <DialogTitle sx={{ fontWeight: 700 }}>
-        {t('Fix an image across every store')}
+      <DialogTitle sx={{ fontSize: 16, fontWeight: 700 }}>
+        Corregir una imagen en todas las tiendas
       </DialogTitle>
 
       <DialogContent
         dividers
-        sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
       >
         <Box>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-          >
-            {t('Image')}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={{ wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 12.5 }}
-          >
-            {imageUrl}
-          </Typography>
+          <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>Imagen que salió mal</Typography>
+          <Typography sx={{ ...noteSx, wordBreak: 'break-all' }}>{imageUrl}</Typography>
         </Box>
 
         <TextField
           size="small"
           select
-          label={t('Look in')}
+          label="Dónde buscarla"
           value={field}
           onChange={(e) => setField(e.target.value as ImageField)}
+          sx={fieldSx}
         >
-          <MenuItem value="any">{t('Mobile and desktop')}</MenuItem>
-          <MenuItem value="mobile">{t('Mobile only')}</MenuItem>
-          <MenuItem value="desktop">{t('Desktop only')}</MenuItem>
+          <MenuItem value="any">En la imagen de teléfono y en la de computadora</MenuItem>
+          <MenuItem value="mobile">Sólo en la de teléfono</MenuItem>
+          <MenuItem value="desktop">Sólo en la de computadora</MenuItem>
         </TextField>
 
         {/* Qué se va a tocar, antes de tocarlo */}
         {isFetching ? (
           <Stack
             direction="row"
-            spacing={1}
+            gap={1}
             alignItems="center"
           >
             <CircularProgress size={16} />
-            <Typography variant="body2">{t('Checking what uses this image…')}</Typography>
+            <Typography sx={{ fontSize: 13 }}>Buscando qué anuncios usan esta imagen…</Typography>
           </Stack>
         ) : total === 0 ? (
-          <Alert severity="info">
-            {t('No generic promotion uses this image. Custom promotions are edited one by one.')}
+          <Alert
+            severity="info"
+            sx={{ borderRadius: '12px', fontSize: 13 }}
+          >
+            Ningún anuncio de sorteo usa esta imagen. Los anuncios de una sola tienda se corrigen uno
+            por uno, con «Editar» en la lista.
           </Alert>
         ) : (
-          <Alert severity={action === 'delete' ? 'error' : 'warning'}>
-            <AlertTitle sx={{ fontWeight: 700 }}>
-              {action === 'replace' && t('{{count}} ads will be modified', { count: total })}
-              {action === 'deactivate' && t('{{count}} ads will be taken off', { count: total })}
-              {action === 'delete' && t('{{count}} ads will be deleted', { count: total })}
+          <Alert
+            severity={action === 'delete' ? 'error' : 'warning'}
+            sx={{ borderRadius: '12px', fontSize: 13 }}
+          >
+            <AlertTitle sx={{ fontSize: 13.5, fontWeight: 700 }}>
+              {copy.summary(total)}
             </AlertTitle>
 
             {/* A qué sorteo pertenece: es lo que decide si el cambio va o no */}
-            {(preview?.sweepstakes?.length ?? 0) > 0 && (
-              <Typography
-                variant="body2"
-                sx={{ fontWeight: 600, mb: 0.75 }}
-              >
-                {preview!.sweepstakes.length === 1
-                  ? t('Sweepstake: {{name}}', { name: preview!.sweepstakes[0].name })
-                  : t('Sweepstakes: {{names}}', {
-                      names: preview!.sweepstakes.map((x) => x.name).join(', '),
-                    })}
+            {sweepstakes.length > 0 && (
+              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.75 }}>
+                {sweepstakes.length === 1 ? 'Sorteo: ' : 'Sorteos: '}
+                {sweepstakes.map((x) => x.name).join(', ')}
               </Typography>
             )}
 
             <Stack
               direction="row"
-              spacing={0.75}
+              gap={0.75}
               flexWrap="wrap"
-              useFlexGap
             >
-              <Chip
-                size="small"
-                label={t('{{count}} per store', { count: preview?.promoTotal ?? 0 })}
+              <StatusPill
+                label={`${preview?.promoTotal ?? 0} en tiendas`}
+                dot={false}
               />
-              <Chip
-                size="small"
-                label={t('{{count}} generic', { count: preview?.genericTotal ?? 0 })}
+              <StatusPill
+                label={`${preview?.genericTotal ?? 0} del sorteo`}
+                dot={false}
               />
             </Stack>
 
-            {(preview?.stores?.length ?? 0) > 0 && (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', mt: 1 }}
-              >
-                {preview!.stores.slice(0, 6).join(' · ')}
-                {preview!.stores.length > 6 && ` +${preview!.stores.length - 6}`}
+            {stores.length > 0 && (
+              <Typography sx={{ ...noteSx, mt: 1 }}>
+                {stores.slice(0, 6).join(' · ')}
+                {stores.length > 6 && ` y ${stores.length - 6} más`}
               </Typography>
             )}
           </Alert>
         )}
 
-        <Divider />
-
-        <RadioGroup
-          value={action}
-          onChange={(e) => setAction(e.target.value as Action)}
-        >
-          <FormControlLabel
-            value="replace"
-            control={<Radio size="small" />}
-            label={t('Replace it with another image')}
-          />
-          <FormControlLabel
-            value="deactivate"
-            control={<Radio size="small" />}
-            label={t('Take it off the tablets (keeps the record)')}
-          />
-          <FormControlLabel
-            value="delete"
-            control={<Radio size="small" />}
-            label={t('Delete the promotions permanently')}
-          />
-        </RadioGroup>
+        <Box>
+          <Typography
+            id="bulk-action-label"
+            sx={{ fontSize: 12.5, fontWeight: 700, mb: 0.25 }}
+          >
+            Qué quieres hacer
+          </Typography>
+          <RadioGroup
+            aria-labelledby="bulk-action-label"
+            value={action}
+            onChange={(e) => setAction(e.target.value as Action)}
+          >
+            {(Object.keys(ACTION_COPY) as Action[]).map((key) => (
+              <FormControlLabel
+                key={key}
+                value={key}
+                control={<Radio size="small" />}
+                label={ACTION_COPY[key].option}
+                componentsProps={{ typography: { sx: { fontSize: 13.5 } } }}
+              />
+            ))}
+          </RadioGroup>
+        </Box>
 
         {action === 'replace' && (
-          <Stack spacing={1.5}>
+          <Stack gap={1.5}>
             <TextField
               size="small"
-              label={t('New mobile image URL')}
+              label="Enlace de la imagen nueva para teléfono"
               value={newMobile}
               onChange={(e) => setNewMobile(e.target.value)}
               placeholder="https://…"
+              sx={fieldSx}
             />
             <TextField
               size="small"
-              label={t('New desktop image URL')}
+              label="Enlace de la imagen nueva para computadora"
               value={newDesktop}
               onChange={(e) => setNewDesktop(e.target.value)}
               placeholder="https://…"
-              helperText={t('Leave a field empty to keep that image as it is')}
+              helperText="Deja un campo vacío para no tocar esa imagen."
+              sx={fieldSx}
             />
           </Stack>
         )}
@@ -254,23 +267,20 @@ export const BulkByImageDialog = ({ open, imageUrl, onClose, onDone }: Props) =>
         {action === 'delete' && (
           <Alert
             severity="error"
-            icon={<Warning />}
+            sx={{ borderRadius: '12px', fontSize: 13 }}
           >
-            <AlertTitle sx={{ fontWeight: 700 }}>{t('This cannot be undone')}</AlertTitle>
-            <Typography
-              variant="body2"
-              sx={{ mb: 1.5 }}
-            >
-              {t(
-                'Taking it off the tablets does the same for the customer and keeps the history. Delete only if the promotion should never have existed.'
-              )}
+            <AlertTitle sx={{ fontSize: 13.5, fontWeight: 700 }}>Esto no se puede deshacer</AlertTitle>
+            <Typography sx={{ fontSize: 13, mb: 1.5 }}>
+              Quitarla de las tiendas hace lo mismo para el cliente y conserva el historial. Borra
+              sólo si el anuncio nunca debió existir.
             </Typography>
             <TextField
               size="small"
               fullWidth
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              label={t('Type BORRAR to confirm')}
+              label="Escribe BORRAR para confirmar"
+              sx={fieldSx}
             />
           </Alert>
         )}
@@ -279,9 +289,9 @@ export const BulkByImageDialog = ({ open, imageUrl, onClose, onDone }: Props) =>
       <DialogActions sx={{ px: 3, py: 2 }}>
         <Button
           onClick={onClose}
-          sx={{ textTransform: 'none' }}
+          sx={kitButton.outline}
         >
-          {t('Cancel')}
+          Cancelar
         </Button>
         <Button
           variant="contained"
@@ -290,11 +300,9 @@ export const BulkByImageDialog = ({ open, imageUrl, onClose, onDone }: Props) =>
           disabled={blocked}
           onClick={() => run.mutate()}
           startIcon={run.isPending ? <CircularProgress size={14} /> : undefined}
-          sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none' }}
+          sx={{ minHeight: 40, px: 2, borderRadius: '12px', fontSize: 13.5, fontWeight: 700, textTransform: 'none' }}
         >
-          {action === 'replace' && t('Replace in {{count}} promotions', { count: total })}
-          {action === 'deactivate' && t('Take off {{count}} promotions', { count: total })}
-          {action === 'delete' && t('Delete {{count}} promotions', { count: total })}
+          {copy.button} {adCountLabel(total)}
         </Button>
       </DialogActions>
     </Dialog>

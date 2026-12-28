@@ -14,6 +14,7 @@ import {
   type Confirm,
   type EditorTarget,
   type NewUpcomingProduct,
+  type UpcomingPatch,
 } from './utils';
 
 // Imagen para recortar: la del arte/circular del que salió ESTE producto (no el vigente).
@@ -47,7 +48,7 @@ export function useUpcomingActions(storeSlug: string) {
   const openArt = useMutation({
     mutationFn: flyerFor,
     onSuccess: (url) => {
-      if (!url) toast('Este grupo no tiene arte para mostrar');
+      if (!url) toast('No hay imagen del flyer para mostrar');
     },
   });
 
@@ -72,24 +73,24 @@ export function useUpcomingActions(storeSlug: string) {
       refresh();
       toast.success(
         [
-          v.missing ? `Yuno sumó ${d.added} productos que faltaban.` : '',
-          'Vanessa audita el flyer contra el arte.',
-          v.photos ? `Gauche rehace ${v.group.items.length} fotos.` : '',
-          'Míralos en Agentes IA.',
+          v.missing ? `La IA sumó ${d.added} productos que faltaban.` : '',
+          'Está comparando precios y nombres con el flyer.',
+          v.photos ? `Rehace ${v.group.items.length} fotos.` : '',
+          'Lo dudoso queda en Ajustes → «Avanzado · agentes de IA».',
         ]
           .filter(Boolean)
           .join(' '),
         { duration: 9000 }
       );
     },
-    onError: (e) => toast.error(errMsg(e, 'No se pudo arrancar a los agentes')),
+    onError: (e) => toast.error(errMsg(e, 'La IA no pudo empezar la revisión')),
   });
 
   // Una sola foto: Gauche la busca de nuevo en su página (≈ 1 min) y la card se actualiza.
   const rephoto = useMutation({
     mutationFn: (id: string) => circularService.rescanProductPhoto(id),
     onSuccess: (d) => {
-      toast.success(d.relocated ? 'Foto rehecha desde el arte' : 'Foto generada');
+      toast.success(d.relocated ? 'Foto rehecha desde el flyer' : 'Foto generada');
       refresh();
     },
     onError: (e) => toast.error(errMsg(e, 'No se pudo rehacer la foto')),
@@ -97,19 +98,7 @@ export function useUpcomingActions(storeSlug: string) {
 
   // Nombre, marca y tamaño editables en la card: lo corregido a mano queda protegido de relecturas.
   const patch = useMutation({
-    mutationFn: ({
-      id,
-      body,
-    }: {
-      id: string;
-      body: {
-        name?: string;
-        brand?: string;
-        size?: string;
-        price?: string;
-        originalPrice?: string;
-      };
-    }) =>
+    mutationFn: ({ id, body }: { id: string; body: UpcomingPatch; revert?: () => void }) =>
       // Precio y regular de un próximo viven en `pending` (lo que VA a salir): si se
       // guardaran en el precio de hoy, el día de la fecha el pendiente los pisaría.
       {
@@ -132,7 +121,11 @@ export function useUpcomingActions(storeSlug: string) {
       toast.success('Guardado', { id: 'upcoming-saved', duration: 1500 });
       refresh();
     },
-    onError: (e) => toast.error(errMsg(e, 'No se pudo guardar')),
+    onError: (e, { revert }) => {
+      // No se guardó: la card vuelve a mostrar lo que tiene el servidor.
+      revert?.();
+      toast.error(errMsg(e, 'No se pudo guardar'));
+    },
   });
 
   // Agregar a mano lo que la lectura del flyer no trajo: sale con el resto del grupo.
@@ -168,7 +161,7 @@ export function useUpcomingActions(storeSlug: string) {
           ? c.product.pending?.isNew
             ? 'Producto quitado: no va a salir'
             : 'Cambio de precio descartado: queda el precio de hoy'
-          : 'Publicado: ya se ve en las listas de los clientes'
+          : 'Listo: ya se ve en las listas de los clientes'
       );
       refresh();
     },

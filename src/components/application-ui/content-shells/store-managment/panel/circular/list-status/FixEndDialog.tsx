@@ -27,7 +27,7 @@ function SubmitButton({ control, pending }: { control: Control<Values>; pending:
   );
 }
 
-/** "Corregir vigencia": se monta al abrir, así el día por defecto (hoy en NY) se calcula una vez. */
+/** «Corregir fechas»: se monta al abrir, así el día por defecto (hoy en NY) se calcula una vez. */
 export default function FixEndDialog({
   pending,
   onClose,
@@ -50,16 +50,16 @@ export default function FixEndDialog({
       fullWidth
       PaperProps={{ component: 'form', onSubmit: handleSubmit((v) => onSubmit(v.until)) }}
     >
-      <DialogTitle>Corregir vigencia del flyer</DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>Corregir fechas del flyer</DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"
           color="text.secondary"
           sx={{ mb: 2 }}
         >
-          ¿Hasta qué día dice el arte (&quot;THRU …&quot;)? El último flyer queda vigente hasta ese
-          día a las 23:59 de Nueva York, recupera sus precios y la lista se vuelve a armar. Los
-          agentes guardan la corrección para leer bien la fecha la próxima vez.
+          ¿Hasta qué día dice el arte (&quot;THRU …&quot;)? El último flyer vale hasta ese día a
+          las 11:59 pm de Nueva York, recupera sus precios y la lista se vuelve a armar. La IA
+          guarda la corrección para leer bien la fecha la próxima vez.
         </Typography>
         <TextField
           {...until}

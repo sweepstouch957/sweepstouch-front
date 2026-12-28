@@ -83,7 +83,7 @@ export function PasteReplaceDialog({
       maxWidth="sm"
       fullWidth
     >
-      <DialogTitle sx={{ pb: 0.5 }}>
+      <DialogTitle sx={{ pb: 0.5, fontSize: 15, fontWeight: 700 }}>
         Reemplazar imagen
         <Typography
           variant="body2"

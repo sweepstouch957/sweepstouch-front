@@ -1,10 +1,12 @@
 'use client';
 
 /** Card de un producto que espera su fecha: foto, precio que va a salir, letra chica, acciones. */
-import { StatusPill } from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import {
+  kitButton,
+  StatusPill,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { StoreProduct } from '@/services/circular';
 import { cloudinaryThumb } from '@/utils/cloudinary';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import Image from 'next/image';
@@ -13,6 +15,7 @@ import { BlurField } from '../catalog/product-cell';
 import { fineText } from '../domain/catalog';
 import { MoreMenu } from '../panelUi';
 import RegularPricePicker from './RegularPricePicker';
+import { KIND_LABEL, upcomingKind, type UpcomingKind, type UpcomingPatchFn } from './utils';
 
 type Props = {
   product: StoreProduct;
@@ -21,15 +24,19 @@ type Props = {
   rephotoing: boolean;
   onEdit: (p: StoreProduct) => void;
   onRephoto: (p: StoreProduct) => void;
-  onPatch: (
-    id: string,
-    body: { name?: string; brand?: string; size?: string; price?: string; originalPrice?: string }
-  ) => void;
+  onPatch: UpcomingPatchFn;
   onPublish: (p: StoreProduct) => void;
   onCancel: (p: StoreProduct) => void;
 };
 
 const smallText = { fontSize: 12.5, lineHeight: 1.4 } as const;
+const priceLabel = { fontSize: 12, lineHeight: 1.3, color: 'text.secondary' } as const;
+
+const KIND_TONE: Record<UpcomingKind, 'success' | 'info' | 'neutral'> = {
+  new: 'success',
+  price: 'info',
+  same: 'neutral',
+};
 
 function UpcomingProductCard({
   product: p,
@@ -42,7 +49,8 @@ function UpcomingProductCard({
   onCancel,
 }: Props) {
   const pend = p.pending;
-  const changes = !pend?.isNew && !!p.price && p.price !== pend?.price;
+  const kind = upcomingKind(p);
+  const changes = kind === 'price';
   const fine = fineText(p);
   const edit = () => onEdit(p);
 
@@ -117,13 +125,21 @@ function UpcomingProductCard({
               color: 'primary.main',
             }}
           >
-            Gauche está rehaciendo la foto…
+            Buscando otra foto…
           </Typography>
         )}
-        <Box sx={{ position: 'absolute', top: 8, right: 8 }}>
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            borderRadius: 99,
+            bgcolor: 'background.paper',
+          }}
+        >
           <StatusPill
-            tone={pend?.isNew ? 'success' : 'warning'}
-            label={pend?.isNew ? 'Nuevo' : 'Cambia de precio'}
+            tone={KIND_TONE[kind]}
+            label={KIND_LABEL[kind]}
           />
         </Box>
       </Box>
@@ -135,7 +151,7 @@ function UpcomingProductCard({
           value={p.name}
           ariaLabel="Nombre del producto"
           allowEmpty={false}
-          onSave={(name) => onPatch(p._id, { name })}
+          onSave={(name, revert) => onPatch(p._id, { name }, revert)}
         />
         <Stack
           direction="row"
@@ -146,23 +162,24 @@ function UpcomingProductCard({
             value={p.brand ?? ''}
             placeholder="marca"
             ariaLabel="Marca"
-            onSave={(brand) => onPatch(p._id, { brand })}
+            onSave={(brand, revert) => onPatch(p._id, { brand }, revert)}
           />
           <BlurField
             value={p.size ?? ''}
             placeholder="tamaño"
             ariaLabel="Tamaño"
-            onSave={(size) => onPatch(p._id, { size })}
+            onSave={(size, revert) => onPatch(p._id, { size }, revert)}
           />
         </Stack>
         <Stack
           direction="row"
-          alignItems="baseline"
+          alignItems="flex-end"
           gap={0.75}
           sx={{ mt: 0.5, minWidth: 0 }}
         >
           {/* El precio mal leído es el reclamo #1: se corrige acá, sin abrir el editor. */}
           <Box sx={{ flex: '1 1 55%', minWidth: 0, color: 'primary.main' }}>
+            <Typography sx={priceLabel}>Oferta</Typography>
             <BlurField
               fullWidth
               value={pend?.price ?? ''}
@@ -175,20 +192,23 @@ function UpcomingProductCard({
                 color: 'inherit',
                 fontVariantNumeric: 'tabular-nums',
               }}
-              onSave={(price) => onPatch(p._id, { price })}
+              onSave={(price, revert) => onPatch(p._id, { price }, revert)}
             />
           </Box>
           <Box sx={{ flex: '1 1 45%', minWidth: 0 }}>
+            <Typography sx={priceLabel}>Precio regular</Typography>
             <BlurField
               fullWidth
               value={pend?.originalPrice ?? ''}
-              placeholder="regular"
+              placeholder="sin regular"
               ariaLabel={`Precio regular de ${p.name}`}
               inputStyle={{
-                fontSize: 13,
+                fontSize: 16,
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
                 textDecoration: pend?.originalPrice ? 'line-through' : 'none',
               }}
-              onSave={(originalPrice) => onPatch(p._id, { originalPrice })}
+              onSave={(originalPrice, revert) => onPatch(p._id, { originalPrice }, revert)}
             />
           </Box>
         </Stack>
@@ -211,7 +231,6 @@ function UpcomingProductCard({
         {changes && (
           <Typography
             color="text.secondary"
-            noWrap
             sx={smallText}
           >
             Hoy cuesta {p.price} → va a costar {pend?.price}
@@ -220,8 +239,6 @@ function UpcomingProductCard({
         {fine && (
           <Typography
             color="warning.main"
-            noWrap
-            title={fine}
             sx={smallText}
           >
             {fine}
@@ -235,20 +252,18 @@ function UpcomingProductCard({
           sx={{ mt: 'auto', pt: 1 }}
         >
           <Button
-            size="small"
-            variant="outlined"
-            startIcon={<EditOutlinedIcon />}
             onClick={edit}
             disabled={busy}
+            sx={kitButton.outline}
           >
-            Corregir
+            {busy ? 'Abriendo…' : 'Cambiar foto y más datos'}
           </Button>
           <MoreMenu
             label="Más"
             items={[
               {
                 label: 'La foto no es: buscar otra',
-                hint: 'Un robot la busca de nuevo en el flyer (tarda como 1 minuto).',
+                hint: 'La IA la busca de nuevo en el flyer (tarda como 1 minuto).',
                 onClick: () => onRephoto(p),
                 disabled: rephotoing,
               },

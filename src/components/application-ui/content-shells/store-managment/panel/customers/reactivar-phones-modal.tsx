@@ -1,6 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import { customerClient } from '@/services/customerService';
+import {
+  CheckCircleOutlineRounded,
+  CloseRounded,
+  PreviewRounded,
+  SettingsBackupRestoreRounded,
+} from '@mui/icons-material';
 import {
   Alert,
   alpha,
@@ -13,134 +19,41 @@ import {
   DialogTitle,
   Divider,
   IconButton,
+  LinearProgress,
   Stack,
   Typography,
   useTheme,
-  LinearProgress,
 } from '@mui/material';
-import {
-  CloseRounded,
-  SettingsBackupRestoreRounded,
-  PreviewRounded,
-  CheckCircleOutlineRounded,
-  CheckCircleRounded,
-} from '@mui/icons-material';
-import { customerClient } from '@/services/customerService';
+import { useDryRunFlow } from './use-dry-run-flow';
 
 interface ReactivarPhonesModalProps {
-  open: boolean;
   onClose: () => void;
   storeId: string;
   storeName?: string;
-  onSuccess?: () => void;
 }
 
-interface ReactivarResult {
-  dryRun: boolean;
-  totalInactives: number;
-  recoverableCount?: number;
-  recoveredCount?: number;
-  sampleRecovered?: string[];
-  preview?: Array<{
-    phone: string;
-    reason: string;
-    comment: string;
-  }>;
-}
-
-export default function ReactivarPhonesModal({
-  open,
-  onClose,
-  storeId,
-  storeName,
-  onSuccess,
-}: ReactivarPhonesModalProps) {
+/**
+ * Reactiva los inactivos RECUPERABLES de la tienda (apagado, sin cobertura, SMS que no
+ * llegó). Quien respondió STOP nunca entra: el backend lo excluye y aquí se dice cuántos
+ * quedaron fuera. Se monta sólo mientras está abierto.
+ */
+export default function ReactivarPhonesModal({ onClose, storeId, storeName }: ReactivarPhonesModalProps) {
   const theme = useTheme();
+  const { step, previewResult, execResult, loading, error, runPreview, execute, back } = useDryRunFlow({
+    storeId,
+    run: (dryRun) => customerClient.reactivarPhones({ storeId, dryRun }),
+    previewError: 'No se pudo obtener la vista previa.',
+    applyError: 'No se pudo completar la reactivación.',
+  });
 
-  // States
-  const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [previewResult, setPreviewResult] = useState<ReactivarResult | null>(null);
-  const [execResult, setExecResult] = useState<ReactivarResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState<'form' | 'preview' | 'done'>('form');
-
-  React.useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (loading) {
-      setProgress(0);
-      interval = setInterval(() => {
-        setProgress((prev) => {
-          if (prev >= 95) {
-            return 95;
-          }
-          const stepVal = Math.max(1, Math.floor((100 - prev) / 8));
-          return prev + stepVal;
-        });
-      }, 150);
-    } else {
-      setProgress(100);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [loading]);
-
-  const reset = () => {
-    setPreviewResult(null);
-    setExecResult(null);
-    setError(null);
-    setProgress(0);
-    setStep('form');
-  };
-
-  const handleClose = () => {
-    if (loading) return;
-    reset();
-    onClose();
-  };
-
-  // Step 1: Dry run (preview)
-  const handlePreview = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await customerClient.reactivarPhones({
-        storeId,
-        dryRun: true,
-      });
-      setPreviewResult(data);
-      setStep('preview');
-    } catch (err: any) {
-      setError(err?.response?.data?.error || 'Error al obtener vista previa.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Step 2: Execute (dryRun: false)
-  const handleExecute = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await customerClient.reactivarPhones({
-        storeId,
-        dryRun: false,
-      });
-      setExecResult(data);
-      setStep('done');
-      onSuccess?.();
-    } catch (err: any) {
-      setError(err?.response?.data?.error || 'Error al ejecutar reactivación.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const recoverable = previewResult?.recoverableCount ?? 0;
+  const skippedOptOut = previewResult?.skippedOptOut ?? 0;
+  const skippedManual = previewResult?.skippedManual ?? 0;
 
   return (
     <Dialog
-      open={open}
-      onClose={handleClose}
+      open
+      onClose={loading ? undefined : onClose}
       maxWidth="sm"
       fullWidth
       PaperProps={{
@@ -152,9 +65,10 @@ export default function ReactivarPhonesModal({
         },
       }}
     >
-      {/* ─── Header ─── */}
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Stack direction="row"
+alignItems="center"
+spacing={1.5}>
           <Box
             sx={{
               width: 40,
@@ -166,17 +80,22 @@ export default function ReactivarPhonesModal({
               background: `linear-gradient(135deg, ${theme.palette.success.dark} 0%, ${theme.palette.success.main} 100%)`,
             }}
           >
-            <SettingsBackupRestoreRounded sx={{ color: 'white', fontSize: 20 }} />
+            <SettingsBackupRestoreRounded sx={{ color: 'common.white', fontSize: 20 }} />
           </Box>
           <Box flex={1}>
-            <Typography variant="h6" fontWeight={700}>
-              Reactivar Números
+            <Typography variant="h6"
+fontWeight={700}>
+              Reactivar números apagados
             </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {storeName || storeId}: Recuperar números inactivos válidos
+            <Typography variant="caption"
+color="text.secondary">
+              {storeName || storeId}: recuperar inactivos por errores temporales
             </Typography>
           </Box>
-          <IconButton size="small" onClick={handleClose} disabled={loading}>
+          <IconButton size="small"
+onClick={onClose}
+disabled={loading}
+aria-label="Cerrar">
             <CloseRounded />
           </IconButton>
         </Stack>
@@ -185,32 +104,38 @@ export default function ReactivarPhonesModal({
       <Divider />
 
       <DialogContent sx={{ pt: 2.5 }}>
-        {loading && (
-          <Box sx={{ width: '100%', mb: 2.5 }}>
-            <LinearProgress variant="determinate" value={progress} color="success" sx={{ height: 6, borderRadius: 3 }} />
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block', textAlign: 'right', fontWeight: 600 }}>
-              Procesando... {progress}%
-            </Typography>
-          </Box>
-        )}
-        {/* ─── Step 1: Form ─── */}
+        {loading && <LinearProgress color="success"
+sx={{ mb: 2.5, height: 6, borderRadius: 3 }} />}
+
+        {/* ─── Paso 1: explicación ─── */}
         {step === 'form' && (
           <Stack spacing={2.5}>
-            <Alert severity="info" sx={{ borderRadius: 2 }}>
-              Al reactivar, buscaremos teléfonos que están desactivados por errores recuperables (como apagados sin cobertura) o que habían sido Opt-out previamente.
-              Se ignorarán los números de teléfonos identificados falsos o imposibles de rutear. Se hará primero una <strong>vista previa</strong>.
+            <Alert severity="info"
+sx={{ borderRadius: 2 }}>
+              Busca los teléfonos de esta tienda que quedaron inactivos por un error recuperable
+              (apagado, sin cobertura, un mensaje que no llegó). Primero verás una{' '}
+              <strong>vista previa</strong>.
+            </Alert>
+            <Alert severity="warning"
+sx={{ borderRadius: 2 }}>
+              <strong>Nunca se reactiva a quien respondió STOP</strong> ni los números que no
+              existen o fueron dados de baja por la operadora. Tampoco los que alguien apagó a
+              mano desde el directorio.
             </Alert>
 
             {error && (
-              <Alert severity="error" sx={{ borderRadius: 2 }}>
+              <Alert severity="error"
+sx={{ borderRadius: 2 }}>
                 {error}
               </Alert>
             )}
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="outlined"
-                onClick={handleClose}
+                onClick={onClose}
                 disabled={loading}
                 sx={{ borderRadius: 2, textTransform: 'none' }}
               >
@@ -219,16 +144,11 @@ export default function ReactivarPhonesModal({
               <Button
                 variant="contained"
                 color="success"
-                onClick={handlePreview}
+                onClick={runPreview}
                 disabled={loading}
-                startIcon={
-                  loading ? <CircularProgress size={16} color="inherit" /> : <PreviewRounded />
-                }
-                sx={{
-                  borderRadius: 2,
-                  textTransform: 'none',
-                  px: 3,
-                }}
+                startIcon={loading ? <CircularProgress size={16}
+color="inherit" /> : <PreviewRounded />}
+                sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
               >
                 {loading ? 'Buscando...' : 'Obtener vista previa'}
               </Button>
@@ -236,30 +156,46 @@ export default function ReactivarPhonesModal({
           </Stack>
         )}
 
-        {/* ─── Step 2: Preview ─── */}
+        {/* ─── Paso 2: vista previa ─── */}
         {step === 'preview' && previewResult && (
           <Stack spacing={2.5}>
-            <Alert severity="warning" sx={{ borderRadius: 2 }}>
-              <strong>Vista previa.</strong> Aún no se ha reactivado nada. Revisa los datos y confirma para ejecutar.
+            <Alert severity="warning"
+sx={{ borderRadius: 2 }}>
+              <strong>Vista previa.</strong> Aún no se ha reactivado nada. Al confirmar, estos
+              números vuelven a recibir campañas en todas sus tiendas.
             </Alert>
 
-            {/* Stats */}
-            <Stack direction="row" spacing={2} flexWrap="wrap">
+            <Stack direction="row"
+flexWrap="wrap"
+gap={1}>
               <Chip
                 label={`${previewResult.totalInactives} inactivos en la tienda`}
-                color="default"
                 variant="outlined"
                 size="small"
               />
               <Chip
-                label={`${previewResult.recoverableCount} números recuperables`}
+                label={`${recoverable} números recuperables`}
                 color="success"
                 variant="outlined"
                 size="small"
               />
+              {skippedOptOut > 0 && (
+                <Chip
+                  label={`${skippedOptOut} con baja por STOP (no se tocan)`}
+                  color="error"
+                  variant="outlined"
+                  size="small"
+                />
+              )}
+              {skippedManual > 0 && (
+                <Chip
+                  label={`${skippedManual} apagados a mano (no se tocan)`}
+                  variant="outlined"
+                  size="small"
+                />
+              )}
             </Stack>
 
-            {/* Preview table */}
             {previewResult.preview && previewResult.preview.length > 0 && (
               <Box
                 sx={{
@@ -269,26 +205,30 @@ export default function ReactivarPhonesModal({
                   border: `1px solid ${alpha(theme.palette.divider, 0.3)}`,
                 }}
               >
-                <Box component="table" sx={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                <Box component="table"
+sx={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
                   <Box component="thead">
-                    <Box component="tr" sx={{ bgcolor: alpha(theme.palette.primary.main, 0.06) }}>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Teléfono</Box>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Razón recuperable</Box>
+                    <Box component="tr"
+sx={{ bgcolor: alpha(theme.palette.primary.main, 0.06) }}>
+                      <Box component="th"
+sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Teléfono</Box>
+                      <Box component="th"
+sx={{ p: 1, textAlign: 'left', fontWeight: 600 }}>Motivo de la inactivación</Box>
                     </Box>
                   </Box>
                   <Box component="tbody">
-                    {previewResult.preview.map((p, i) => (
+                    {previewResult.preview.map((p) => (
                       <Box
                         component="tr"
                         key={p.phone}
-                        sx={{
-                          '&:nth-of-type(even)': {
-                            bgcolor: alpha(theme.palette.action.hover, 0.04),
-                          },
-                        }}
+                        sx={{ '&:nth-of-type(even)': { bgcolor: alpha(theme.palette.action.hover, 0.04) } }}
                       >
-                        <Box component="td" sx={{ p: 1, fontFamily: 'monospace' }}>{p.phone}</Box>
-                        <Box component="td" sx={{ p: 1, color: 'text.secondary', fontSize: 11 }}>{p.reason}</Box>
+                        <Box component="td"
+sx={{ p: 1, fontFamily: 'monospace' }}>{p.phone}</Box>
+                        <Box component="td"
+sx={{ p: 1, color: 'text.secondary', fontSize: 11 }}>
+                          {p.comment || p.reason}
+                        </Box>
                       </Box>
                     ))}
                   </Box>
@@ -296,82 +236,87 @@ export default function ReactivarPhonesModal({
               </Box>
             )}
 
-            {previewResult.recoverableCount === 0 && (
-              <Alert severity="success" sx={{ borderRadius: 2 }}>
-                <CheckCircleRounded fontSize="small" sx={{ mr: 1, verticalAlign: 'middle' }} />Requerimiento no necesario. No se encontraron números recuperables entre los inactivos.
+            {recoverable === 0 && (
+              <Alert severity="success"
+sx={{ borderRadius: 2 }}>
+                No hay nada que reactivar: ningún inactivo de esta tienda es recuperable.
               </Alert>
             )}
 
             {error && (
-              <Alert severity="error" sx={{ borderRadius: 2 }}>
+              <Alert severity="error"
+sx={{ borderRadius: 2 }}>
                 {error}
               </Alert>
             )}
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="outlined"
-                onClick={() => { setStep('form'); setPreviewResult(null); }}
+                onClick={back}
                 disabled={loading}
                 sx={{ borderRadius: 2, textTransform: 'none' }}
               >
                 Volver
               </Button>
-              {(previewResult.recoverableCount || 0) > 0 && (
+              {recoverable > 0 && (
                 <Button
                   variant="contained"
                   color="success"
-                  onClick={handleExecute}
+                  onClick={execute}
                   disabled={loading}
                   startIcon={
-                    loading ? <CircularProgress size={16} color="inherit" /> : <SettingsBackupRestoreRounded />
+                    loading ? <CircularProgress size={16}
+color="inherit" /> : <SettingsBackupRestoreRounded />
                   }
-                  sx={{
-                    borderRadius: 2,
-                    textTransform: 'none',
-                    px: 3,
-                  }}
+                  sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
                 >
-                  {loading
-                    ? 'Reactivando...'
-                    : `Reactivar ${previewResult.recoverableCount} número${previewResult.recoverableCount !== 1 ? 's' : ''}`
-                  }
+                  {loading ? 'Reactivando...' : `Reactivar ${recoverable} número${recoverable !== 1 ? 's' : ''}`}
                 </Button>
               )}
             </Stack>
           </Stack>
         )}
 
-        {/* ─── Step 3: Done ─── */}
+        {/* ─── Paso 3: resultado ─── */}
         {step === 'done' && execResult && (
           <Stack spacing={2.5}>
-            <Alert
-              severity="success"
-              icon={<CheckCircleOutlineRounded />}
-              sx={{ borderRadius: 2 }}
-            >
-              <strong>¡Reactivación completada!</strong>
+            <Alert severity="success"
+icon={<CheckCircleOutlineRounded />}
+sx={{ borderRadius: 2 }}>
+              <strong>Reactivación completada.</strong>
             </Alert>
 
-            <Stack direction="row" spacing={2} flexWrap="wrap">
-              <Chip
-                label={`${execResult.totalInactives} analizados`}
-                color="default"
-                variant="outlined"
-                size="small"
-              />
+            <Stack direction="row"
+flexWrap="wrap"
+gap={1}>
+              <Chip label={`${execResult.totalInactives} revisados`}
+variant="outlined"
+size="small" />
               <Chip
                 label={`${execResult.recoveredCount || 0} reactivados`}
                 color="success"
                 variant="filled"
                 size="small"
               />
+              {(execResult.skippedOptOut ?? 0) > 0 && (
+                <Chip
+                  label={`${execResult.skippedOptOut} con baja por STOP sin tocar`}
+                  color="error"
+                  variant="outlined"
+                  size="small"
+                />
+              )}
             </Stack>
 
-            <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Stack direction="row"
+spacing={1.5}
+justifyContent="flex-end">
               <Button
                 variant="contained"
-                onClick={handleClose}
+                onClick={onClose}
                 sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
               >
                 Cerrar

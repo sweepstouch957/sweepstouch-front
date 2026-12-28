@@ -49,6 +49,17 @@ class MerchantService {
     return Array.isArray(res.data) ? res.data : [];
   }
 
+  /** Usuarios por id (dueños de una tienda, etc.). Si falla devuelve [] — es un dato de apoyo. */
+  async getUsersByIds(ids: string[]): Promise<MerchantUser[]> {
+    if (!ids.length) return [];
+    try {
+      const res = await api.get('/auth/users', { params: { ids: ids.join(',') } });
+      return Array.isArray(res.data) ? res.data : res.data?.data || [];
+    } catch {
+      return [];
+    }
+  }
+
   /** Get stores assigned to a specific user */
   async getUserStores(userId: string): Promise<Store[]> {
     const res = await api.get(`/auth/users/${userId}/stores`);

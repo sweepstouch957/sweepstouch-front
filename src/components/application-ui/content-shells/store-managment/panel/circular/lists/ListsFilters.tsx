@@ -1,9 +1,11 @@
 'use client';
 
+import { Segmented } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { ShoppingListSummary } from '@/services/shopping-lists.service';
-import { Chip, Stack } from '@mui/material';
+import { useMemo } from 'react';
 import { LIST_FILTERS, type ListsFilter } from './constants';
 
+/** Todas · Por validar · Validadas · Vencidas, cada una con su cifra. */
 export default function ListsFilters({
   value,
   summary,
@@ -13,22 +15,20 @@ export default function ListsFilters({
   summary?: ShoppingListSummary;
   onChange: (v: ListsFilter) => void;
 }) {
+  const options = useMemo(
+    () =>
+      LIST_FILTERS.map((f) => ({
+        value: f.value,
+        label: summary ? `${f.label} · ${f.count(summary)}` : f.label,
+      })),
+    [summary]
+  );
   return (
-    <Stack
-      direction="row"
-      flexWrap="wrap"
-      gap={1}
-    >
-      {LIST_FILTERS.map((f) => (
-        <Chip
-          key={f.value}
-          size="small"
-          label={summary ? `${f.label} (${f.count(summary)})` : f.label}
-          color={value === f.value ? 'primary' : 'default'}
-          variant={value === f.value ? 'filled' : 'outlined'}
-          onClick={() => onChange(f.value)}
-        />
-      ))}
-    </Stack>
+    <Segmented<ListsFilter>
+      ariaLabel="Qué listas ver"
+      value={value}
+      onChange={onChange}
+      options={options}
+    />
   );
 }

@@ -1,8 +1,12 @@
 'use client';
 
-import type { CreateSecretSaleDto, SecretSale } from '@/services/secret-sale.service';
+import {
+  kitButton,
+  PANEL,
+} from '@/components/application-ui/content-shells/store-managment/panel-kit';
+import type { SecretSale } from '@/services/secret-sale.service';
 import { uploadCampaignImage } from '@/services/upload.service';
-import CloudUploadRounded from '@mui/icons-material/CloudUploadRounded';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Alert,
   Box,
@@ -16,18 +20,31 @@ import {
   TextField,
   Typography,
   useMediaQuery,
-  useTheme,
+  type Theme,
 } from '@mui/material';
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { addDays, formatISO } from 'date-fns';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { esES } from '@mui/x-date-pickers/locales';
+import { es } from 'date-fns/locale';
 import Image from 'next/image';
-import React, { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-
-export type SaleFormValues = Omit<CreateSecretSaleDto, 'storeId'>;
+import { useState } from 'react';
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type Control,
+  type UseFormSetValue,
+} from 'react-hook-form';
+import {
+  saleDefaults,
+  saleSchema,
+  toSalePayload,
+  type SaleFormFields,
+  type SaleFormValues,
+} from './sale-form';
 
 interface Props {
-  open: boolean;
   onClose: () => void;
   /** null = crear */
   editing: SecretSale | null;
@@ -35,202 +52,250 @@ interface Props {
   onSubmit: (values: SaleFormValues) => void;
 }
 
-/**
- * Alta/edición de una secret sale. El form vive acá dentro (react-hook-form):
- * el shell sólo recibe los valores ya armados.
- */
-export function SaleDialog({ open, onClose, editing, saving, onSubmit }: Props) {
-  const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+type FormControlProps = { control: Control<SaleFormFields> };
 
+// Los textos del calendario (Cancelar, Aceptar, «Elige una fecha») en español.
+const pickerTexts = esES.components.MuiLocalizationProvider.defaultProps.localeText;
+
+const labelSx = { fontSize: 13, fontWeight: 700 } as const;
+const helpSx = { fontSize: 12.5, color: 'text.secondary', lineHeight: 1.5 } as const;
+
+/** El volante: la imagen que ya está puesta y el botón para subir o cambiarla. */
+function FlyerField({
+  control,
+  setValue,
+  error,
+  onBusy,
+}: FormControlProps & {
+  setValue: UseFormSetValue<SaleFormFields>;
+  error?: string;
+  /** Avisa mientras sube, para no dejar guardar a medias. */
+  onBusy: (busy: boolean) => void;
+}) {
+  const flyerImage = useWatch({ control, name: 'flyerImage' });
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+
+  const handleFile = async (file?: File | null) => {
+    if (!file) return;
+    setUploadError('');
+    setUploading(true);
+    onBusy(true);
+    try {
+      const { url } = await uploadCampaignImage(file, 'secret-sales');
+      setValue('flyerImage', url, { shouldValidate: true });
+    } catch {
+      setUploadError('No se pudo subir el volante. Inténtalo de nuevo.');
+    } finally {
+      setUploading(false);
+      onBusy(false);
+    }
+  };
+
+  return (
+    <Box>
+      <Typography sx={labelSx}>Volante de ofertas</Typography>
+      <Typography sx={{ ...helpSx, mb: 1 }}>
+        Es la imagen que ve la persona después de dejar sus datos.
+      </Typography>
+
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
+        {flyerImage && (
+          <Box
+            sx={{
+              position: 'relative',
+              width: 120,
+              aspectRatio: '4 / 5',
+              flexShrink: 0,
+              overflow: 'hidden',
+              borderRadius: '12px',
+              border: '1px solid',
+              borderColor: 'divider',
+            }}
+          >
+            <Image
+              src={flyerImage}
+              alt="Volante que está puesto"
+              fill
+              sizes="120px"
+              style={{ objectFit: 'cover' }}
+            />
+          </Box>
+        )}
+
+        <Button
+          component="label"
+          startIcon={uploading ? <CircularProgress size={16} /> : undefined}
+          disabled={uploading}
+          sx={kitButton.outline}
+        >
+          {uploading ? 'Subiendo…' : flyerImage ? 'Cambiar volante' : 'Subir volante'}
+          <input
+            hidden
+            type="file"
+            accept="image/*"
+            onChange={(e) => handleFile(e.target.files?.[0])}
+          />
+        </Button>
+      </Box>
+
+      {error && <Typography sx={{ mt: 1, fontSize: 12.5, color: 'error.main' }}>{error}</Typography>}
+      {uploadError && (
+        <Alert
+          severity="error"
+          sx={{ mt: 1, borderRadius: '12px', fontSize: 13 }}
+        >
+          {uploadError}
+        </Alert>
+      )}
+    </Box>
+  );
+}
+
+/** Fecha de vencimiento: no deja elegir un día anterior al de inicio. */
+function EndDateField({ control }: FormControlProps) {
+  const startDate = useWatch({ control, name: 'startDate' });
+  return (
+    <Controller
+      control={control}
+      name="endDate"
+      render={({ field, fieldState }) => (
+        <DatePicker
+          label="Vence el"
+          value={field.value}
+          minDate={startDate}
+          onChange={(value) => field.onChange(value)}
+          slotProps={{
+            textField: {
+              fullWidth: true,
+              error: !!fieldState.error,
+              helperText: fieldState.error?.message ?? 'Después de este día deja de mostrarse sola.',
+            },
+          }}
+        />
+      )}
+    />
+  );
+}
+
+/**
+ * Crear o editar una venta secreta. Se monta sólo abierto: el formulario
+ * (react-hook-form) vive aquí y la pantalla recibe los valores ya armados.
+ */
+export function SaleDialog({ onClose, editing, saving, onSubmit }: Props) {
+  const fullScreen = useMediaQuery((t: Theme) => t.breakpoints.down('sm'));
+  const [uploading, setUploading] = useState(false);
 
   const {
     control,
     register,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors },
-  } = useForm<{
-    title: string;
-    description: string;
-    flyerImage: string;
-    startDate: Date;
-    endDate: Date;
-  }>({
-    defaultValues: {
-      title: editing?.title ?? '',
-      description: editing?.description ?? '',
-      flyerImage: editing?.flyerImage ?? '',
-      startDate: editing ? new Date(editing.startDate) : new Date(),
-      // Una semana: es lo que dura un flyer de supermercado. Se puede cambiar.
-      endDate: editing ? new Date(editing.endDate) : addDays(new Date(), 7),
-    },
+  } = useForm<SaleFormFields>({
+    resolver: zodResolver(saleSchema),
+    defaultValues: saleDefaults(editing),
   });
+  const { ref: titleRef, ...titleField } = register('title');
+  const { ref: descriptionRef, ...descriptionField } = register('description');
 
-  const flyerImage = watch('flyerImage');
-
-  const handleFile = async (file?: File | null) => {
-    if (!file) return;
-    setUploadError('');
-    setUploading(true);
-    try {
-      const { url } = await uploadCampaignImage(file, 'secret-sales');
-      setValue('flyerImage', url, { shouldValidate: true });
-    } catch {
-      setUploadError('No se pudo subir el flyer. Probá de nuevo.');
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const submit = handleSubmit((values) => {
-    onSubmit({
-      title: values.title.trim(),
-      description: values.description.trim(),
-      flyerImage: values.flyerImage,
-      startDate: formatISO(values.startDate),
-      endDate: formatISO(values.endDate),
-    });
-  });
+  const submit = handleSubmit((values) => onSubmit(toSalePayload(values)));
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      fullScreen={fullScreen}
-      maxWidth="sm"
-      fullWidth
-      PaperProps={{ component: 'form', onSubmit: submit, sx: { borderRadius: 3 } }}
+    <LocalizationProvider
+      dateAdapter={AdapterDateFns}
+      adapterLocale={es}
+      localeText={pickerTexts}
     >
-      <DialogTitle sx={{ fontWeight: 700 }}>
-        {editing ? 'Editar secret sale' : 'Nueva secret sale'}
-      </DialogTitle>
+      <Dialog
+        open
+        onClose={onClose}
+        fullScreen={fullScreen}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          component: 'form',
+          onSubmit: submit,
+          sx: { borderRadius: fullScreen ? 0 : `${PANEL.radiusCard}px`, backgroundImage: 'none' },
+        }}
+      >
+        <DialogTitle sx={{ fontSize: 16, fontWeight: 700 }}>
+          {editing ? 'Editar venta secreta' : 'Nueva venta secreta'}
+        </DialogTitle>
 
-      <DialogContent>
-        <Stack spacing={2.5} sx={{ mt: 1 }}>
-          <TextField
-            label="Título"
-            fullWidth
-            error={!!errors.title}
-            helperText={errors.title ? 'El título es obligatorio' : 'Lo ve la persona antes de desbloquear'}
-            {...register('title', { required: true })}
-          />
+        <DialogContent>
+          <Stack
+            gap={2.5}
+            sx={{ mt: 1 }}
+          >
+            <TextField
+              label="Título"
+              fullWidth
+              error={!!errors.title}
+              helperText={errors.title?.message ?? 'Lo ve la persona antes de abrir el volante.'}
+              inputRef={titleRef}
+              {...titleField}
+            />
 
-          <TextField
-            label="Descripción (opcional)"
-            fullWidth
-            multiline
-            minRows={2}
-            {...register('description')}
-          />
+            <TextField
+              label="Descripción (opcional)"
+              fullWidth
+              multiline
+              minRows={2}
+              inputRef={descriptionRef}
+              {...descriptionField}
+            />
 
-          <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              Flyer de ofertas
-            </Typography>
+            <FlyerField
+              control={control}
+              setValue={setValue}
+              error={errors.flyerImage?.message}
+              onBusy={setUploading}
+            />
 
-            {flyerImage ? (
-              <Box
-                sx={{
-                  position: 'relative',
-                  width: '100%',
-                  aspectRatio: '4 / 5',
-                  borderRadius: 2,
-                  overflow: 'hidden',
-                  mb: 1,
-                }}
-              >
-                <Image src={flyerImage} alt="Flyer" fill sizes="480px" style={{ objectFit: 'cover' }} />
-              </Box>
-            ) : null}
-
-            <Button
-              component="label"
-              variant="outlined"
-              startIcon={uploading ? <CircularProgress size={16} /> : <CloudUploadRounded />}
-              disabled={uploading}
-              sx={{ textTransform: 'none', borderRadius: 2 }}
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              gap={2}
             >
-              {flyerImage ? 'Cambiar flyer' : 'Subir flyer'}
-              <input
-                hidden
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleFile(e.target.files?.[0])}
+              <Controller
+                control={control}
+                name="startDate"
+                render={({ field, fieldState }) => (
+                  <DatePicker
+                    label="Empieza el"
+                    value={field.value}
+                    onChange={(value) => field.onChange(value)}
+                    slotProps={{
+                      textField: {
+                        fullWidth: true,
+                        error: !!fieldState.error,
+                        helperText: fieldState.error?.message,
+                      },
+                    }}
+                  />
+                )}
               />
-            </Button>
-
-            {/* El input real es hidden; esto sostiene el valor para react-hook-form */}
-            <input type="hidden" {...register('flyerImage', { required: true })} />
-
-            {errors.flyerImage ? (
-              <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
-                Subí el flyer antes de guardar
-              </Typography>
-            ) : null}
-            {uploadError ? (
-              <Alert severity="error" sx={{ mt: 1 }}>
-                {uploadError}
-              </Alert>
-            ) : null}
-          </Box>
-
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <Controller
-              control={control}
-              name="startDate"
-              render={({ field }) => (
-                <DatePicker
-                  label="Inicio"
-                  value={field.value}
-                  onChange={(v) => field.onChange(v)}
-                  slotProps={{ textField: { fullWidth: true } }}
-                />
-              )}
-            />
-            <Controller
-              control={control}
-              name="endDate"
-              rules={{
-                validate: (v, all) =>
-                  v > all.startDate || 'El vencimiento tiene que ser posterior al inicio',
-              }}
-              render={({ field, fieldState }) => (
-                <DatePicker
-                  label="Vencimiento"
-                  value={field.value}
-                  minDate={watch('startDate')}
-                  onChange={(v) => field.onChange(v)}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      error: !!fieldState.error,
-                      helperText: fieldState.error?.message ?? 'Después de esta fecha deja de mostrarse sola',
-                    },
-                  }}
-                />
-              )}
-            />
+              <EndDateField control={control} />
+            </Stack>
           </Stack>
-        </Stack>
-      </DialogContent>
+        </DialogContent>
 
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} sx={{ textTransform: 'none' }}>
-          Cancelar
-        </Button>
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={saving || uploading}
-          sx={{ textTransform: 'none', borderRadius: 2, px: 3 }}
-        >
-          {saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear secret sale'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            onClick={onClose}
+            sx={kitButton.outline}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            disabled={saving || uploading}
+            sx={kitButton.primary}
+          >
+            {saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear venta secreta'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </LocalizationProvider>
   );
 }

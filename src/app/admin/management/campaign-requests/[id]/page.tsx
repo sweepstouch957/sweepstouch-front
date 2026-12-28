@@ -1,47 +1,22 @@
 'use client';
 
-import { use } from 'react';
-import RequestDetail from '@/components/campaign-requests/RequestDetail';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { Box, Button, Container } from '@mui/material';
-import { useRouter } from 'next/navigation';
-import PageHeading from 'src/components/base/page-heading';
-import { useCustomization } from 'src/hooks/use-customization';
+import RequestDetail from '@/components/application-ui/content-shells/campaign-requests/request-detail';
+import { useCustomization } from '@/hooks/use-customization';
+import { Container } from '@mui/material';
+import React, { use } from 'react';
 
-interface Props {
-  params: Promise<{ id: string }>;
-}
-
-export default function CampaignRequestDetailPage({ params }: Props) {
+function Page({ params }: { params: Promise<{ id: string }> }): React.JSX.Element {
   const { id } = use(params);
   const customization = useCustomization();
-  const { push } = useRouter();
 
   return (
-    <>
-      <Container maxWidth={customization.stretch ? false : 'xl'} sx={{ py: { xs: 2, sm: 3 } }}>
-        <PageHeading
-          sx={{ px: 0 }}
-          title="Detalle de solicitud"
-          description="Revisa los requerimientos del cliente y gestiona las propuestas de diseño"
-          actions={
-            <Button
-              startIcon={<ArrowBackIcon />}
-              onClick={() => push('/admin/management/campaign-requests')}
-              variant="outlined"
-              size="small"
-            >
-              Volver
-            </Button>
-          }
-        />
-      </Container>
-
-      <Box pb={{ xs: 2, sm: 4 }}>
-        <Container maxWidth={customization.stretch ? false : 'xl'}>
-          <RequestDetail id={id} />
-        </Container>
-      </Box>
-    </>
+    <Container
+      maxWidth={customization.stretch ? false : 'xl'}
+      sx={{ pt: { xs: 1, sm: 1.5 }, pb: { xs: 2, sm: 3 } }}
+    >
+      <RequestDetail id={id} />
+    </Container>
   );
 }
+
+export default Page;

@@ -23,8 +23,8 @@ export function ClearCatalogDialog({
   onConfirm,
 }: {
   open: boolean;
-  /** Productos que se ven en la página actual del catálogo. */
-  count: number;
+  /** Productos del catálogo COMPLETO de la tienda (todo lo que se borra); sin dato no se dice. */
+  count?: number;
   busy: boolean;
   onClose: () => void;
   onConfirm: (circulars: boolean) => void;
@@ -41,15 +41,16 @@ export function ClearCatalogDialog({
         onSubmit: handleSubmit((v) => onConfirm(v.circulars)),
       }}
     >
-      <DialogTitle sx={{ pb: 0.5 }}>¿Borrar todos los productos?</DialogTitle>
+      <DialogTitle sx={{ pb: 0.5, fontSize: 15, fontWeight: 700 }}>¿Borrar todos los productos?</DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"
           color="text.secondary"
           sx={{ mb: 1.5 }}
         >
-          Se borra el catálogo completo de esta tienda ({count} productos) y desaparecen de la lista
-          del cliente. No se puede deshacer.
+          Se borra el catálogo completo de esta tienda
+          {count != null ? ` (${count} producto${count === 1 ? '' : 's'})` : ''} y desaparece de la
+          lista del cliente. No se puede deshacer.
         </Typography>
         <Controller
           name="circulars"

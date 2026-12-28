@@ -1,4 +1,5 @@
 import type { StoreProduct } from '@/services/circular';
+import { dayInNY } from '../domain/dates';
 import type { ProductFormValues } from './constants';
 
 /** Imagen dentro de un evento de pegado (captura de pantalla, "copiar imagen"…). */
@@ -26,8 +27,7 @@ export const isTypingTarget = (t: EventTarget | null) => {
 };
 
 /** ISO → "YYYY-MM-DD" del día en la hora de las tiendas (lo que muestra un <input type=date>). */
-export const toDayInput = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+export const toDayInput = (iso: string) => dayInNY(iso);
 
 /** Precio pendiente del producto (si todavía no sale), o null. */
 export const pendingOf = (product: StoreProduct | null) =>

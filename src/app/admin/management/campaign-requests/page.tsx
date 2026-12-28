@@ -1,31 +1,21 @@
 'use client';
 
-import RequestsList from '@/components/campaign-requests/RequestsList';
-import { Box, Container } from '@mui/material';
-import PageHeading from 'src/components/base/page-heading';
-import { useCustomization } from 'src/hooks/use-customization';
+import CampaignRequests from '@/components/application-ui/content-shells/campaign-requests/campaign-requests';
+import { useCustomization } from '@/hooks/use-customization';
+import { Container } from '@mui/material';
+import React from 'react';
 
-export default function CampaignRequestsPage() {
+function Page(): React.JSX.Element {
   const customization = useCustomization();
 
   return (
-    <>
-      <Container
-        maxWidth={customization.stretch ? false : 'xl'}
-        sx={{ py: { xs: 2, sm: 3 } }}
-      >
-        <PageHeading
-          sx={{ px: 0 }}
-          title="Solicitudes de Campaña"
-          description="Gestiona las solicitudes de diseño enviadas por los dueños de tiendas vía WhatsApp"
-        />
-      </Container>
-
-      <Box pb={{ xs: 2, sm: 4 }}>
-        <Container maxWidth={customization.stretch ? false : 'xl'}>
-          <RequestsList />
-        </Container>
-      </Box>
-    </>
+    <Container
+      maxWidth={customization.stretch ? false : 'xl'}
+      sx={{ pt: { xs: 1, sm: 1.5 }, pb: { xs: 2, sm: 3 } }}
+    >
+      <CampaignRequests />
+    </Container>
   );
 }
+
+export default Page;

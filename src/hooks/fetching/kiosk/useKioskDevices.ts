@@ -3,28 +3,29 @@
  * React Query hooks for Android Kiosk Remote Management API.
  */
 
-import {
-  useMutation,
-  useQuery,
-  useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 
 import {
-  getKioskDevices,
-  getKioskConfigurations,
-  getKioskFileSets,
-  patchKioskDevice,
-  patchKioskConfiguration,
-  pushToDevice,
-  deviceAction,
-  groupDeviceAction,
+  clearKioskTag,
   getBatteryReport,
-  type KioskDevice,
-  type KioskConfiguration,
-  type KioskFileset,
+  getKioskConfigurations,
+  getKioskDevices,
+  getKioskFileSets,
+  getKioskScreenshot,
+  notifyBatteryAlerts,
+  patchKioskConfiguration,
+  patchKioskDevice,
+  pushToDevice,
+  setKioskAlias,
   type BatteryReport,
+  type KioskConfiguration,
+  type KioskDevice,
+  type KioskFileset,
+  type KioskScreenshot,
   type PushType,
-  type DeviceActionName,
 } from '@/services/kiosk.service';
+import { apiErrorMessage } from '@/utils/api-error';
 
 // ─── Query keys ──────────────────────────────────────────────────────────────
 
@@ -34,6 +35,7 @@ export const kioskKeys = {
   configurations: (storeId: string) => ['kiosk', storeId, 'configurations'] as const,
   filesets:       (storeId: string) => ['kiosk', storeId, 'filesets']       as const,
   batteryReport:  (storeId: string) => ['kiosk', storeId, 'battery-report'] as const,
+  screenshot:     (storeId: string, id: string) => ['kiosk', storeId, 'screenshot', id] as const,
 };
 
 // ─── Devices ─────────────────────────────────────────────────────────────────
@@ -80,51 +82,70 @@ export function usePushToDevice(storeId: string) {
   });
 }
 
-/**
- * Primary hook for named device actions (reboot, screenshot, clear-cache…).
- * Automatically refreshes the device list 4 s after the command is sent
- * to pick up the updated status from the tablet.
- */
-export function useDeviceAction(storeId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ action, identifier }: { action: DeviceActionName; identifier: string }) =>
-      deviceAction(storeId, action, identifier),
-    onSuccess: (_data, { identifier }) => {
-      setTimeout(() => {
-        qc.invalidateQueries({ queryKey: kioskKeys.devices(storeId) });
-        qc.invalidateQueries({ queryKey: kioskKeys.device(storeId, identifier) });
-      }, 4000);
-    },
-  });
-}
-
-// ─── Group Actions ────────────────────────────────────────────────────────────
-
-/** Send a named action to ALL devices of this store at once (pushbytag) */
-export function useGroupDeviceAction(storeId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ action }: { action: DeviceActionName }) =>
-      groupDeviceAction(storeId, action),
-    onSuccess: () => {
-      setTimeout(() => {
-        qc.invalidateQueries({ queryKey: kioskKeys.devices(storeId) });
-      }, 4000);
-    },
-  });
-}
-
 // ─── Battery Report ───────────────────────────────────────────────────────────
 
 /** Polls battery status report every 5 minutes; flags devices below threshold not charging */
-export function useBatteryReport(storeId: string) {
+export function useBatteryReport(storeId: string, enabled = true) {
   return useQuery<BatteryReport>({
     queryKey: kioskKeys.batteryReport(storeId),
     queryFn:  () => getBatteryReport(storeId),
-    enabled:  !!storeId,
+    enabled:  !!storeId && enabled,
     staleTime: 1000 * 60 * 5,
     refetchInterval: 1000 * 60 * 5,
+  });
+}
+
+/**
+ * Manda por WhatsApp las alertas de batería. El backend sólo envía si hay
+ * alertas, así que el resultado distingue "no había nada" de "falló el envío".
+ */
+export function useNotifyBatteryAlerts(storeId: string) {
+  return useMutation({
+    mutationFn: (phoneNumber: string) => notifyBatteryAlerts(storeId, phoneNumber),
+    onSuccess: (result) => {
+      if (result.sent) {
+        toast.success(`WhatsApp enviado con ${result.alertCount} alerta${result.alertCount === 1 ? '' : 's'}`);
+      } else if (result.alertCount > 0) {
+        toast.error('No se pudo enviar el WhatsApp. Revisa el número e intenta de nuevo.');
+      } else {
+        toast('No hay tablets con batería baja: no se envió nada.');
+      }
+    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'Error al enviar la notificación')),
+  });
+}
+
+// ─── Screenshot ───────────────────────────────────────────────────────────────
+
+/**
+ * Última captura guardada de una tablet. Con `pollMs` se vuelve a pedir cada
+ * tanto: es como se espera la captura nueva después de mandar la orden.
+ */
+export function useKioskScreenshot(storeId: string, identifier: string | null, pollMs: number | false = false) {
+  return useQuery<KioskScreenshot>({
+    queryKey: kioskKeys.screenshot(storeId, identifier ?? ''),
+    queryFn:  () => getKioskScreenshot(storeId, identifier as string),
+    enabled:  !!storeId && !!identifier,
+    staleTime: 1000 * 60, // el link es firmado y vence: no se guarda mucho rato
+    refetchInterval: pollMs,
+    retry: false,
+  });
+}
+
+// ─── Alias (Store.kioskTag) ───────────────────────────────────────────────────
+
+/** Guarda el alias de las tablets; con `null` o vacío lo quita. */
+export function useSaveKioskAlias(storeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (alias: string | null) =>
+      alias ? setKioskAlias(storeId, alias) : clearKioskTag(storeId),
+    onSuccess: (_data, alias) => {
+      qc.invalidateQueries({ queryKey: ['kiosk', storeId] });
+      qc.invalidateQueries({ queryKey: ['store', storeId] });
+      toast.success(alias ? 'Alias guardado' : 'Alias quitado');
+    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'No se pudo guardar el alias')),
   });
 }
 

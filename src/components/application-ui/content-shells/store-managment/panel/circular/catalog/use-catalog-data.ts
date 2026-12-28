@@ -51,7 +51,7 @@ export function useCatalogPage(
   });
 }
 
-/** Cuántos productos quedan "Por revisar" (para el botón Publicar y el filtro). */
+/** Cuántos productos quedan "Por revisar" (para el botón «Sincronizar lista» y el filtro). */
 export function useReviewCount(storeSlug: string) {
   const q = useQuery({
     queryKey: circularKeys.catalogPage(storeSlug, 1, '', 'review-count'),

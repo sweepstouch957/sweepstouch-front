@@ -1,6 +1,5 @@
 // src/services/cashier.service.ts
 import { api } from '@/libs/axios';
-import { QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 /* =========================
  * Constantes
@@ -232,101 +231,6 @@ export async function getCashierStats(params: {
   return res.data;
 }
 
-/* =========================
- * Hooks (React Query)
- * ======================= */
-
-export function useCashiers(
-  params: {
-    storeId?: string;
-    active?: boolean;
-    q?: string;
-    limit?: number;
-    page?: number;
-  },
-  options?: any
-): any {
-  const key: QueryKey = ['cashiers', 'list', params] as const;
-  return useQuery({
-    queryKey: key,
-    queryFn: () => listCashiers(params),
-    enabled: true,
-    ...(options ?? {}),
-  });
-}
-
-export function useCreateCashier(options?: {
-  onSuccess?: (data: CashierCreateResponse) => void;
-  onError?: (err: unknown) => void;
-}) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: CashierCreatePayload) => createCashier(payload),
-    onSuccess: (data) => {
-      // Todo 'cashiers': la tabla lee de 'ranking', no de 'list', y no se refrescaba.
-      qc.invalidateQueries({ queryKey: ['cashiers'] });
-      options?.onSuccess?.(data);
-    },
-    onError: options?.onError,
-  });
-}
-
-export function useCashierCount(storeId?: string, active?: boolean) {
-  const enabled = Boolean(storeId);
-  const key: QueryKey = ['cashiers', 'count', storeId, active ?? 'any'];
-  return useQuery({
-    queryKey: key,
-    queryFn: () => getCashierCountByStore({ storeId: storeId!, active }),
-    enabled,
-  });
-}
-
-export function useCashierRanking(
-  params: {
-    startDate: string;
-    endDate: string;
-    storeId?: string;
-    active?: boolean;
-    q?: string;
-    page?: number;
-    limit?: number;
-  },
-  options?: any
-): any {
-  const key: QueryKey = ['cashiers', 'ranking', params] as const;
-  return useQuery({
-    queryKey: key,
-    queryFn: () => getCashierRanking(params),
-    enabled: Boolean(params?.startDate && params?.endDate),
-    ...(options ?? {}),
-  });
-}
-
-/** ✅ Hook NUEVO: stats por cajera con rango (y store opcional) */
-export function useCashierStats(
-  cashierId?: string,
-  params?: { startDate: string; endDate: string; storeId?: string },
-  options?: any
-):any {
-  const enabled = Boolean(cashierId) && Boolean(params?.startDate) && Boolean(params?.endDate);
-
-  const key: QueryKey = ['cashiers', 'stats', cashierId, params] as const;
-
-  return useQuery({
-    queryKey: key,
-    queryFn: () =>
-      getCashierStats({
-        cashierId: cashierId!,
-        startDate: params!.startDate,
-        endDate: params!.endDate,
-        storeId: params?.storeId,
-      }),
-    enabled,
-    staleTime: 60_000,
-    ...(options ?? {}),
-  });
-}
-
 // ─── SMS Audit ────────────────────────────────────────────────────────────────
 
 export interface SmsAuditRow {
@@ -396,25 +300,3 @@ export async function getSmsAudit(params: {
   });
   return res.data;
 }
-
-export function useSmsAudit(
-  params: {
-    storeId: string;
-    startDate: string;
-    endDate: string;
-    cashierId?: string;
-    sweepstakeId?: string;
-  },
-  options?: any
-) {
-  const enabled = Boolean(params?.storeId && params?.startDate && params?.endDate);
-  const key: QueryKey = ['sms-audit', params] as const;
-  return useQuery<SmsAuditResponse, Error>({
-    queryKey: key,
-    queryFn: () => getSmsAudit(params),
-    enabled,
-    staleTime: 30_000,
-    ...(options ?? {}),
-  });
-}
-

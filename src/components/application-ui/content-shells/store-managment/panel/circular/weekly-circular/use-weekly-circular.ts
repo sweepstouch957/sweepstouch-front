@@ -14,19 +14,33 @@ export function useAppendPages(storeSlug: string) {
   const refreshAll = useRefreshStoreData(storeSlug);
   return useMutation({
     mutationFn: async ({ circularId, files }: { circularId: string; files: File[] }) => {
-      for (const f of sortFilesByName(files)) {
-        await circularService.attachPages(circularId, [f], { append: true });
+      const sorted = sortFilesByName(files);
+      for (let i = 0; i < sorted.length; i += 1) {
+        const f = sorted[i];
+        try {
+          await circularService.attachPages(circularId, [f], { append: true });
+        } catch (e: any) {
+          // Las anteriores YA quedaron en el circular: se dice cuáles faltan para no duplicarlas.
+          const why = e?.response?.data?.error;
+          throw new Error(
+            sorted.length === 1
+              ? why || 'No se pudo agregar la página'
+              : `Se agregaron ${i} de ${sorted.length} páginas y falló «${f.name}»${
+                  why ? ` (${why})` : ''
+                }. Sube sólo las que faltan.`
+          );
+        }
       }
-      return files.length;
+      return sorted.length;
     },
-    onSuccess: (n) => {
+    onSuccess: (n) =>
       toast.success(
         `${n} página${n === 1 ? '' : 's'} agregada${
           n === 1 ? '' : 's'
         }. Vuelve a extraer para leerlas.`
-      );
-      refreshAll();
-    },
-    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo agregar la página'),
+      ),
+    onError: (e: Error) => toast.error(e.message, { duration: 9000 }),
+    // También si falla a medias: las páginas que sí subieron tienen que verse.
+    onSettled: refreshAll,
   });
 }

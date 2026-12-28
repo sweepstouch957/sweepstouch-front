@@ -5,9 +5,9 @@ import {
   SectionHeader,
 } from '@/components/application-ui/content-shells/store-managment/panel-kit';
 import type { PurchasesResponse } from '@/services/shopping-lists.service';
-import ShoppingBasketOutlinedIcon from '@mui/icons-material/ShoppingBasketOutlined';
-import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
-import { cell, money } from '../shared';
+import { Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { designTable, numCell } from '../customers/table-style';
+import { money } from '../shared';
 
 type TopProduct = PurchasesResponse['topProducts'][number];
 
@@ -15,7 +15,7 @@ const NUMERIC: ReadonlyArray<[label: string, key: keyof TopProduct, isMoney?: bo
   ['Unidades', 'quantity'],
   ['Recibos', 'receipts'],
   ['En oferta', 'matchedReceipts'],
-  ['Ingreso', 'revenue', true],
+  ['Vendido', 'revenue', true],
 ];
 
 /** Productos más comprados según los recibos. Sin recibos no se muestra. */
@@ -24,20 +24,19 @@ export default function TopProductsTable({ products }: { products: TopProduct[] 
   return (
     <PanelCard>
       <SectionHeader
-        icon={<ShoppingBasketOutlinedIcon sx={{ fontSize: 20, color: 'primary.main' }} />}
         title="Productos más comprados"
-        hint="Según recibos"
+        hint="Según los recibos"
       />
       <Box sx={{ overflowX: 'auto' }}>
-        <Table size="small">
+        <Table sx={{ ...designTable, minWidth: 560 }}>
           <TableHead>
             <TableRow>
-              <TableCell sx={cell}>Producto</TableCell>
+              <TableCell scope="col">Producto</TableCell>
               {NUMERIC.map(([label]) => (
                 <TableCell
                   key={label}
-                  sx={cell}
-                  align="right"
+                  scope="col"
+                  sx={numCell}
                 >
                   {label}
                 </TableCell>
@@ -50,19 +49,23 @@ export default function TopProductsTable({ products }: { products: TopProduct[] 
                 key={p.name}
                 hover
               >
-                <TableCell sx={{ ...cell, maxWidth: 280 }}>
-                  <Typography
-                    variant="body2"
-                    noWrap
-                  >
-                    {p.name}
-                  </Typography>
+                <TableCell
+                  component="th"
+                  scope="row"
+                  sx={{
+                    maxWidth: 280,
+                    fontWeight: 600,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {p.name}
                 </TableCell>
                 {NUMERIC.map(([label, key, isMoney]) => (
                   <TableCell
                     key={label}
-                    sx={cell}
-                    align="right"
+                    sx={numCell}
                   >
                     {isMoney ? money(p[key] as number) : p[key]}
                   </TableCell>

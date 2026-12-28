@@ -20,6 +20,9 @@ export const bestRoute = (pathname: string, routes: (string | undefined)[]) =>
     .filter((r): r is string => matchRoute(pathname, r))
     .sort((a, b) => b.length - a.length)[0];
 
+/** Las rutas que cubre una fila del menú: la suya o las de sus pantallas hermanas. */
+export const itemRoutes = (item: MenuItem) => (item.tabs || [item]).map((i) => i.route);
+
 export type NavPage = {
   title: string;
   route: string;
@@ -28,6 +31,8 @@ export type NavPage = {
   /** Sección de la barra ("Producción"). */
   section: string;
   icon?: React.ReactNode;
+  /** Fila del menú que comparte con sus pantallas hermanas ("RCS"); vacío si va sola. */
+  group?: string;
 };
 
 export type NavModule = {
@@ -42,7 +47,9 @@ export function menuModules(menu: MenuItem[]): NavModule[] {
   const out: NavModule[] = [];
   for (const section of menu) {
     for (const mod of section.subMenu || []) {
-      const children = (mod.subMenu || []).filter((c) => c.route);
+      const children = (mod.subMenu || [])
+        .flatMap((c) => (c.tabs ? c.tabs.map((tab) => ({ ...tab, group: c.title })) : [{ ...c, group: undefined }]))
+        .filter((c) => c.route);
       const pages: NavPage[] = children.length
         ? children.map((c) => ({
             title: c.title,
@@ -50,6 +57,7 @@ export function menuModules(menu: MenuItem[]): NavModule[] {
             module: mod.title,
             section: section.title,
             icon: c.icon || mod.icon,
+            group: c.group,
           }))
         : mod.route
           ? [{ title: mod.title, route: mod.route, module: '', section: section.title, icon: mod.icon }]

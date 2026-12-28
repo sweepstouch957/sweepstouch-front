@@ -1,23 +1,20 @@
 'use client';
 
 import AppointmentsList from '@/components/application-ui/scheduling/appointments-list';
-import { Box, Typography, Container } from '@mui/material';
+import { Container } from '@mui/material';
+import React from 'react';
+import { useCustomization } from 'src/hooks/use-customization';
 
-export default function AppointmentsPage() {
-    return (
-        <Container maxWidth="xl" sx={{ py: 4 }}>
-            <Box mb={4}>
-                <Typography variant="h4" fontWeight="bold" gutterBottom>
-                    Agenda y Citas
-                </Typography>
-                <Typography variant="body1" color="text.secondary">
-                    Configura tu horario disponible y gestiona las solicitudes de demostración o citas confirmadas de las tiendas.
-                </Typography>
-            </Box>
-
-            <Box>
-                <AppointmentsList />
-            </Box>
-        </Container>
-    );
+function Page(): React.JSX.Element {
+  const customization = useCustomization();
+  return (
+    <Container
+      maxWidth={customization.stretch ? false : 'xl'}
+      sx={{ pt: { xs: 1, sm: 1.5 }, pb: { xs: 2, sm: 3 } }}
+    >
+      <AppointmentsList />
+    </Container>
+  );
 }
+
+export default Page;

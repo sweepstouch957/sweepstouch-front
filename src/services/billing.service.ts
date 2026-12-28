@@ -215,11 +215,9 @@ export interface ListStorePaymentsResponse {
 
 /* ---------- List invoice payments ---------- */
 
+/** El backend sólo manda `payments`: el total pagado se suma en el front. */
 export interface ListInvoicePaymentsResponse {
   ok: boolean;
-  invoiceId: string;
-  totalPaid: number;
-  count: number;
   payments: StorePayment[];
 }
 export interface StoreReportRow {
@@ -318,9 +316,15 @@ export interface StoreInvoice {
   createdAt: string;
   updatedAt: string;
 
+  /** Sólo en facturas espejo de QuickBooks: id y saldo según QuickBooks. */
+  qboId?: string | null;
+  qboBalance?: number | null;
+  dueDate?: string;
+
   /** Campos calculados solo en /billing/stores/:storeId/balance */
   paid?: number;
   pending?: number;
+  daysOverdue?: number;
 }
 
 export type StorePaymentMethod = 'cash' | 'wire' | 'transfer' | 'card' | 'check' | 'other';
@@ -336,6 +340,8 @@ export interface StorePayment {
   notes?: string;
   fileKey?: string;
   fileUrl?: string;
+  /** Presente cuando el pago vino de QuickBooks. */
+  qboId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

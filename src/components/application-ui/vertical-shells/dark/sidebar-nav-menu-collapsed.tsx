@@ -3,6 +3,7 @@ import React, { FC, useState } from 'react';
 import { RouterLink } from 'src/components/base/router-link';
 import { usePathname } from 'src/hooks/use-pathname';
 import { MenuItem } from 'src/router/menuItem';
+import { bestRoute, itemRoutes, matchRoute } from 'src/router/nav';
 import { ListItemButtonWrapper } from './sidebar-nav-menu-wrappers';
 
 interface NavItemProps {
@@ -12,8 +13,9 @@ interface NavItemProps {
 const NavItem: React.FC<NavItemProps> = ({ item }) => {
   const { icon, route, subMenu } = item;
   const pathname = usePathname();
-  const isActive = route && pathname.includes(route);
-  const isSubMenuActive = subMenu?.some((sub) => sub.route && pathname.includes(sub.route));
+  // "/admin" (Inicio) sólo cuenta exacto: si no, estaría encendido en todo el panel.
+  const isActive = route === '/admin' ? pathname === route : matchRoute(pathname, route);
+  const isSubMenuActive = !!bestRoute(pathname, (subMenu || []).flatMap(itemRoutes));
 
   const [open, setOpen] = useState(isSubMenuActive);
 

@@ -46,7 +46,7 @@ export function useShoppingListActions() {
     mutationFn: (v: { qrCode: string; items?: string[] }) =>
       shoppingListsService.validate(v.qrCode, v.items),
     onSuccess: (d) => {
-      toast.success(`Lista validada · +${d.pointsAwarded} pts acreditados`);
+      toast.success(`Lista validada: el cliente ganó ${d.pointsAwarded} puntos`);
       refresh();
     },
     onError: () => undefined,
@@ -54,19 +54,19 @@ export function useShoppingListActions() {
   const extend = useMutation({
     mutationFn: (qrCode: string) => shoppingListsService.update(qrCode, { extendHours: 24 }),
     onSuccess: () => {
-      toast.success('Vigencia extendida 24 h');
+      toast.success('Listo: la lista tiene 24 horas más');
       refresh();
     },
-    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo extender'),
+    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo dar más tiempo'),
   });
   const setExpiry = useMutation({
     mutationFn: (v: { qrCode: string; expiresAt: string }) =>
       shoppingListsService.update(v.qrCode, { expiresAt: v.expiresAt }),
     onSuccess: () => {
-      toast.success('Vigencia actualizada');
+      toast.success('Fecha de vencimiento guardada');
       refresh();
     },
-    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo cambiar la vigencia'),
+    onError: (e: any) => toast.error(e?.response?.data?.error || 'No se pudo cambiar la fecha de vencimiento'),
   });
   const reopen = useMutation({
     mutationFn: (qrCode: string) => shoppingListsService.update(qrCode, { status: 'pending' }),

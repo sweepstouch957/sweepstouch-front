@@ -8,6 +8,7 @@
  * Contenedor: el único de la carpeta que toca React Query y la navegación.
  */
 import {
+  kitButton,
   PanelCard,
   SectionHeader,
   StatusPill,
@@ -101,7 +102,7 @@ export default function CampaignAutomationCard({
     <PanelCard>
       <SectionHeader
         icon={<AutoAwesomeRoundedIcon sx={{ fontSize: 20, color: 'primary.main' }} />}
-        title="Campaña → lista del cliente"
+        title="Flyers de las campañas"
         hint={
           <Stack
             direction="row"
@@ -152,7 +153,7 @@ export default function CampaignAutomationCard({
           >
             Al agendar una campaña, la IA lee los productos y el banner de su arte (o del circular
             de la tienda si no tiene arte) y los suma a la lista con los precios del día de la
-            campaña. Ese día la lista muestra SOLO ese flyer; el anterior deja de verse.
+            campaña. Ese día la lista muestra sólo ese flyer; el anterior deja de verse.
           </Typography>
           <Stack
             direction="row"
@@ -162,9 +163,9 @@ export default function CampaignAutomationCard({
           >
             {upcomingCount > 0 && (
               <Button
-                variant="text"
                 startIcon={<EventRoundedIcon />}
                 onClick={onOpenUpcoming}
+                sx={kitButton.outline}
               >
                 {upcomingCount} próximo{upcomingCount !== 1 ? 's' : ''}
               </Button>
@@ -172,7 +173,7 @@ export default function CampaignAutomationCard({
             <Button
               component={NextLink}
               href={`/admin/management/stores/edit/${storeId}?tag=campaigns&action=create`}
-              variant="contained"
+              sx={kitButton.primary}
             >
               Agendar campaña
             </Button>
@@ -199,10 +200,10 @@ export default function CampaignAutomationCard({
               )}`}
               actions={
                 <Button
-                  variant="outlined"
                   onClick={() =>
                     onPreview(liveFlyer.fileUrl, liveFlyer.title || 'Flyer de campaña')
                   }
+                  sx={kitButton.outline}
                 >
                   Ver flyer
                 </Button>
@@ -225,7 +226,7 @@ export default function CampaignAutomationCard({
               help={
                 job.data
                   ? 'Si faltó algún producto, se puede volver a leer a mano: sólo suma los que no están.'
-                  : 'Esta campaña se agendó antes de la automatización: carga sus productos a mano.'
+                  : 'Esta campaña se agendó antes de que esto fuera automático: carga sus productos a mano.'
               }
               actions={
                 <>
@@ -240,9 +241,9 @@ export default function CampaignAutomationCard({
                     </Button>
                   )}
                   <Button
-                    variant="outlined"
                     disabled={readByHand.isPending || busy}
                     onClick={() => setAskOpen(true)}
+                    sx={kitButton.outline}
                   >
                     {readByHand.isPending
                       ? 'Leyendo la imagen…'

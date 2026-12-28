@@ -27,17 +27,17 @@ export function usePreRcsPreview(storeId: string, storeSlug: string) {
     onSuccess: ({ customer, url }) => {
       window.open(url, '_blank', 'noopener,noreferrer');
       toast.success(
-        `Vista previa abierta como ${customer.firstName || customer.phoneNumber || 'cliente'}`
+        `Lista abierta como ${customer.firstName || customer.phoneNumber || 'cliente'}`
       );
     },
     onError: (err: any) => {
       if (err instanceof NoCustomerError) {
         toast.error(
-          'Esta tienda todavía no tiene clientes: no hay a nombre de quién abrir la vista previa.'
+          'Esta tienda todavía no tiene clientes: no hay a nombre de quién abrir la lista.'
         );
         return;
       }
-      toast.error(err?.response?.data?.error || 'No se pudo abrir la vista previa del Pre-RCS');
+      toast.error(err?.response?.data?.error || 'No se pudo abrir la lista como cliente');
     },
   });
 }

@@ -7,7 +7,7 @@ import { isFlyer } from '../domain/circulars';
 import { productCount } from '../hooks';
 import { circularLabel, fmtDate } from '../shared';
 
-/** Una columna del comparativo: qué rige ese día, fechas, productos y tipo. */
+/** Una columna del comparativo: qué manda ese día, fechas, productos y tipo. */
 function CompareColumn({
   circular: c,
   tag,
@@ -24,31 +24,24 @@ function CompareColumn({
       sx={{
         flex: 1,
         minWidth: 0,
-        p: 1.5,
-        borderRadius: 2,
+        px: 1.75,
+        py: 1.5,
+        borderRadius: '14px',
         border: '1px solid',
         borderColor: 'divider',
       }}
     >
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        fontWeight={600}
-      >
+      <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: 'text.secondary' }}>
         {tag}
       </Typography>
       <Typography
-        variant="subtitle2"
-        fontWeight={800}
         noWrap
+        sx={{ fontSize: 14, fontWeight: 700 }}
       >
-        {c ? circularLabel(c, storeSlug, storeName) : 'Nada vigente hoy'}
+        {c ? circularLabel(c, storeSlug, storeName) : 'Nada hoy'}
       </Typography>
       {c && (
-        <Typography
-          variant="body2"
-          color="text.secondary"
-        >
+        <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
           {fmtDate(c.startDate)} → {fmtDate(c.endDate)} · {productCount(c)} productos ·{' '}
           {isFlyer(c) ? 'flyer de campaña' : 'circular semanal'}
         </Typography>

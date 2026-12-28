@@ -40,14 +40,14 @@ export default function AddProductDialog({
       maxWidth="xs"
       fullWidth
     >
-      <DialogTitle fontWeight={800}>Agregar producto</DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>Agregar producto</DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"
           color="text.secondary"
           sx={{ mb: 2 }}
         >
-          Sale junto con los demás el {dayLabel}. La foto se pone después con “Corregir”.
+          Sale junto con los demás el {dayLabel}. La foto se pone después, tocando el producto.
         </Typography>
         <Stack
           component="form"

@@ -40,7 +40,7 @@ export function ChoiceDialog({
       maxWidth="xs"
       fullWidth
     >
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 15, fontWeight: 700 }}>
         <AutoAwesomeOutlinedIcon
           color="primary"
           fontSize="small"

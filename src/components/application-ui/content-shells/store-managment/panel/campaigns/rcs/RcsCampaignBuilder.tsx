@@ -6,7 +6,8 @@
  * La lógica vive fuera de acá:
  *  - rcs-domain.ts       → tipos + armado puro del content v2 (testeable)
  *  - use-rcs-builder.ts  → estado del editor + validación por paso
- *  - use-rcs-submit.ts   → envío (prueba inmediata / campaña programada)
+ *  - use-rcs-submit.ts   → envío (inmediato / campaña programada), avisos y refresco
+ *  - RcsSendConfirmDialog → confirmación (distingue prueba de envío real)
  *  - Step*.tsx           → cada paso del wizard
  *  - PhonePreview.tsx    → vista previa en vivo estilo Google Messages
  */
@@ -14,13 +15,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Snackbar,
   Stack,
   Step,
   StepButton,
@@ -28,9 +22,11 @@ import {
   Stepper,
   Typography,
 } from '@mui/material';
+import toast from 'react-hot-toast';
+import { kitButton, PanelCard, StatusPill } from '../../../panel-kit';
 import PendingList from './PendingList';
 import PhonePreview from './PhonePreview';
-import { MSG_TYPE_INFO } from './rcs-domain';
+import RcsSendConfirmDialog from './RcsSendConfirmDialog';
 import StepAudience from './StepAudience';
 import StepButtons from './StepButtons';
 import StepMessage from './StepMessage';
@@ -67,7 +63,7 @@ export default function RcsCampaignBuilder({
     <StepMessage
       key={0}
       b={b}
-      onCapError={(msg) => submit.setSnack({ open: true, msg, sev: 'error' })}
+      onCapError={(msg) => toast.error(msg)}
     />,
     <StepButtons
       key={1}
@@ -88,31 +84,34 @@ export default function RcsCampaignBuilder({
     return (
       <Stack
         direction="row"
-        spacing={1.5}
+        flexWrap="wrap"
+        gap={1.25}
         mt={2}
       >
         {step > 0 && (
           <Button
-            color="secondary"
             onClick={() => b.setActiveStep(step - 1)}
+            sx={kitButton.outline}
           >
             Atrás
           </Button>
         )}
         {isLast ? (
           <Button
-            variant="contained"
-            color="primary"
             disabled={submit.mutation.isPending}
             onClick={submit.requestSend}
+            sx={kitButton.primary}
           >
-            {b.isTest ? 'Enviar prueba ahora' : 'Crear campaña RCS'}
+            {b.isTest
+              ? 'Enviar prueba ahora'
+              : b.sendsNow
+                ? `Enviar ahora a ${b.audienceCount.toLocaleString()} clientes`
+                : 'Crear campaña RCS'}
           </Button>
         ) : (
           <Button
-            variant="contained"
-            color="primary"
             onClick={() => b.tryAdvance(step)}
+            sx={kitButton.primary}
           >
             Continuar
           </Button>
@@ -123,54 +122,45 @@ export default function RcsCampaignBuilder({
 
   return (
     <Box>
-      {/* Header */}
-      <Card
-        variant="outlined"
-        sx={{ p: 2.5, mb: 2.5 }}
+      {/* El título ("Nueva campaña RCS") lo pone el marco de la sección: acá sólo va de
+          parte de quién sale y a cuántos clientes puede llegar. */}
+      <PanelCard
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 1.5,
+          px: 2.25,
+          py: 1.5,
+          mb: 2,
+        }}
       >
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={2}
-          flexWrap="wrap"
+        <Typography sx={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, color: 'text.secondary' }}>
+          Sale a nombre de «sweepstouch», el remitente verificado por Google.
+        </Typography>
+        <StatusPill
+          label={`Base: ${totalAudience.toLocaleString()} clientes`}
+          tone="neutral"
+        />
+      </PanelCard>
+
+      {submit.storeInactive && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
         >
-          <Box
-            flex={1}
-            minWidth={220}
-          >
-            <Typography
-              variant="h6"
-              fontWeight={800}
-            >
-              Editor RCS
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-            >
-              Sender «sweepstouch» (agente Google verificado) · {storeName}
-            </Typography>
-          </Box>
-          <Chip
-            variant="outlined"
-            color="primary"
-            label={`Base: ${totalAudience.toLocaleString()} clientes`}
-            sx={{ fontWeight: 600 }}
-          />
-        </Stack>
-      </Card>
+          La tienda está inactiva: no se le pueden enviar ni agendar campañas.
+        </Alert>
+      )}
 
       <Box
         display="grid"
         gridTemplateColumns={{ xs: '1fr', md: '1fr 340px' }}
-        gap={2.5}
+        gap={2}
         alignItems="start"
       >
         {/* Wizard */}
-        <Card
-          variant="outlined"
-          sx={{ p: { xs: 2, sm: 2.5 } }}
-        >
+        <PanelCard sx={{ p: { xs: 2, sm: 2.25 }, overflow: 'visible' }}>
           <Stepper
             activeStep={b.activeStep}
             orientation="vertical"
@@ -195,7 +185,7 @@ export default function RcsCampaignBuilder({
                       </Typography>
                     }
                   >
-                    <Typography fontWeight={700}>{titleLabel}</Typography>
+                    <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{titleLabel}</Typography>
                   </StepButton>
                   <StepContent>
                     {stepBodies[step]}
@@ -208,68 +198,20 @@ export default function RcsCampaignBuilder({
               );
             })}
           </Stepper>
-        </Card>
+        </PanelCard>
 
         {/* Preview */}
         <PhonePreview b={b} />
       </Box>
 
-      {/* Confirmación */}
-      <Dialog
+      <RcsSendConfirmDialog
+        b={b}
         open={submit.confirmOpen}
+        storeName={storeName}
+        loading={submit.mutation.isPending}
+        onConfirm={() => submit.mutation.mutate()}
         onClose={() => submit.setConfirmOpen(false)}
-      >
-        <DialogTitle>{b.isTest ? 'Enviar prueba RCS ahora' : 'Confirmar campaña RCS'}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {b.isTest ? 'Prueba' : `«${b.title}»`} — mensaje <b>{MSG_TYPE_INFO[b.msgType].label}</b>
-            {b.msgType === 'CAROUSEL' ? ` de ${b.cards.length} cards` : ''} para{' '}
-            <b>
-              {b.audMode === 'numbers'
-                ? `${b.parsedNumbers.length} número${
-                    b.parsedNumbers.length === 1 ? '' : 's'
-                  } de prueba`
-                : `${b.audienceCount.toLocaleString()} clientes`}
-            </b>{' '}
-            de {storeName}.
-            <br />
-            {b.isTest
-              ? 'Se envía AHORA MISMO por el canal RCS.'
-              : `Programada para: ${b.startDate.toLocaleString()}.`}{' '}
-            Sender: sweepstouch.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            color="secondary"
-            onClick={() => submit.setConfirmOpen(false)}
-          >
-            Cancelar
-          </Button>
-          <Button
-            variant="contained"
-            disabled={submit.mutation.isPending}
-            onClick={() => submit.mutation.mutate()}
-          >
-            {submit.mutation.isPending ? (b.isTest ? 'Enviando…' : 'Creando…') : 'Confirmar'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Snackbar
-        open={submit.snack.open}
-        autoHideDuration={5000}
-        onClose={() => submit.setSnack((s) => ({ ...s, open: false }))}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert
-          severity={submit.snack.sev}
-          variant="filled"
-          onClose={() => submit.setSnack((s) => ({ ...s, open: false }))}
-        >
-          {submit.snack.msg}
-        </Alert>
-      </Snackbar>
+      />
     </Box>
   );
 }

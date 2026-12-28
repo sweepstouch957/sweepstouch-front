@@ -1,6 +1,6 @@
 'use client';
 
-/** Confirmación de "Publicar ahora" (grupo o producto) y de "Que no salga". */
+/** Confirmación de «Sacarlos hoy» (grupo o producto) y de «No sacar este producto». */
 import {
   Button,
   Dialog,
@@ -51,7 +51,9 @@ export default function ConfirmDialog({
       maxWidth="xs"
       fullWidth
     >
-      <DialogTitle>{cancel ? '¿Que no salga?' : '¿Publicar ahora?'}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>
+        {cancel ? '¿Que no salga?' : confirm?.kind === 'group' ? '¿Sacarlos hoy?' : '¿Sacarlo hoy?'}
+      </DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"
@@ -73,7 +75,7 @@ export default function ConfirmDialog({
           disabled={pending}
           onClick={() => confirm && onConfirm(confirm)}
         >
-          {pending ? 'Un momento…' : cancel ? 'Sí, que no salga' : 'Sí, publicar'}
+          {pending ? 'Un momento…' : cancel ? 'Sí, que no salga' : 'Sí, sacar hoy'}
         </Button>
       </DialogActions>
     </Dialog>

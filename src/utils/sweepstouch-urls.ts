@@ -50,6 +50,15 @@ export function linktreeUrl(slug?: string | null): string {
   return slug ? `${LINKTREE_ORIGIN}/?slug=${encodeURIComponent(slug)}` : '';
 }
 
+/**
+ * QR del póster: teléfono + código → registro en la tienda → Mi cuenta (/me). El slug va en
+ * la ruta y no en `?slug=`: el linktree cambia ese parámetro en tiendas con linktree
+ * compartido y el registro caería en la otra sucursal.
+ */
+export function posterUrl(slug?: string | null): string {
+  return slug ? `${LINKTREE_ORIGIN}/poster/${encodeURIComponent(slug)}` : '';
+}
+
 /** Opt-in público de la tienda (QR impreso, tablet). */
 export function optinUrl(slug?: string | null): string {
   return slug ? `${OPTIN_ORIGIN}/?slug=${encodeURIComponent(slug)}` : '';

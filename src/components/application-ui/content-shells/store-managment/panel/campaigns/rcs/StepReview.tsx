@@ -12,6 +12,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { nyTime } from '../form/nyTime';
 import { MSG_TYPE_INFO } from './rcs-domain';
 import type { RcsBuilderApi } from './use-rcs-builder';
 
@@ -129,8 +130,9 @@ export default function StepReview({ b }: { b: RcsBuilderApi }) {
           variant="caption"
           display="block"
         >
-          • {b.isTest ? 'Se envía AHORA MISMO' : `Programada: ${b.startDate.toLocaleString()}`} ·
-          Sender: sweepstouch
+          •{' '}
+          {b.sendsNow ? 'Se envía AHORA MISMO' : `Programada: ${nyTime(b.startDate)} (hora NY)`} ·
+          Remitente: sweepstouch
         </Typography>
       </Card>
     </>

@@ -5,6 +5,7 @@
  * (extraer) o con productos (pasarlos al catálogo + secundarias en "Más acciones").
  */
 import { Button, Stack, Typography } from '@mui/material';
+import { kitButton } from '../../../panel-kit';
 import { MoreMenu } from '../panelUi';
 import AmountSelect from './AmountSelect';
 
@@ -12,6 +13,7 @@ export default function CircularActions({
   hasFile,
   productCount,
   busy,
+  robotsBusy,
   extracting,
   adding,
   loading,
@@ -25,6 +27,8 @@ export default function CircularActions({
   hasFile: boolean;
   productCount: number;
   busy: boolean;
+  /** Los robots ya están trabajando sobre este circular (lectura en segundo plano). */
+  robotsBusy: boolean;
   extracting: boolean;
   adding: boolean;
   loading: boolean;
@@ -41,8 +45,8 @@ export default function CircularActions({
         variant="body2"
         color="text.secondary"
       >
-        Adjunta el PDF o la imagen del circular (paso 2, «Subir el circular») para poder cargar sus
-        productos.
+        Este circular todavía no tiene archivo: súbelo arriba con sus mismas fechas para cargar
+        sus productos.
       </Typography>
     );
   }
@@ -60,7 +64,7 @@ export default function CircularActions({
           color="text.secondary"
           sx={{ maxWidth: 520 }}
         >
-          Pasa estos productos al catálogo para que los vea el cliente. Las imágenes quedan sin
+          Pasa estos productos a la lista para que los vea el cliente. Las fotos quedan sin
           fondo y livianas.
         </Typography>
         <Stack
@@ -70,11 +74,11 @@ export default function CircularActions({
           sx={{ flexShrink: 0 }}
         >
           <Button
-            variant="contained"
             disabled={busy || loading}
             onClick={onLoadCatalog}
+            sx={kitButton.primary}
           >
-            {loading ? 'Cargando…' : 'Cargar al catálogo'}
+            {loading ? 'Pasando…' : 'Pasar a la lista'}
           </Button>
           <MoreMenu
             items={[
@@ -85,7 +89,7 @@ export default function CircularActions({
                 onClick: onAddMissing,
               },
               {
-                label: 'Volver a extraer',
+                label: 'Volver a leer',
                 hint: 'Reemplaza los productos de este circular por una lectura nueva. Pide confirmación.',
                 disabled: busy,
                 danger: true,
@@ -109,7 +113,9 @@ export default function CircularActions({
         color="text.secondary"
         sx={{ flex: 1 }}
       >
-        Todavía no tiene productos. Empieza por los de foto grande y después suma los chicos.
+        {robotsBusy
+          ? 'La IA está leyendo este circular: los productos van apareciendo solos. El avance se ve en Ajustes → Avanzado.'
+          : 'Todavía no tiene productos. Empieza por los de foto grande y después suma los chicos.'}
       </Typography>
       <AmountSelect
         value={max}
@@ -118,11 +124,11 @@ export default function CircularActions({
         sx={{ width: { xs: '100%', sm: 190 } }}
       />
       <Button
-        variant="contained"
         disabled={busy}
         onClick={onExtract}
+        sx={kitButton.primary}
       >
-        {extracting ? 'Extrayendo…' : 'Extraer productos'}
+        {extracting || robotsBusy ? 'Leyendo…' : 'Leer productos'}
       </Button>
     </Stack>
   );

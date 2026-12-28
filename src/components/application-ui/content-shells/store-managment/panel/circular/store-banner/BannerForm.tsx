@@ -7,6 +7,7 @@
 import type { StoreBanner } from '@/services/circular';
 import { Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { Controller, useForm, useWatch, type Control, type UseFormRegister } from 'react-hook-form';
+import { kitButton } from '../../../panel-kit';
 import { validRange } from '../domain/dates';
 import BannerImagePicker from './BannerImagePicker';
 import { bannerDefaults, blockSx, type BannerValues } from './utils';
@@ -166,9 +167,8 @@ function SubmitBar({
   return (
     <Button
       type="submit"
-      variant="contained"
       disabled={!canSave}
-      sx={{ alignSelf: { xs: 'stretch', sm: 'flex-end' } }}
+      sx={{ ...kitButton.primary, alignSelf: { xs: 'stretch', sm: 'flex-end' } }}
     >
       {saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Guardar banner'}
     </Button>

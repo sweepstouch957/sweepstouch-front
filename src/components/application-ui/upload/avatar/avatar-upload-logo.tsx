@@ -10,12 +10,17 @@ interface AvatarUploadLogoProps {
   onSelect?: (file: File | null, previewUrl?: string) => void;
   label?: string;
   initialUrl?: string;
+  /** Sólo imágenes. Sin esto también entra `.mp4`, que algunos formularios usan. */
+  imagesOnly?: boolean;
 }
+
+const IMAGE_EXTENSIONS = ['.jpeg', '.jpg', '.png'];
 
 const AvatarUploadLogo = ({
   onSelect,
   label = 'Company logo',
   initialUrl = '',
+  imagesOnly = false,
 }: AvatarUploadLogoProps) => {
   const [avatar, setAvatar] = useState<string>(initialUrl);
   const [loading, setLoading] = useState<boolean>(false);
@@ -35,8 +40,9 @@ const AvatarUploadLogo = ({
         setLoading(false);
         if (onSelect) onSelect(file, url); // Notifica a quien lo use
       } else {
+        // Archivo rechazado: no cambió nada, así que no se avisa. `onSelect(null)`
+        // queda sólo para cuando el usuario quita la imagen.
         setLoading(false);
-        if (onSelect) onSelect(null, '');
       }
     },
     [onSelect]
@@ -44,7 +50,9 @@ const AvatarUploadLogo = ({
 
   const { getRootProps, getInputProps } = useDropzone({
     onDrop,
-    accept: { 'image/*': ['.jpeg', '.jpg', '.png', ".mp4"] } as DropzoneOptions['accept'],
+    accept: {
+      'image/*': imagesOnly ? IMAGE_EXTENSIONS : [...IMAGE_EXTENSIONS, '.mp4'],
+    } as DropzoneOptions['accept'],
     maxFiles: 1,
   });
 
@@ -95,7 +103,7 @@ const AvatarUploadLogo = ({
               cursor: 'pointer',
             },
           }}
-          alt="Avatar Preview"
+          alt="Vista previa"
         >
           {!avatar && loading ? (
             <CircularProgress size={34} />
@@ -117,6 +125,7 @@ const AvatarUploadLogo = ({
                 startIcon={<DeleteOutlineRounded fontSize="inherit" />}
                 size="small"
                 sx={{ color: 'error.main' }}
+                aria-label="Quitar imagen"
                 onClick={removeImage}
               />
               <Button
@@ -126,7 +135,7 @@ const AvatarUploadLogo = ({
                 {...getRootProps()}
                 disabled={loading}
               >
-                {loading ? 'Please wait...' : 'Change ' + label}
+                {loading ? 'Espera…' : 'Cambiar'}
               </Button>
             </Stack>
           ) : (
@@ -139,7 +148,7 @@ const AvatarUploadLogo = ({
               disabled={loading}
               sx={{ px: loading && 0 }}
             >
-              {loading ? 'Please wait...' : 'Upload'}
+              {loading ? 'Espera…' : 'Subir'}
             </Button>
           )}
           <Typography
@@ -147,7 +156,7 @@ const AvatarUploadLogo = ({
             color="text.secondary"
             sx={{ mt: 0.5 }}
           >
-            Accepted files:{' '}
+            Archivos aceptados:{' '}
             <Typography
               color="text.primary"
               fontWeight={500}
@@ -173,12 +182,6 @@ const AvatarUploadLogo = ({
             </Typography>
             .
           </Typography>
-          res 671x602{' '}
-          <Typography
-            color="text.primary"
-            fontWeight={500}
-            component="span"
-          ></Typography>
         </Box>
       </Stack>
     </FormControl>

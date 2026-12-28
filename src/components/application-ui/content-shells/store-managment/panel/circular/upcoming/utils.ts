@@ -19,6 +19,17 @@ export type Confirm =
  *  arte de campaña → "Recortar flyer"; circular semanal → "Recortar circular". */
 export type EditorTarget = { product: StoreProduct; flyerUrl: string; fromCampaign: boolean };
 
+/** Corrección hecha en la card: nombre, marca y tamaño van a la ficha; precio y regular, a
+ *  lo que VA a salir. `revert` devuelve el campo a lo guardado si el servidor la rechaza. */
+export type UpcomingPatch = {
+  name?: string;
+  brand?: string;
+  size?: string;
+  price?: string;
+  originalPrice?: string;
+};
+export type UpcomingPatchFn = (id: string, body: UpcomingPatch, revert?: () => void) => void;
+
 /** Lo que se escribe al agregar un producto a mano a un grupo. */
 export type NewUpcomingProduct = {
   name: string;
@@ -76,3 +87,40 @@ export const bannerRange = (b: UpcomingBanner) =>
 /** Título legible del origen del grupo (campaña o circular). */
 export const originLabel = (c: NonNullable<UpcomingGroup['circular']>) =>
   c.fromCampaign ? `Campaña · ${c.title.replace(/^Campaña:\s*/, '')}` : c.title || 'Circular';
+
+/** "Sale mañana · jueves 24 de diciembre". */
+export const saleTitle = (day: string) => `Sale ${relDay(day)} · ${fmtDay(day).replace(',', '')}`;
+
+/** De dónde vienen los productos del grupo, en una frase: "del flyer de la campaña «Ofertas»". */
+export function originPhrase(c: UpcomingGroup['circular']) {
+  if (!c) return '';
+  if (!c.fromCampaign) return 'del circular';
+  const title = c.title.replace(/^Campaña:\s*/, '').trim();
+  return title ? `del flyer de la campaña «${title}»` : 'del flyer de la campaña';
+}
+
+/** "$4.99/lb" → monto "$4.99" y unidad "lb"; "2/$5" no tiene unidad (la barra es del combo). */
+const priceParts = (price = '') => {
+  const [amount, unit = ''] = price.replace(/\s+/g, '').toLowerCase().split(/\/(?=[a-z])/);
+  return { amount, unit };
+};
+
+/** Mismo precio aunque a uno le falte la unidad: "$4.99" y "$4.99/lb" no son un cambio. */
+function samePrice(a?: string, b?: string) {
+  const x = priceParts(a);
+  const y = priceParts(b);
+  return x.amount === y.amount && (!x.unit || !y.unit || x.unit === y.unit);
+}
+
+/** Qué le pasa al producto ese día: entra nuevo, cambia de precio o sigue como está. */
+export type UpcomingKind = 'new' | 'price' | 'same';
+export function upcomingKind(p: StoreProduct): UpcomingKind {
+  if (p.pending?.isNew) return 'new';
+  return p.price && !samePrice(p.price, p.pending?.price) ? 'price' : 'same';
+}
+
+export const KIND_LABEL: Record<UpcomingKind, string> = {
+  new: 'Nuevo',
+  price: 'Cambia de precio',
+  same: 'Ya está en la lista',
+};

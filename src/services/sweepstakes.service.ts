@@ -886,6 +886,7 @@ export interface ReferralRewardItem {
   status: 'pending' | 'redeemed' | 'cancelled';
   mmsStatus?: 'sent' | 'failed' | 'skipped';
   createdAt: string;
+  expiresAt?: string;
   redeemedAt?: string;
 }
 

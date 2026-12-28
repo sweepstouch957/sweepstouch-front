@@ -17,7 +17,7 @@ export function useFlyerOnly(storeId: string, storeSlug: string) {
       toast.success(
         d.flyerOnly
           ? `Sólo flyer: ${d.hidden || 0} del circular ocultados${
-              dropped ? ` · ${dropped} quitados de Próximos` : ''
+              dropped ? ` · ${dropped} quitados de «Próximo»` : ''
             }`
           : 'Circular + flyer: el circular vigente vuelve a cargar',
         { duration: 8000 }
