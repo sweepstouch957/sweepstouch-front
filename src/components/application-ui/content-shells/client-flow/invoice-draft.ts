@@ -11,27 +11,27 @@ export function invoiceDraftDefaults(deal: Deal): Billing {
 }
 
 export function invoiceDraftTotals(deal: Deal) {
-  const cents = (amount: number) => Math.round((amount + Number.EPSILON) * 100);
+  const cents = (amount: number) => (BigInt(Math.round(amount * 10000)) + BigInt(50)) / BigInt(100);
   const items = deal.items.map((item) => {
     const qty =
       deal.billing.useInstalled && deal.installed
         ? deal.installation.items.find((row) => row.id === item.id)?.installed ?? item.qty
         : item.qty;
     const unitPrice = price(item);
-    return { ...item, qty, unitPrice, amount: cents(qty * unitPrice) / 100 };
+    const line = (BigInt(qty) * BigInt(Math.round(unitPrice * 10000)) + BigInt(50)) / BigInt(100);
+    return { ...item, qty, unitPrice, amount: Number(line) / 100 };
   });
-  const equipment = items.reduce((sum, item) => sum + cents(item.amount), 0);
-  const discount =
-    deal.discountUntil && deal.discountUntil >= date()
-      ? Math.min(equipment, cents(deal.discount))
-      : 0;
-  const week = deal.billing.week ? cents(effectiveFee(deal, 'weekly')) : 0;
+  const equipment = items.reduce((sum, item) => sum + cents(item.amount), BigInt(0));
+  let discount =
+    deal.discountUntil && deal.discountUntil >= date() ? cents(deal.discount) : BigInt(0);
+  if (discount > equipment) discount = equipment;
+  const week = deal.billing.week ? cents(effectiveFee(deal, 'weekly')) : BigInt(0);
   return {
     items,
-    week: week / 100,
-    subtotal: (equipment + week) / 100,
-    discount: discount / 100,
-    total: (equipment - discount + week) / 100,
+    week: Number(week) / 100,
+    subtotal: Number(equipment + week) / 100,
+    discount: Number(discount) / 100,
+    total: Number(equipment - discount + week) / 100,
   };
 }
 

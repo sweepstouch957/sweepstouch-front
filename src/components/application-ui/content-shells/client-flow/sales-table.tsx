@@ -17,6 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { EmptyBlock, PanelCard, StatusPill } from '../store-managment/panel-kit';
+import DateRangeFilter from './date-range-filter';
 import { AREAS, Deal, money, status, STEPS, total } from './model';
 
 type Props = {
@@ -27,6 +28,10 @@ type Props = {
   area: string;
   query: string;
   filter: string;
+  from: string;
+  to: string;
+  totalCount: number;
+  onDates: (from: string, to: string) => void;
   onArea: (value: string) => void;
   onQuery: (value: string) => void;
   onFilter: (value: string) => void;
@@ -47,6 +52,10 @@ export default function SalesTable({
   area,
   query,
   filter,
+  from,
+  to,
+  totalCount,
+  onDates,
   onArea,
   onQuery,
   onFilter,
@@ -103,7 +112,7 @@ export default function SalesTable({
           </Typography>
           <Chip
             size="small"
-            label={rows.length}
+            label={totalCount}
           />
         </Stack>
         <TextField
@@ -111,7 +120,7 @@ export default function SalesTable({
           size="small"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
-          inputProps={{ 'aria-label': 'Buscar tienda o número' }}
+          inputProps={{ 'aria-label': 'Buscar tienda o número', maxLength: 100 }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -151,6 +160,13 @@ export default function SalesTable({
           </TextField>
         )}
       </Stack>
+      <Box sx={{ px: { xs: 2, md: 2.6 }, pb: 2 }}>
+        <DateRangeFilter
+          from={from}
+          to={to}
+          onChange={onDates}
+        />
+      </Box>
       {filter !== 'Todos' && (
         <Box sx={{ px: 2.6, pb: 1.2 }}>
           <Chip

@@ -15,17 +15,13 @@ import {
   LinearProgress,
   Snackbar,
   Stack,
-  TablePagination,
   Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
-import ActivityTable from './activity-table';
-import CampaignReport from './campaign-report';
 import DealDetail from './deal-detail';
 import { OnboardingContext } from './onboarding-context';
-import { SalesHero, SalesNavigation } from './sales-header';
-import SalesMetrics from './sales-metrics';
-import SalesTable from './sales-table';
+import { SalesNavigation } from './sales-header';
+import SalesList, { type SalesUi } from './sales-list';
 import { useOnboarding } from './use-onboarding';
 
 const tabForStep = (step: number) =>
@@ -41,13 +37,15 @@ const tabForStep = (step: number) =>
             ? 'Campaña'
             : 'Ficha técnica';
 export default function ClientFlowLive() {
-  const [ui, setUi] = useState({
+  const [ui, setUi] = useState<SalesUi>({
     page: 0,
     query: '',
     area: 'Todos',
     filter: 'Todos',
     view: 'Cotizaciones',
     tab: 'Propuesta',
+    from: '',
+    to: '',
   });
   const [discard, setDiscard] = useState(false);
   const h = useOnboarding(ui);
@@ -58,7 +56,17 @@ export default function ClientFlowLive() {
   }, []);
   async function changeView(view: string) {
     if (await h.open(null))
-      setUi({ ...ui, view, page: 0, query: '', area: 'Todos', filter: 'Todos', tab: 'Propuesta' });
+      setUi({
+        ...ui,
+        view,
+        page: 0,
+        query: '',
+        area: 'Todos',
+        filter: 'Todos',
+        tab: 'Propuesta',
+        from: '',
+        to: '',
+      });
   }
   async function open(id: string, tab = 'Propuesta') {
     if (await h.open(id)) setUi({ ...ui, tab });
@@ -82,13 +90,8 @@ export default function ClientFlowLive() {
     linkStore: h.linkStore,
     createStore: h.createStore,
     publishPrices: h.publishPrices,
+    generateInvoice: h.generateInvoice,
   };
-  const listLoading =
-    ui.view === 'Historial'
-      ? h.activityLoading
-      : ui.view === 'Reporte de campañas'
-        ? h.reportLoading
-        : h.loading;
   return (
     <OnboardingContext.Provider value={context}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -152,7 +155,9 @@ export default function ClientFlowLive() {
                         ? 'clientes'
                         : ui.view === 'Historial'
                           ? 'actividad'
-                          : 'reportes'}
+                          : ui.view === 'Facturas'
+                            ? 'facturas'
+                            : 'reportes'}
                   </Button>
                   <Chip
                     size="small"
@@ -232,77 +237,12 @@ export default function ClientFlowLive() {
                 )}
               </>
             ) : (
-              <>
-                <SalesHero
-                  view={ui.view}
-                  onCreate={() => {
-                    setUi({ ...ui, view: 'Cotizaciones', tab: 'Propuesta', page: 0 });
-                    void h.create();
-                  }}
-                  disabled={h.busy}
-                />
-                {ui.view === 'Cotizaciones' && (
-                  <SalesMetrics
-                    deals={h.records}
-                    summary={h.summary?.states}
-                    filter={ui.filter}
-                    onFilter={(filter) => setUi({ ...ui, filter, page: 0 })}
-                  />
-                )}
-                {listLoading ? (
-                  <Stack
-                    alignItems="center"
-                    sx={{ py: 5 }}
-                  >
-                    <CircularProgress />
-                    <Typography
-                      variant="body2"
-                      sx={{ mt: 1 }}
-                    >
-                      Cargando información…
-                    </Typography>
-                  </Stack>
-                ) : ui.view === 'Reporte de campañas' ? (
-                  <CampaignReport
-                    deals={h.reports}
-                    onSelect={(deal) =>
-                      void open(deal.id, deal.step >= 6 ? 'Campaña' : 'Audiencia')
-                    }
-                  />
-                ) : ui.view === 'Historial' ? (
-                  <ActivityTable
-                    rows={h.activity?.data || []}
-                    query={ui.query}
-                    onQuery={(query) => setUi({ ...ui, query, page: 0 })}
-                    onSelect={(id) => void open(id, 'Historial')}
-                  />
-                ) : (
-                  <SalesTable
-                    deals={h.records}
-                    allDeals={h.records}
-                    areaCounts={h.summary?.areas}
-                    view={ui.view}
-                    area={ui.area}
-                    query={ui.query}
-                    filter={ui.filter}
-                    onArea={(area) => setUi({ ...ui, area, page: 0 })}
-                    onQuery={(query) => setUi({ ...ui, query, page: 0 })}
-                    onFilter={(filter) => setUi({ ...ui, filter, page: 0 })}
-                    onSelect={(deal) => void open(deal.id)}
-                  />
-                )}
-                {ui.view !== 'Reporte de campañas' && (
-                  <TablePagination
-                    component="div"
-                    count={ui.view === 'Historial' ? h.activity?.total || 0 : h.total}
-                    page={ui.page}
-                    rowsPerPage={25}
-                    rowsPerPageOptions={[25]}
-                    onPageChange={(_, page) => setUi({ ...ui, page })}
-                    labelRowsPerPage="Filas"
-                  />
-                )}
-              </>
+              <SalesList
+                ui={ui}
+                h={h}
+                setUi={setUi}
+                open={open}
+              />
             )}
           </Stack>
         </Container>

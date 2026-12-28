@@ -6,7 +6,7 @@ import type {
   OnboardingFileKind,
 } from '@/services/onboarding.service';
 import { createContext, useContext } from 'react';
-import type { Deal } from './model';
+import type { Billing, Deal } from './model';
 
 export type OnboardingActions = {
   record: Deal | null;
@@ -23,6 +23,7 @@ export type OnboardingActions = {
   linkStore: (id: string) => Promise<void>;
   createStore: (ownerId: string) => Promise<void>;
   publishPrices: () => Promise<void>;
+  generateInvoice: (billing: Billing, requestId: string) => Promise<boolean>;
 };
 export const OnboardingContext = createContext<OnboardingActions | null>(null);
 export const useOnboardingActions = () => useContext(OnboardingContext);

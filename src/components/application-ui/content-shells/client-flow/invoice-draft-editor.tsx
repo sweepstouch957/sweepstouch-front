@@ -1,30 +1,31 @@
 import { Alert, Button, Checkbox, FormControlLabel, Stack } from '@mui/material';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import DocumentPreview from './document-preview';
 import { FlowActions, FlowGrid, FlowSection } from './flow-section';
 import TextField from './flow-text-field';
-import { invoiceDraftDefaults, invoiceDraftPdf } from './invoice-draft';
+import { invoiceDraftDefaults } from './invoice-draft';
 import { effectiveFee, money, type Billing, type Deal } from './model';
+import { useOnboardingActions } from './onboarding-context';
 
 export default function InvoiceDraftEditor({ deal }: { deal: Deal }) {
+  const remote = useOnboardingActions();
+  const requestId = useRef<string | null>(null);
   const [billing, setBilling] = useState(() => invoiceDraftDefaults(deal));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const draft = { ...deal, billing, invoice: false };
-  const patch = (value: Partial<Billing>) => setBilling((previous) => ({ ...previous, ...value }));
+  const patch = (value: Partial<Billing>) => {
+    requestId.current = null;
+    setBilling((previous) => ({ ...previous, ...value }));
+  };
   const invalid =
     !billing.number.trim() || !billing.date || !billing.due || billing.due < billing.date;
   async function download() {
     setBusy(true);
     setError('');
     try {
-      const blob = await invoiceDraftPdf(draft);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${billing.number.replace(/[^a-zA-Z0-9_-]/g, '_')}-borrador.pdf`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      requestId.current ??= crypto.randomUUID();
+      if (await remote?.generateInvoice(billing, requestId.current)) requestId.current = null;
     } catch {
       setError('No se pudo generar el PDF. Vuelve a intentarlo.');
     } finally {
@@ -34,9 +35,9 @@ export default function InvoiceDraftEditor({ deal }: { deal: Deal }) {
   return (
     <Stack spacing={1.5}>
       <Alert severity="info">
-        Borrador temporal para comparar con QuickBooks. No se guarda en el expediente, no se emite
-        ni se envía a QuickBooks. Los ajustes se reinician al salir de esta pestaña. No incluye
-        cálculo de impuestos.
+        Al generar el PDF se guarda una copia en Facturas con sus importes y datos. Sigue siendo un
+        borrador: no se emite ni se envía a QuickBooks y no incluye cálculo de impuestos. Los
+        ajustes sin generar se reinician al salir de esta pestaña.
       </Alert>
       <FlowSection title="Borrador de factura">
         <FlowGrid>
@@ -100,10 +101,10 @@ export default function InvoiceDraftEditor({ deal }: { deal: Deal }) {
         <FlowActions>
           <Button
             variant="contained"
-            disabled={busy || invalid}
+            disabled={busy || invalid || !remote || remote.busy}
             onClick={() => void download()}
           >
-            {busy ? 'Generando PDF…' : 'Descargar factura borrador (PDF)'}
+            {busy ? 'Generando PDF…' : 'Guardar y descargar borrador (PDF)'}
           </Button>
         </FlowActions>
       </FlowSection>

@@ -8,9 +8,17 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Deal } from './model';
+import type { Billing, Deal } from './model';
 
-type Params = { page: number; query: string; area: string; filter: string; view: string };
+type Params = {
+  page: number;
+  query: string;
+  area: string;
+  filter: string;
+  view: string;
+  from?: string;
+  to?: string;
+};
 const message = (error: unknown) =>
   isAxiosError(error)
     ? String(error.response?.data?.message || error.response?.data?.error || error.message)
@@ -33,6 +41,7 @@ function download(blob: Blob, name: string) {
 }
 
 export function useOnboarding(params: Params) {
+  const invalidRange = Boolean(params.from && params.to && params.from > params.to);
   const cache = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [record, setRecord] = useState<Deal | null>(null);
@@ -59,8 +68,11 @@ export function useOnboarding(params: Params) {
         q: params.query,
         area: params.area === 'Todos' ? undefined : params.area,
         status: params.filter === 'Todos' ? undefined : params.filter,
+        from: params.from || undefined,
+        to: params.to || undefined,
       }),
-    enabled: params.view !== 'Historial' && params.view !== 'Reporte de campañas',
+    enabled:
+      !invalidRange && !['Historial', 'Reporte de campañas', 'Facturas'].includes(params.view),
   });
   const detail = useQuery({
     queryKey: ['onboarding', 'case', selected],
@@ -104,7 +116,15 @@ export function useOnboarding(params: Params) {
       void cache.invalidateQueries({ queryKey: ['onboarding', 'case', selected] });
   }, [deliveries.data, selected, cache]);
   const invalidate = () => {
-    for (const key of ['cases', 'summary', 'notifications', 'reports', 'activity', 'deliveries'])
+    for (const key of [
+      'cases',
+      'summary',
+      'notifications',
+      'reports',
+      'activity',
+      'deliveries',
+      'invoices',
+    ])
       void cache.invalidateQueries({ queryKey: ['onboarding', key] });
   };
   const install = useCallback(
@@ -410,15 +430,16 @@ export function useOnboarding(params: Params) {
     activity: activity.data,
     reports: reports.data || [],
     deliveries: deliveries.data || [],
-    loading: list.isPending,
+    loading: list.isPending && !invalidRange,
     detailLoading: Boolean(selected) && detail.isPending,
     reportLoading: reports.isPending,
     activityLoading: activity.isPending,
     error:
       error ||
+      (invalidRange ? 'La fecha desde no puede ser posterior a la fecha hasta.' : '') ||
       (detail.error
         ? message(detail.error)
-        : list.error
+        : list.error && !['Facturas', 'Historial', 'Reporte de campañas'].includes(params.view)
           ? message(list.error)
           : activity.error && params.view === 'Historial'
             ? message(activity.error)
@@ -441,6 +462,22 @@ export function useOnboarding(params: Params) {
     upload,
     downloadFile,
     downloadDocument,
+    generateInvoice: async (billing: Billing, requestId: string) => {
+      let generated = false;
+      await run(async (d) => {
+        const result = await onboardingService.generateInvoice(d.id, d.version, billing, requestId);
+        install(result.data);
+        generated = true;
+        void cache.invalidateQueries({ queryKey: ['onboarding', 'invoices'] });
+        setNotice('Borrador guardado. Puedes consultarlo en Facturas.');
+        if (result.fileId) {
+          const file = result.data.attachments?.find((row) => row.id === result.fileId);
+          await downloadFile(result.fileId, file?.name || `${billing.number}-borrador.pdf`);
+        }
+        return result;
+      });
+      return generated;
+    },
     email,
     refresh: () => cache.invalidateQueries({ queryKey: ['onboarding'] }),
     syncAudience: () => run((d) => onboardingService.syncAudience(d.id, d.version)),

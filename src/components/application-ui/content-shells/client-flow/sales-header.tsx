@@ -8,6 +8,7 @@ import {
   GroupsOutlined,
   HistoryRounded,
   NotificationsNoneRounded,
+  ReceiptLongOutlined,
 } from '@mui/icons-material';
 import {
   alpha,
@@ -26,6 +27,12 @@ import { PanelCard } from '../store-managment/panel-kit';
 
 const PAGES = [
   { label: 'Ventas', value: 'Cotizaciones', title: 'Panel de ventas', icon: <GridViewRounded /> },
+  {
+    label: 'Facturas',
+    value: 'Facturas',
+    title: 'Facturas generadas',
+    icon: <ReceiptLongOutlined />,
+  },
   { label: 'Clientes', value: 'Directorio', title: 'Clientes', icon: <GroupsOutlined /> },
   { label: 'Actividad', value: 'Historial', title: 'Actividad', icon: <HistoryRounded /> },
   {

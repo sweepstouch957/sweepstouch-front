@@ -1,4 +1,4 @@
-import type { Deal } from '@/components/application-ui/content-shells/client-flow/model';
+import type { Billing, Deal } from '@/components/application-ui/content-shells/client-flow/model';
 import { api } from '@/libs/axios';
 
 const BASE = '/onboarding';
@@ -38,6 +38,18 @@ export type ActivityRow = {
   };
 };
 export type Page<T> = { data: T[]; total: number; page: number; limit: number };
+export type InvoiceRow = {
+  id: string;
+  caseId: string;
+  code: string;
+  storeName: string;
+  quote: string;
+  date: string;
+  generatedAt: string;
+  total: number;
+  revision: number;
+  fileName: string;
+};
 export type OnboardingFileKind = 'photo' | 'signed-contract';
 export type OnboardingDocumentKind = 'quote' | 'contract' | 'technical-sheet';
 export type OnboardingUser = { id: string; name: string; email: string; role: string };
@@ -61,6 +73,15 @@ async function mutate(path: string, body: unknown) {
   ).data;
 }
 export const onboardingService = {
+  invoices: async (params: {
+    page: number;
+    limit: number;
+    q?: string;
+    from?: string;
+    to?: string;
+  }) => (await api.get<Page<InvoiceRow>>(`${BASE}/invoices`, { params })).data,
+  generateInvoice: (id: string, version: number, billing: Billing, requestId: string) =>
+    mutate(`/cases/${id}/invoices`, { version, billing, requestId }),
   publishPrices: async (version: number, priceList: Record<string, number>) =>
     (await api.put(`${BASE}/price-list`, { version, priceList })).data,
   config: () => result<OnboardingConfig>('/config'),
@@ -71,6 +92,8 @@ export const onboardingService = {
     q?: string;
     area?: string;
     status?: string;
+    from?: string;
+    to?: string;
   }) => (await api.get<Page<Deal>>(`${BASE}/cases`, { params })).data,
   detail: (id: string) => result<Deal>(`/cases/${id}`),
   create: () => mutate('/cases', { requestId: key() }),
